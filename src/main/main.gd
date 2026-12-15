@@ -143,6 +143,10 @@ var _loot_callout: LootCallout
 ## panel open only while no enemy is alive (see `LevelUpPolicy`).
 var level_up_requires_clear := LevelUpPolicy.REQUIRE_CLEAR_DEFAULT
 var _level_up_hotkey: LevelUpHotkey
+## Open-arena time this run and the extra enemies `ArenaPressure` has added to the
+## spawner's population for it.
+var _arena_seconds := 0.0
+var _arena_extra := 0
 
 
 ## Nothing spawns until a room is chosen; the open arena restores the target.
@@ -270,6 +274,7 @@ func _process(delta: float) -> void:
 	_update_loot_hud()
 	_update_run_hud()
 	_update_level_up_indicator()
+	_update_arena_pressure(delta)
 	_update_encounter(delta)
 	_update_run_notice(delta)
 	_update_hud_opacity(delta)
@@ -591,11 +596,35 @@ func _enter_first_room(room_id: StringName = &"") -> void:
 
 
 func _enter_room(room_id: StringName, run_seed: int, index: int) -> void:
+	_arena_seconds = 0.0
+	_arena_extra = 0
 	player.position = RoomCatalog.get_entry(room_id)
 	player.velocity = Vector2.ZERO
 	player.dodge_time_left = 0.0
 	(player.get_node("Camera2D") as Camera2D).reset_smoothing()
 	room_runner.enter(room_id, run_seed, index)
+
+
+## Beyond the Trial the crowd grows (see `ArenaPressure`). It only adds to a
+## population that is live: a fixture that set the arena to zero stays empty, and
+## the Trial, which parks the spawner at zero, is never touched.
+func _update_arena_pressure(delta: float) -> void:
+	if (
+		_defeat_transition_pending
+		or room_runner == null
+		or RoomCatalog.get_kind(room_runner.room_id) != RoomCatalog.KIND_ARENA
+		or encounter_director.state == EncounterDirector.STATE_WARNING
+		or encounter_director.state == EncounterDirector.STATE_ACTIVE
+	):
+		return
+	var spawner := get_node("Enemies") as EnemySpawner
+	if spawner.target_population <= 0:
+		return
+	_arena_seconds += delta
+	var extra := ArenaPressure.extra_enemies(room_runner.arena_population, _arena_seconds)
+	if extra != _arena_extra:
+		spawner.set_population(spawner.target_population + extra - _arena_extra)
+		_arena_extra = extra
 
 
 func _on_room_exit_reached() -> void:
@@ -1719,6 +1748,8 @@ func _mcp_state() -> Dictionary:
 		"level_up_pending": _pending_choice_count(),
 		"level_up_openable": can_open_level_up(),
 		"level_up_requires_clear": level_up_requires_clear,
+		"arena_seconds": _arena_seconds,
+		"arena_extra_enemies": _arena_extra,
 		"level_up_indicator_visible": level_up_indicator.visible,
 		"level_up_indicator_text": level_up_indicator.get_node("Margin/Text").text,
 		"choice_three_visible": choice_three_button.visible,

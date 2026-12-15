@@ -649,6 +649,15 @@ time, replacements cannot appear behind the open level-up panel.
 
 It fills on arrival; a Skitter pack can take the first fill above seven.
 
+**The crowd grows.** Because kill XP stops mattering by about level 18, the open
+arena has to be able to end a run another way: every 30 s of time spent in it
+(paused time excluded) adds one enemy to the target population, up to 16 in
+total, and the clock starts over whenever a run enters the arena. It never adds to
+an arena a fixture emptied, nor while a Trial is warning or active. In
+`tests/arena_soak.gd` a Mender with two echoes at the level cap held out for about
+ten minutes; parties whose echoes fall early, and solo heroes, die in the first two
+minutes.
+
 Enemy variants test specific party skills. The arena mix depends on the active
 hero's level, and a separate seeded type stream chooses each variant, so
 spawn positions stay reproducible:

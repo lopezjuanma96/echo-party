@@ -42,7 +42,10 @@ spawn selection, per-enemy seeds, and the level-gated variant table. Variant
 choice draws from a separate seeded type stream, so the position stream does
 not change when types are added. `Main` sets the spawner's `threat_level` from
 the active hero's level and consumes its one-shot XP signal, but does not own
-enemy lifecycle or random placement.
+enemy lifecycle or random placement. The one thing it adds is the open arena's
+growth: `ArenaPressure` (pure) turns arena time into extra population, and
+`Main._update_arena_pressure` raises the spawner's target by that much while no
+Trial is warning or active.
 
 `RoomCatalog` holds static room data keyed by stable ID (kind, entry, exit,
 obstacle rects, waves) and the ordered tiers; `build_sequence(seed)` picks one

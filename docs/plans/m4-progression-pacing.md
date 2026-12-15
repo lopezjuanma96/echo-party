@@ -116,8 +116,8 @@ constants so slice 3 can retune them from the soak.
 - **P4: the open arena grows until something breaks.** A level cap alone does not
   guarantee death, and a hero that can't die can't end a run. After the Trial the
   arena's target population rises by 1 every 30 s of arena time (paused time does
-  not count), from 7 to at most 16 (`ARENA_RAMP_SECONDS = 30`,
-  `ARENA_POPULATION_MAX = 16`). No new enemy, no new random draw: it only changes
+  not count), from 7 to at most 16 (`ArenaPressure.RAMP_SECONDS = 30`,
+  `ArenaPressure.MAX_POPULATION = 16`). No new enemy, no new random draw: it only changes
   the existing spawner's `target_population`. Slice 3 measures whether the capped
   party dies, and the numbers move until it does within about 10 minutes.
 
@@ -337,7 +337,20 @@ bot for one frame, the queue does not.
 **Goal:** P4, and a retune from the soak, so a capped party dies in the open arena
 within about 10 minutes and the first arena minutes do not skip levels.
 
-**Files:** `src/domain/arena_pressure.gd`, `src/main/main.gd`, tests, docs.
+**Files:** `src/domain/arena_pressure.gd`, `src/main/main.gd`, `tests/test_arena_pressure.gd`, docs.
+
+**Result (2026-12-15).** The ramp of one enemy per 30 s up to 16 needed no
+retune. Soak, hero level 6 to start, bot hero, choices alternate Might and Vitality:
+
+| Party | Level at min 1 / 2 / 6 | Crowd at the end | Outcome |
+| --- | --- | --- | --- |
+| Mender + Vanguard + Arcanist (both echoes alive for the first minutes, gone by minute 6) | 11 / 12 / 14 | 16 from minute 8 | hero dies at 615 s, level 15 (it survived 30 min at level 18 without pressure) |
+| Vanguard + Mender (the echo falls in minute 1) | 10 / – | 8 | hero dies at 91 s, level 11 (175 s before) |
+| Arcanist solo | 10 / – | 8 | hero dies at 90 s, level 11 |
+
+The first row is the one the playtest cared about: a party at the cap that could
+not die now ends within about ten minutes. The other two show the bot's weakness
+(a lone hero loses to seven enemies), which pressure only brings forward.
 
 ## G. Risks
 

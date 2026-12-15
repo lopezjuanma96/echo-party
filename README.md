@@ -72,6 +72,7 @@ godot --headless --path . --script res://tests/test_rooms.gd
 godot --headless --path . --script res://tests/test_pause_menu.gd
 godot --headless --path . --script res://tests/test_loot.gd
 godot --headless --path . --script res://tests/test_level_up.gd
+godot --headless --path . --script res://tests/test_arena_pressure.gd
 ```
 
 Scenario scenes under `tests/scenarios/` start a chosen party at a chosen level
@@ -330,7 +331,8 @@ Current enemy numbers:
   post-cast cooldown; a Lance hit or 60 damage during the cast interrupts it.
 
 Each enemy grants its XP once: Drifter 50, Skitter 10, Slinger 50, Brute 70, Hexcaller 80. In the open arena the seeded spawner replaces defeated enemies
-after a short delay and keeps seven alive; its delay stops while combat
+after a short delay and keeps seven alive, plus one more for every 30 seconds
+spent there (up to 16); its delay stops while combat
 is paused. Rooms never replace enemies. The arena mixes enemy types by hero
 level; a normal run arrives with all five in the mix. The first four levels cost 100 XP each
 and every level from 5 costs more (leaving level 5 costs 125, level 10 costs 1,000,
