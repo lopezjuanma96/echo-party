@@ -360,3 +360,20 @@ and adds walking to the exit), tuning values in `src/rooms/room_catalog.gd`,
 - **Parallel visual branch.** `echo.gd`, `player.gd`, and `hero_actor.gd` have
   work in progress there and are deliberately not touched. `main.gd` and
   `arena.gd` may conflict; keep the Main edits grouped and the drawing small.
+
+## H. Implementation Notes
+
+Deviations from the plan above, recorded as the slices landed.
+
+Slice 1:
+
+- `tests/test_echo.gd` also changed: its focus target sat at an absolute
+  position that is beyond the echo leash from the new entry point, so it is now
+  placed relative to the hero.
+- The open arena's first fill can exceed seven enemies (a Skitter pack counts
+  as one replacement, as renewal always has). The camera and population rules
+  are otherwise as written.
+- `Main` moves the hero to the entry *before* entering a room, not after, so
+  the arena fill keeps its distance from where the hero will stand.
+- The run line reads `Open arena` after the Gate Yard until the Trial gets its
+  own room. Fixtures that start in the open arena keep the plain `Run N` line.

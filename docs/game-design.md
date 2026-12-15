@@ -47,6 +47,35 @@ does the party need me to leave behind?"
    or move a hero through a memorial slot.
 9. Begin again with a new novice.
 
+## Rooms
+
+A run walks a short sequence of authored rooms. Today it is one combat room,
+the **Gate Yard**, followed by the open arena (see Prototype Enemy Population),
+where the run continues until the active hero dies.
+
+- A combat room has finite waves and no replacement enemies. The next wave
+  arrives only when the living enemy count falls to that wave's limit (zero
+  unless stated); there are no wave timers. Room enemies have 1 second of spawn
+  grace.
+- When every wave is dead, a door opens on the east wall. The active hero walks
+  into it to leave, so the player chooses when to go. It does nothing while the
+  game is paused or a level choice is pending. Echoes arrive with the hero at
+  their follow anchors.
+- A transition clears bolts, darts, and effects, clears echo focus, hold, and
+  regroup, and resets the command address to `All`. Cooldowns and health carry
+  over, and a defeated echo stays defeated.
+- A door is a solid bar when closed and a lit doorway with chevrons when open.
+  The run line shows the room number and `Exit east ▶` while the door is open.
+- Each run's room choices and enemy seeds come from the persisted hero number
+  (`1000 + number × 7919`), so relaunching mid-run repeats them.
+
+| Room | Entry | Waves | Exit XP |
+| --- | --- | --- | --- |
+| Gate Yard | (-360, 0) | Drifters at (60, ±180), then at (220, ±60) | 200 (level 3) |
+
+Every room uses the same 1800×1100 outer walls. Spawn centres are at least 320
+pixels from the room's entry.
+
 ## Echo Rules
 
 An echo is not a recording of exact movement or button presses. Its build is
@@ -324,14 +353,17 @@ controlled heroes form meaningfully different parties.
 
 ## Prototype Enemy Population
 
-The arena maintains a population of seven enemies. Each defeated enemy awards
+The open arena, reached after the rooms, maintains a population of seven
+enemies. Each defeated enemy awards
 its XP once to the current active run, regardless of whether the active hero
 or echo made the kill, and is replaced after a short delay. Spawn choices use
 fixed seeds, stay inside the arena, avoid the active hero, and prefer
 separation from existing enemies. Because spawning follows paused simulation
 time, replacements cannot appear behind a level-choice modal.
 
-Enemy variants test specific party skills. The mix depends on the active
+It fills on arrival; a Skitter pack can take the first fill above seven.
+
+Enemy variants test specific party skills. The arena mix depends on the active
 hero's level, and a separate seeded type stream chooses each variant, so
 spawn positions stay reproducible:
 

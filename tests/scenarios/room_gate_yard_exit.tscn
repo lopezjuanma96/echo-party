@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/scenario_launcher.gd" id="1_launcher"]
+
+[node name="RoomGateYardExit" type="Node"]
+script = ExtResource("1_launcher")
+room_id = &"gate_yard"
+clear_room = true

@@ -47,6 +47,11 @@ const CAPTURE_DIR := "user://playtest_captures"
 @export var reset_save := true
 ## Runs the director's real clear path after scenario setup.
 @export var court_instant_clear := false
+## Room to start in; empty uses the open arena when anything else is overridden,
+## otherwise the normal first room.
+@export var room_id: StringName
+## Removes the room's enemies and opens its door after setup.
+@export var clear_room := false
 
 
 var _capture_count := 0
@@ -59,6 +64,10 @@ func _ready() -> void:
 		push_error("Invalid scenario save slot")
 		return
 	var main := MAIN_SCENE.instantiate()
+	var boot_room := room_id
+	if boot_room.is_empty() and _has_scenario_overrides():
+		boot_room = RoomCatalog.ARENA_ROOM_ID
+	main.start_room_id = boot_room
 	main.party_slots = party_slots
 	main.save_path = "" if save_slot.is_empty() else "user://playtest_saves/%s.json" % save_slot
 	if reset_save and not save_slot.is_empty():
@@ -71,7 +80,7 @@ func _ready() -> void:
 			push_error("Resolution scenario setup failed")
 			return
 	elif _has_scenario_overrides() and not main.apply_scenario(
-		player_job, echo_job, level, encounter_id, echo_jobs, echo_levels, echo_start_levels
+		player_job, echo_job, level, encounter_id, echo_jobs, echo_levels, echo_start_levels, boot_room
 	):
 		push_error("Scenario setup failed")
 		return
@@ -89,6 +98,8 @@ func _ready() -> void:
 		main._on_enemy_defeated(bonus_experience)
 	if court_instant_clear and not start_at_resolution:
 		main.debug_clear_encounter()
+	if clear_room and not start_at_resolution:
+		main.room_runner.debug_clear_room()
 
 
 func _has_scenario_overrides() -> bool:
@@ -107,6 +118,8 @@ func _has_scenario_overrides() -> bool:
 		or not debug_enemies.is_empty()
 		or bonus_experience != 0
 		or debug_focus_address != -2
+		or not room_id.is_empty()
+		or clear_room
 	)
 
 

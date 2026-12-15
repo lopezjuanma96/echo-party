@@ -316,7 +316,7 @@ func _test_run_transition_clears_stale_choice() -> void:
 		"new echo starts its recorded history from level 1"
 	)
 	var focus_target := main.get_node("Enemies").get_child(0) as Node2D
-	focus_target.position = Vector2(320.0, 0.0)
+	focus_target.position = main.player.position + Vector2(320.0, 0.0)
 	_expect(
 		main.command_echo_focus_at(focus_target.global_position) == 1
 		and main.echo.focused_target == focus_target,

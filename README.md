@@ -16,7 +16,8 @@ MMORPGs, but uses an original setting, characters, systems, and assets.
 
 Pre-production. The current combat prototype includes:
 
-- one arena with Drifter, Skitter, Slinger, Brute, and Hexcaller enemies mixed by hero level;
+- a short room sequence (currently the Gate Yard) with a walk-through door, followed by an open arena;
+- Drifter, Skitter, Slinger, Brute, and Hexcaller enemies, mixed by hero level in the arena;
 - a player-controlled Novice that advances to Vanguard, Arcanist, or Mender at level 3;
 - seven weapon-defined basic attacks, job-exclusive loadouts, and the Mend ability;
 - renewable, deterministically seeded enemies and ordered level-up choices;
@@ -63,6 +64,7 @@ godot --headless --path . --script res://tests/test_enemies.gd
 godot --headless --path . --script res://tests/test_casters.gd
 godot --headless --path . --script res://tests/test_feedback.gd
 godot --headless --path . --script res://tests/test_encounter.gd
+godot --headless --path . --script res://tests/test_rooms.gd
 ```
 
 Scenario scenes under `tests/scenarios/` start a chosen party at a chosen level
@@ -85,6 +87,8 @@ Echo 2 stays inside its record and never prompts. `persist_new_slot` and
 the former resets it, while the latter loads it without scenario overrides.
 `vanguard_mender_5_court_clear_slot` uses isolated slot `pw2` and clears the
 Court immediately to expose the first unlock and Anchor award.
+`room_gate_yard_exit` starts in the Gate Yard with its door already open; hold
+`D` to walk through it. Other scenarios start in the open arena.
 
 Run the deterministic balance matrix (Bell Court, then Slinger Gallery) with:
 
@@ -132,12 +136,19 @@ echo falls.
 The controls use named Godot input actions so they can be exposed through a
 keybinding menu later.
 
-The arena starts with wandering Drifters. From level 3, Skitter packs chase the
+**Rooms.** A run starts in the Gate Yard, a room with two waves of two
+Drifters; the second arrives only when the first is dead. Clearing it (200 XP)
+opens a door on the east wall: a solid bar when closed, a lit doorway with
+chevrons when open, and `Exit east ▶` on the run line. Walk into it to reach
+the open arena, where the run continues until you die. Echoes arrive with you,
+their focus and hold orders cleared; health and cooldowns carry over.
+
+In the open arena, from level 3, Skitter packs chase the
 party and Slingers kite at range, firing a dodgeable dart at the most wounded
 friendly. From level 4, Brutes telegraph an area slam that punishes anyone
 standing in melee, and Hexcallers cast a locked 2-second damage circle that a
 Lance hit (or 60 damage) interrupts. Contact and slams can damage the active hero or echo, and
-dodge rolls avoid active-hero damage while the roll is active. On active-hero defeat, the completed build is captured and the next numbered run starts at the center as a full-health level-1
+dodge rolls avoid active-hero damage while the roll is active. On active-hero defeat, the completed build is captured and the next numbered run starts back in the first room as a full-health level-1
 Novice with Knife, 0 XP, and cleared attack/dodge/input state.
 
 **Roster resolution.** Normal play starts with one party echo slot and one
@@ -242,9 +253,9 @@ Current enemy numbers:
 - Hexcaller: 140 HP, 55 circle damage after a 2-second cast, with a 2-second
   post-cast cooldown; a Lance hit or 60 damage during the cast interrupts it.
 
-Each enemy grants its XP once: Drifter 50, Skitter 10, Slinger 50, Brute 70, Hexcaller 80. The seeded spawner replaces defeated enemies
-after a short delay and keeps seven in the arena; its delay stops while combat
-is paused. A level is gained every 100 total XP. Level 2 offers Might or
+Each enemy grants its XP once: Drifter 50, Skitter 10, Slinger 50, Brute 70, Hexcaller 80. In the open arena the seeded spawner replaces defeated enemies
+after a short delay and keeps seven alive; its delay stops while combat
+is paused. Rooms never replace enemies. A level is gained every 100 total XP. Level 2 offers Might or
 Vitality, level 3 (200 total XP) offers Vanguard, Arcanist, or Mender with no
 attribute choice, and level 4 onward returns to attributes. The centered choice
 modal pauses combat while remaining interactive; if several levels were gained,

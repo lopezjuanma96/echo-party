@@ -44,6 +44,26 @@ not change when types are added. `Main` sets the spawner's `threat_level` from
 the active hero's level and consumes its one-shot XP signal, but does not own
 enemy lifecycle or random placement.
 
+`RoomCatalog` holds static room data keyed by stable ID (kind, entry, exit,
+waves) and the ordered tiers; `build_sequence(seed)` picks one room per tier
+with a local seeded generator. `RoomRunner` is a child of `Main`, created in
+code, that owns the current room: it empties the spawner, hands the arena node
+its geometry, and then either spawns authored waves or fills the open arena.
+Each step it spawns due waves, marks a cleared combat room, and emits
+`exit_reached` while the hero stands in the open door. Room enemies go through
+`EnemySpawner.spawn_authored`, so naming, XP, and focus work as in the arena,
+but their seeds come from the runner's generator (`run_seed + index × 104729`)
+and the spawner's streams are not consumed. The spawner's target population is
+zero outside the open arena; `Main` zeroes it before the spawner enters the
+tree.
+
+`Main` owns the transition. It handles `exit_reached` deferred, ignores it
+while paused, while a choice is open, or during a defeat transition, then
+frees transient combat nodes, places the hero at the entry, enters the next
+room, and calls `PartyCommander.arrive`. A death resets the runner, and
+`_begin_run` enters the first room with the new hero number's seed. A restored
+pending resolution enters no room until Start. Nothing about rooms is saved.
+
 Enemy variants extend `EnemyActor`. `EnemyCatalog` maps stable enemy IDs to
 scenes. `EnemyTargeting` provides deterministic friendly-target queries over
 the `friendly_actors` group, breaking ties by node name. Enemies report damage
@@ -106,6 +126,9 @@ Scenario scenes under `tests/scenarios/` are deterministic playtest fixtures.
 They set up jobs, levels, starting health, enemy population, debug enemy
 spawns, starting echo levels, and bonus XP that opens the level-up and
 extension modals at once, and they register a scenario-only frame-capture action.
+`room_id` picks the starting room and `clear_room` empties it and opens its
+door; a fixture that overrides anything without naming a room starts in the
+open arena.
 They use memory-only storage unless `save_slot` selects
 `user://playtest_saves/<slot>.json`; `reset_save` removes that slot before
 `Main` loads it. They are not part of the shipped game flow.
