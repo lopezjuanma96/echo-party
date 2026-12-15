@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/ui/title_screen.gd" id="1_title"]
 [ext_resource type="Script" path="res://src/ui/title_backdrop.gd" id="2_court"]
 [ext_resource type="Script" path="res://src/ui/title_logo.gd" id="3_logo"]
+[ext_resource type="Theme" path="res://assets/ui/echo_party_theme.tres" id="4_theme"]
 
 [node name="TitleScreen" type="Control"]
 anchors_preset = 15
@@ -10,6 +11,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("4_theme")
 script = ExtResource("1_title")
 
 [node name="Court" type="Node2D" parent="."]
@@ -28,15 +30,21 @@ offset_bottom = 616.0
 theme_override_constants/separation = 16
 
 [node name="Start" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(300, 60)
+theme_type_variation = &"MenuButtonLarge"
 layout_mode = 2
 focus_neighbor_top = NodePath("../Quit")
 text = "Start"
 
 [node name="Controls" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(300, 60)
+theme_type_variation = &"MenuButtonLarge"
 layout_mode = 2
 text = "Controls"
 
 [node name="Quit" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(300, 60)
+theme_type_variation = &"MenuButtonLarge"
 layout_mode = 2
 focus_neighbor_bottom = NodePath("../Start")
 text = "Quit"
@@ -61,7 +69,7 @@ alignment = 1
 
 [node name="Heading" type="Label" parent="Guide/Panel/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.89, 0.46, 1)
+theme_type_variation = &"Heading"
 theme_override_font_sizes/font_size = 34
 text = "Controls"
 horizontal_alignment = 1
@@ -72,6 +80,8 @@ theme_override_constants/separation = 56
 alignment = 1
 
 [node name="Back" type="Button" parent="Guide/Panel/Content"]
+custom_minimum_size = Vector2(300, 60)
+theme_type_variation = &"MenuButtonLarge"
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Back"

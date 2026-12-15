@@ -1,9 +1,6 @@
 extends Control
 
 const Main := preload("res://src/main/main.gd")
-const GOLD := Color("ffe376")
-const MINT := Color("c0ffef")
-const INK := Color("17172d")
 
 @onready var menu: VBoxContainer = $Menu
 @onready var start: Button = $Menu/Start
@@ -18,12 +15,12 @@ func _ready() -> void:
 	if FileAccess.file_exists(Main.DEFAULT_SAVE_PATH):
 		start.text = "Continue"
 	for button: Button in [start, controls, $Menu/Quit, back]:
-		_style_button(button)
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.draw.connect(_draw_selection.bind(button))
 	start.pressed.connect(_start)
 	controls.pressed.connect(_show_controls.bind(true))
 	back.pressed.connect(_show_controls.bind(false))
 	$Menu/Quit.pressed.connect(get_tree().quit)
-	$Guide/Panel.add_theme_stylebox_override("panel", _box(INK, Color("667694")))
 	_build_guide()
 	start.grab_focus()
 
@@ -57,35 +54,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_show_controls(false)
 
 
-func _box(fill: Color, edge: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = edge
-	box.set_border_width_all(3)
-	box.border_width_bottom = 6
-	return box
-
-
-func _style_button(button: Button) -> void:
-	button.custom_minimum_size = Vector2(300, 60)
-	button.add_theme_font_size_override("font_size", 24)
-	button.add_theme_color_override("font_color", MINT)
-	button.add_theme_color_override("font_focus_color", GOLD)
-	button.add_theme_color_override("font_hover_color", GOLD)
-	button.add_theme_stylebox_override("normal", _box(Color("242547"), Color("505879")))
-	button.add_theme_stylebox_override("hover", _box(Color("174964"), MINT))
-	button.add_theme_stylebox_override("pressed", _box(Color("188c9b"), MINT))
-	button.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, GOLD))
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.draw.connect(_draw_selection.bind(button))
-
-
 func _draw_selection(button: Button) -> void:
 	if button.has_focus():
+		var gold := button.get_theme_color(&"font_focus_color")
 		for row in 5:
 			var inset := absi(2 - row) * 4
 			for x in [34 - inset, button.size.x - 42 + inset]:
-				button.draw_rect(Rect2(x, 18 + row * 4, 8, 4), GOLD)
+				button.draw_rect(Rect2(x, 18 + row * 4, 8, 4), gold)
 
 
 func _build_guide() -> void:
@@ -115,18 +90,17 @@ func _column() -> VBoxContainer:
 
 
 func _section(column: VBoxContainer, heading: String, rows: Array) -> void:
-	_label(column, heading, GOLD, 24)
+	_label(column, heading, &"Heading")
 	for pair: Array in rows:
 		var row := HBoxContainer.new()
 		column.add_child(row)
-		_label(row, pair[0], Color("4ce2dc"), 19).custom_minimum_size.x = 174
-		_label(row, pair[1], MINT, 19)
+		_label(row, pair[0], &"GuideKey").custom_minimum_size.x = 174
+		_label(row, pair[1], &"GuideText")
 
 
-func _label(parent: Container, text: String, color: Color, font_size: int) -> Label:
+func _label(parent: Container, text: String, variation: StringName) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_font_size_override("font_size", font_size)
+	label.theme_type_variation = variation
 	parent.add_child(label)
 	return label

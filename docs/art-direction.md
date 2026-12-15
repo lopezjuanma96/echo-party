@@ -95,6 +95,36 @@ procession. The Novice leads two sea-glass echoes. The scene draws the sky,
 architecture and lettering directly, so the menu still works without sprite
 sheets. Use a gold edge and inward chevrons to mark keyboard or pad focus.
 
+## Shared UI theme
+
+Assign [echo_party_theme.tres](../assets/ui/echo_party_theme.tres) to the
+root Control of a screen or HUD section. Child controls inherit the theme.
+Keep it local so a new screen can adopt it without changing other HUD layouts.
+The title and roster scenes show both static and scripted controls.
+
+```gdscript
+theme = preload("res://assets/ui/echo_party_theme.tres")
+$Title.theme_type_variation = &"DisplayHeading"
+$Hint.theme_type_variation = &"Caption"
+```
+
+- Use the built-in Godot font for body text, symbols and mixed case. Use
+  `Heading` for gold section titles and `GuideKey` with `GuideText` for inputs.
+  [Court Caps](../src/ui/court_caps.gd) builds the bitmap font in memory from
+  the title lettering. Reserve `DisplayHeading` for A–Z, digits and spaces.
+  Use 24 or 36 px to keep the nine-pixel capitals on whole pixels.
+- `Panel`, `PanelContainer`, `Button`, `ProgressBar` and standard tooltips
+  inherit square edges and the Bell Court palette. Set button size and focus
+  order in the scene. Use `MenuButtonLarge` for the title menu and
+  `DangerButton` with `LossNotice` for irreversible confirmations. Keep the
+  gold focus border visible. Use `show_percentage = false` on thin HUD bars.
+- The [roster card](../src/main/resolution_card.gd) reserves the left side for
+  a number, zone and idle sprite. Gold marks the candidate, sea glass marks
+  party slots and amethyst marks the memorial. Pair the loss cross with the
+  hero's name and the exact key for the second press. Use `Covered` and
+  `Missing` with a check or cross and job text alongside the
+  [Trial icons](../tools/art/roster_icons.gd). Keep labels usable without art.
+
 ## Pause menu spec
 
 Let Main open an always-processing HUD panel during live play only. Dim the
