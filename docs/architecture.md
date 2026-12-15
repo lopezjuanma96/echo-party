@@ -49,18 +49,21 @@ waves) and the ordered tiers; `build_sequence(seed)` picks one room per tier
 with a local seeded generator. `RoomRunner` is a child of `Main`, created in
 code, that owns the current room: it empties the spawner, hands the arena node
 its geometry, and then either spawns authored waves or fills the open arena.
-Each step it spawns due waves, marks a cleared combat room, and emits
-`exit_reached` while the hero stands in the open door. Room enemies go through
-`EnemySpawner.spawn_authored`, so naming, XP, and focus work as in the arena,
-but their seeds come from the runner's generator (`run_seed + index × 104729`)
-and the spawner's streams are not consumed. The spawner's target population is
-zero outside the open arena; `Main` zeroes it before the spawner enters the
-tree.
+Each step it spawns due waves, marks a cleared combat room (or the Trial room
+once the director is cleared), and emits `exit_reached` while the hero stands
+in the open door. `allows_trial()` is true only for the `trial` kind and, for
+fixtures, the `arena` kind, and `Main` asks the director to trigger only then.
+Room enemies go through `EnemySpawner.spawn_authored`, so naming, XP, and focus
+work as in the arena, but their seeds come from the runner's generator
+(`run_seed + index × 104729`) and the spawner's streams are not consumed. The
+spawner's target population is zero outside the open arena; `Main` zeroes it
+before the spawner enters the tree.
 
 `Main` owns the transition. It handles `exit_reached` deferred, ignores it
 while paused, while a choice is open, or during a defeat transition, then
 frees transient combat nodes, places the hero at the entry, enters the next
-room, and calls `PartyCommander.arrive`. A death resets the runner, and
+room, calls `PartyCommander.arrive`, applies the room's entry heal, and runs
+the Trial trigger so the warning starts on arrival. A death resets the runner, and
 `_begin_run` enters the first room with the new hero number's seed. A restored
 pending resolution enters no room until Start. Nothing about rooms is saved.
 
@@ -116,10 +119,11 @@ director state and `report_ready`. `EncounterCatalog.trial_for_hero(n)` selects
 `Main` applies this after loading progress and after incrementing the hero number
 on death, before opening or restoring resolution, so the roster's Next Trial and
 coverage describe the next run. The panel behind resolution excludes the fallen
-hero's job. Failed reports retain the old encounter ID. Both Trials trigger at
-the active hero's level 5 once choices are answered; echo levels do not trigger
-them. An explicit scenario `encounter_id` overrides rotation; an empty one shows
-the rotated Trial for planning but disarms automatic triggering. Clear counts
+hero's job. Failed reports retain the old encounter ID. Both Trials trigger in
+the Trial room at the active hero's level 5 once choices are answered; echo
+levels do not trigger them. An explicit scenario `encounter_id` overrides
+rotation; an empty one shows the rotated Trial for planning and, in an
+open-arena fixture, disarms automatic triggering. Clear counts
 remain keyed by Trial ID, with their sum driving capacity unlocks.
 
 Scenario scenes under `tests/scenarios/` are deterministic playtest fixtures.

@@ -5,8 +5,10 @@ extends RefCounted
 
 
 const KIND_COMBAT := &"combat"
+const KIND_TRIAL := &"trial"
 const KIND_ARENA := &"arena"
 const ARENA_ROOM_ID := &"open_arena"
+const TRIAL_ROOM_ID := &"trial_hall"
 const COMBAT_ENTRY := Vector2(-360.0, 0.0)
 ## Doorway on the east wall, shared by every room with an exit.
 const EAST_EXIT := Rect2(836.0, -96.0, 64.0, 192.0)
@@ -14,6 +16,9 @@ const EAST_EXIT := Rect2(836.0, -96.0, 64.0, 192.0)
 ## Ordered tiers; the run seed picks one room ID from each pool.
 const TIERS := [
 	[&"gate_yard"],
+	[&"slinger_walk"],
+	[&"bell_vestry"],
+	[TRIAL_ROOM_ID],
 ]
 
 const ROOMS := {
@@ -32,6 +37,45 @@ const ROOMS := {
 				{"enemy_id": &"drifter", "position": Vector2(220.0, 60.0), "count": 1},
 			]},
 		],
+	},
+	&"slinger_walk": {
+		"display_name": "Slinger Walk",
+		"kind": KIND_COMBAT,
+		"entry": COMBAT_ENTRY,
+		"exit": EAST_EXIT,
+		"entry_heal_fraction": 0.25,
+		"waves": [
+			{"max_alive": 0, "spawns": [
+				{"enemy_id": &"slinger", "position": Vector2(220.0, -120.0), "count": 1},
+			]},
+			{"max_alive": 0, "spawns": [
+				{"enemy_id": &"skitter", "position": Vector2(180.0, 140.0), "count": 4},
+			]},
+		],
+	},
+	&"bell_vestry": {
+		"display_name": "Bell Vestry",
+		"kind": KIND_COMBAT,
+		"entry": COMBAT_ENTRY,
+		"exit": EAST_EXIT,
+		"entry_heal_fraction": 0.25,
+		"waves": [
+			{"max_alive": 0, "spawns": [
+				{"enemy_id": &"hexcaller", "position": Vector2(140.0, -20.0), "count": 1},
+			]},
+			{"max_alive": 0, "spawns": [
+				{"enemy_id": &"brute", "position": Vector2(140.0, 40.0), "count": 1},
+			]},
+		],
+	},
+	# The Trial's waves come from EncounterCatalog, whose layouts assume a hero
+	# at the origin.
+	TRIAL_ROOM_ID: {
+		"display_name": "Trial Hall",
+		"kind": KIND_TRIAL,
+		"entry": Vector2.ZERO,
+		"exit": EAST_EXIT,
+		"entry_heal_fraction": 1.0,
 	},
 	ARENA_ROOM_ID: {
 		"display_name": "Open Arena",
@@ -60,6 +104,11 @@ static func get_entry(room_id: StringName) -> Vector2:
 ## The doorway, or an empty Rect2 for a room with no exit.
 static func get_exit(room_id: StringName) -> Rect2:
 	return get_room(room_id).get("exit", Rect2())
+
+
+## Fraction of max health restored to the party when it walks into the room.
+static func get_entry_heal_fraction(room_id: StringName) -> float:
+	return get_room(room_id).get("entry_heal_fraction", 0.0)
 
 
 static func get_waves(room_id: StringName) -> Array:

@@ -20,6 +20,7 @@ const ROOM_SEED_STRIDE := 104729
 var spawner: EnemySpawner
 var arena: Node2D
 var hero: HeroActor
+var director: EncounterDirector
 ## Population the open arena keeps alive; every other room spawns its own.
 var arena_population := 0
 
@@ -69,10 +70,15 @@ func _physics_process(_delta: float) -> void:
 func step() -> void:
 	if room_id.is_empty():
 		return
-	if state == STATE_FIGHTING and RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_COMBAT:
-		_spawn_due_waves()
-		if waves_spawned >= RoomCatalog.get_waves(room_id).size() and get_alive_enemy_count() == 0:
-			_mark_cleared()
+	if state == STATE_FIGHTING:
+		match RoomCatalog.get_kind(room_id):
+			RoomCatalog.KIND_COMBAT:
+				_spawn_due_waves()
+				if waves_spawned >= RoomCatalog.get_waves(room_id).size() and get_alive_enemy_count() == 0:
+					_mark_cleared()
+			RoomCatalog.KIND_TRIAL:
+				if director.state == EncounterDirector.STATE_CLEARED:
+					_mark_cleared()
 	if is_hero_at_exit():
 		exit_reached.emit()
 
@@ -94,7 +100,15 @@ func get_next_room_id() -> StringName:
 	return sequence[next] if next >= 0 and next < sequence.size() else RoomCatalog.ARENA_ROOM_ID
 
 
+## The Trial may only start in the Trial room, or in an open-arena fixture.
+func allows_trial() -> bool:
+	var kind := RoomCatalog.get_kind(room_id)
+	return kind == RoomCatalog.KIND_TRIAL or kind == RoomCatalog.KIND_ARENA
+
+
 func get_alive_enemy_count() -> int:
+	if RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_TRIAL:
+		return director.get_alive_enemy_count()
 	return spawner.get_alive_enemy_count()
 
 

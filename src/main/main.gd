@@ -466,6 +466,7 @@ func _setup_rooms() -> void:
 	room_runner.spawner = get_node("Enemies") as EnemySpawner
 	room_runner.arena = get_node("Arena") as Node2D
 	room_runner.hero = player as HeroActor
+	room_runner.director = encounter_director
 	room_runner.arena_population = _arena_population
 	room_runner.exit_reached.connect(_on_room_exit_reached, CONNECT_DEFERRED)
 	add_child(room_runner)
@@ -502,19 +503,31 @@ func _on_room_exit_reached() -> void:
 	):
 		return
 	_clear_transient_combat()
-	_enter_room(room_runner.get_next_room_id(), room_runner.run_seed, room_runner.index + 1)
+	var next_id := room_runner.get_next_room_id()
+	_enter_room(next_id, room_runner.run_seed, room_runner.index + 1)
 	party_commander.arrive(echoes, player.position)
 	for marker in focus_markers:
 		if is_instance_valid(marker):
 			marker.target = null
+	_apply_entry_heal(RoomCatalog.get_entry_heal_fraction(next_id))
 	_update_run_hud()
+	_update_encounter(0.0)
+
+
+func _apply_entry_heal(fraction: float) -> void:
+	if fraction <= 0.0:
+		return
+	player.heal(player.max_health * fraction)
+	for current_echo in echoes:
+		if is_instance_valid(current_echo):
+			current_echo.heal(current_echo.max_health * fraction)
 
 
 func _room_line_suffix() -> String:
 	if room_runner.room_id.is_empty() or room_runner.index < 0:
 		return ""
 	if room_runner.index >= room_runner.sequence.size():
-		return " · Open arena"
+		return " · Beyond the Trial"
 	var suffix := " · Room %d/%d" % [room_runner.index + 1, room_runner.sequence.size()]
 	if room_runner.is_exit_open():
 		suffix += " · Exit east ▶"
@@ -839,9 +852,10 @@ func _annotate_job_choice(base_text: String, job_id: StringName, uncovered_needs
 
 
 func _update_encounter(delta: float) -> void:
-	if not _defeat_transition_pending and encounter_director.can_trigger(
-		progression.level,
-		progression.has_pending_choice()
+	if (
+		not _defeat_transition_pending
+		and room_runner.allows_trial()
+		and encounter_director.can_trigger(progression.level, progression.has_pending_choice())
 	):
 		encounter_director.try_trigger(
 			progression.level,
@@ -943,9 +957,7 @@ func _trial_status_text() -> String:
 			return "Trial cleared in %d s" % int(encounter_director.elapsed)
 	if not encounter_director.armed:
 		return "Trial inactive"
-	return "Reach Lv %d to face the Trial" % EncounterCatalog.get_trigger_level(
-		encounter_director.encounter_id
-	)
+	return "Trial waits in room %d" % (RoomCatalog.get_tier(RoomCatalog.TRIAL_ROOM_ID) + 1)
 
 
 func _trial_panel_text() -> String:
@@ -1138,11 +1150,12 @@ func apply_scenario(
 	_update_progression_hud()
 	_update_run_hud()
 	_update_ability_hud()
-	# Scenarios are isolated: an un-armed director keeps level-5 scenarios from
-	# starting the court on their own.
+	# Open-arena scenarios are isolated: an un-armed director keeps level-5 ones
+	# from starting the court on their own. Rooms gate the trigger themselves.
 	if encounter_id.is_empty():
 		_apply_trial_rotation()
-		encounter_director.disarm()
+		if RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_ARENA:
+			encounter_director.disarm()
 	elif not encounter_director.start_encounter(_party_job_ids(), encounter_id):
 		return false
 	_update_trial_hud()

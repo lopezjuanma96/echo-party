@@ -377,3 +377,14 @@ Slice 1:
   the arena fill keeps its distance from where the hero will stand.
 - The run line reads `Open arena` after the Gate Yard until the Trial gets its
   own room. Fixtures that start in the open arena keep the plain `Run N` line.
+
+Slice 2:
+
+- A scenario with no `encounter_id` disarms the director only when it starts in
+  the open arena. Rooms already gate the trigger with `allows_trial()`, and
+  disarming a room fixture would leave its Trial Hall with a door that never
+  opens. This is what starts the Trial in `room_trial_hall_entry`.
+- The invariant test covers spawn distance, per-tier XP, and the total XP
+  range. Pillar clearances arrive with the pillars in slice 3.
+- Observation for slice 4: `court_matrix.gd`'s `PlayerBot` copies the job and
+  loadout once, so a run harness must refresh both after the level-3 choice.

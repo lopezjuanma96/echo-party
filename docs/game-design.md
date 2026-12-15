@@ -49,9 +49,10 @@ does the party need me to leave behind?"
 
 ## Rooms
 
-A run walks a short sequence of authored rooms. Today it is one combat room,
-the **Gate Yard**, followed by the open arena (see Prototype Enemy Population),
-where the run continues until the active hero dies.
+A run walks a short sequence of authored rooms: three combat rooms, then the
+**Trial Hall**, whose door leads to the open arena (see Prototype Enemy
+Population), where the run continues until the active hero dies. There is no
+victory ending yet.
 
 - A combat room has finite waves and no replacement enemies. The next wave
   arrives only when the living enemy count falls to that wave's limit (zero
@@ -62,16 +63,28 @@ where the run continues until the active hero dies.
   game is paused or a level choice is pending. Echoes arrive with the hero at
   their follow anchors.
 - A transition clears bolts, darts, and effects, clears echo focus, hold, and
-  regroup, and resets the command address to `All`. Cooldowns and health carry
-  over, and a defeated echo stays defeated.
+  regroup, and resets the command address to `All`. Cooldowns carry over, and a
+  defeated echo stays defeated.
+- Health carries over, then walking into a room heals the hero and each living
+  echo by a share of maximum health: 25% in rooms 2 and 3, 100% in the Trial
+  Hall, so a Trial is always met at full health.
+- The Trial starts on entering the Trial Hall. The door stays closed until it
+  is cleared.
 - A door is a solid bar when closed and a lit doorway with chevrons when open.
-  The run line shows the room number and `Exit east ▶` while the door is open.
+  The run line shows the room number (`Run 3 · Room 2/4`), `Exit east ▶` while
+  the door is open, and `Beyond the Trial` in the open arena.
 - Each run's room choices and enemy seeds come from the persisted hero number
   (`1000 + number × 7919`), so relaunching mid-run repeats them.
 
-| Room | Entry | Waves | Exit XP |
-| --- | --- | --- | --- |
-| Gate Yard | (-360, 0) | Drifters at (60, ±180), then at (220, ±60) | 200 (level 3) |
+| # | Room | Entry | Waves | Exit XP |
+| --- | --- | --- | --- | --- |
+| 1 | Gate Yard | (-360, 0) | Drifters at (60, ±180), then at (220, ±60) | 200 (level 3, job choice) |
+| 2 | Slinger Walk | (-360, 0) | Slinger at (220, -120), then a Skitter pack at (180, 140) | 290 |
+| 3 | Bell Vestry | (-360, 0) | Hexcaller at (140, -20), then a Brute at (140, 40) | 440 (level 5) |
+| 4 | Trial Hall | (0, 0) | this run's Trial | plus Trial XP |
+
+Every enemy in a combat room must die, so the hero enters each room with the
+same XP in every run.
 
 Every room uses the same 1800×1100 outer walls. Spawn centres are at least 320
 pixels from the room's entry.
@@ -353,7 +366,7 @@ controlled heroes form meaningfully different parties.
 
 ## Prototype Enemy Population
 
-The open arena, reached after the rooms, maintains a population of seven
+The open arena, reached beyond the Trial, maintains a population of seven
 enemies. Each defeated enemy awards
 its XP once to the current active run, regardless of whether the active hero
 or echo made the kill, and is replaced after a short delay. Spawn choices use
@@ -366,6 +379,9 @@ It fills on arrival; a Skitter pack can take the first fill above seven.
 Enemy variants test specific party skills. The arena mix depends on the active
 hero's level, and a separate seeded type stream chooses each variant, so
 spawn positions stay reproducible:
+
+A normal run arrives well past level 4; the lower rows apply to fixtures that
+start in the arena.
 
 | Level | Mix |
 | --- | --- |
@@ -428,12 +444,12 @@ sustain**. Odd hero numbers face Bell Court and even hero numbers face
 **Slinger Gallery** (`slinger_gallery`). Rotation uses the persisted hero number
 and happens before roster resolution, so its Next Trial line, coverage and job
 advice name the next run. Closing and reopening preserves the selection. Either
-Trial fires once per run when the active hero reaches level 5 with no level
-choice pending. It also fires in run 1 with no echo (decision G5), so the
-first hero meets it with only their own job.
+Trial fires once per run when the hero walks into the Trial Hall, the fourth
+room, at level 5 with no level choice pending. It also fires in run 1 with no
+echo (decision G5), so the first hero meets it with only their own job.
 
-- **Warning (3.0 s).** A banner names the Court and its needs. Open-arena
-  spawning pauses and the remaining drifters vanish without awarding XP.
+- **Warning (3.0 s).** A banner names the Court and its needs. The Trial Hall
+  is empty until the Court begins.
 - **Active.** Every Court enemy spawns with 1.0 s of spawn grace.
   - At t=0: two Brutes at (-150, -170) and (360, -150), and a Hexcaller at
     (420, 150).
@@ -448,8 +464,8 @@ first hero meets it with only their own job.
     HUD panels when the player is at the arena centre.
   - Pack jitter and enemy seeds come from the encounter's own seeded random
     stream (seed 7117), so the Court replays identically.
-- **Cleared** when every wave has spawned and no Court enemy is alive. Normal
-  spawning resumes. Rewards are kill XP (300, or 530 with the two-echo spawns),
+- **Cleared** when every wave has spawned and no Court enemy is alive. The
+  east door opens to the open arena. Rewards are kill XP (300, or 530 with the two-echo spawns),
   one Echo Anchor (maximum one held), and any capacity unlock earned by the
   total clear count.
 - **Failed** if the active hero is defeated first. The next hero faces the other
@@ -477,7 +493,7 @@ balance proxy; human playtesting remains the exit-condition evidence.
 
 **Slinger Gallery** (`slinger_gallery`) checks **interrupt, area, and range**.
 Vanguard + Arcanist covers all three; Vanguard + Mender misses range. It uses
-existing enemies and the same level-5 trigger, 3-second warning, 1-second spawn
+existing enemies and the same Trial Hall start, 3-second warning, 1-second spawn
 grace, clear/failure rules and report as Bell Court. Seed **9203** controls enemy
 seeds and any pack jitter. Positions below are world coordinates with the hero
 at (0, 0); at 1280×720 that maps to screen (640, 360).

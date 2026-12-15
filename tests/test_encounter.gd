@@ -1055,6 +1055,7 @@ func _test_scenario_hook_and_main_trigger() -> void:
 	main = MainScene.instantiate()
 	root.add_child(main)
 	director = main.encounter_director
+	main._enter_first_room(&"trial_hall")
 	main.progression = HeroProgression.new()
 	main.progression.grant_experience(400)
 	main._update_encounter(0.0)
