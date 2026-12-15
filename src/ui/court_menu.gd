@@ -67,7 +67,10 @@ func _build_guide() -> void:
 		["F / LB", "Use held item"],
 		["Esc / Start", "Pause or resume"],
 	])
-	_section(left, "Level up", [["1 / 2 / 3", "Choose attribute or job"], ["Left click", "Select a choice or roster action"]])
+	_section(left, "Level up", [
+		["C / RB", "Character sheets"], ["Arrows / D-pad", "Move between choices"],
+		["1 / 2 / 3", "Choose attribute or job"],
+	])
 	var right := _column()
 	_section(right, "Echo commands", [
 		["Wheel", "Cycle All / Echo 1 / Echo 2"], ["Right click", "Focus nearby enemy"],
@@ -77,11 +80,14 @@ func _build_guide() -> void:
 		["1 – 5", "Select a row"], ["Backspace / Esc", "Cancel selection"],
 		["X", "Discard with an Echo Anchor"], ["Enter", "Confirm or start run"],
 	])
+	_section(right, "Selection", [
+		["Enter / A", "Confirm focused button"], ["Left click", "Select a choice or roster action"],
+	])
 
 
 func _column() -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", 6)
 	columns.add_child(column)
 	return column
 

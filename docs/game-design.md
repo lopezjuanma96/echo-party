@@ -496,8 +496,8 @@ play) they are now deferred:
 - XP raises the level at once, but the choice waits. Nothing opens by itself and
   nothing pauses; derived stats and the job change when the choice is made.
 - A **level-up indicator** appears at the bottom centre while any choice waits,
-  pulsing, with the count of all waiting levels (the hero's, plus each living
-  echo's) and the key: `LEVEL UP ×3 · [C / RB]`.
+  with pulsing gold chevrons, a count of all waiting levels and the shortcut
+  `[C / RB]`. A sea-glass diamond marks a pending echo extension.
 - The `level_up` action (`C`, or the controller's right shoulder button `RB`)
   opens character sheets while choices are waiting and pauses combat. The hero
   stays on the left. Up to two living echoes appear beside the hero, pending
@@ -517,8 +517,8 @@ play) they are now deferred:
   before: dying with the job unchosen leaves no record to inherit, and an echo
   that falls loses its waiting levels.
 - **Optional rule, off by default: levels only between fights.** With it on the
-  panel opens only while no enemy is alive, and the indicator reads
-  `LEVEL UP ×2 · clear the room first`. It is
+  panel opens only while no enemy is alive. A padlock and `clear the room first`
+  replace the pulse and key until then. The switch is
   `LevelUpPolicy.REQUIRE_CLEAR_DEFAULT` / `Main.level_up_requires_clear`; there is
   no options menu or settings file yet, so nothing in the game sets it. When one
   exists it becomes a persisted difficulty setting (with this constant as its

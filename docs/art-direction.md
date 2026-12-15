@@ -193,28 +193,18 @@ height with seven attributes and make controller scrolling ambiguous. Keep
 the party view for comparison and spending points. Show spell controls once
 there are spells to assign.
 
-## Level-up indicator needs
+## Level-up indicator
 
-Level-ups no longer open a screen by themselves (see
-[Level-Ups](game-design.md#level-ups)). The placeholder is a gold line in a
-`HudPanel` at the bottom centre (`HUD/LevelUp` in `main.tscn`, script
-[level_up_indicator.gd](../src/main/level_up_indicator.gd)): `LEVEL UP ×3 · [C / RB]`, pulsing
-between full and 55% opacity once a second. What it should become:
+Keep the [level-up cue](../src/main/level_up_indicator.gd) at bottom centre,
+above the run notice. Shift it aside if the hero or a rising loot callout
+would be covered. A double gold chevron sparkles on a gain, then pulses
+once a second. Only the chevrons change brightness so the count and key stay
+legible and the HUD can still dim the whole panel near combatants.
 
-- An icon first (a rising chevron, star or burst in the hero's gold) with the
-  count as a badge, readable at a glance in the corner of the eye while fighting.
-  The text and key can shrink or move to a tooltip, but the key must stay findable.
-- It appears with a short pop (scale or sparkle) when a level is gained, then a
-  slow pulse; it must never use red, orange or white (damage and interrupt cues).
-- A second look for the blocked state: `clear the room first`, with the optional
-  rule on, should read as locked (dimmer, no pulse) rather than as a call to act.
-- Echo levels count in the same number. A different pip or colour for "an echo's
-  level is waiting" would help, since they extend a saved build.
-- Placement: it must not cover the run notice, loot callouts or the hero's feet,
-  and should survive the 24 px HUD fade that dims panels near actors.
-- The Controls and pause guides need a `C / RB · Level-up choices` row. The Controls
-  page exactly fills its height now, so this needs a layout change in
-  `court_menu.gd`.
+Count all pending levels on one gold badge. Add a sea-glass diamond when
+an echo can extend its record. A steel padlock and “clear the room first”
+replace the chevrons and shortcut when the optional rule blocks spending.
+The lock stays still. Both Controls pages list **C / RB · Character sheets**.
 
 ## Loot presentation needs
 
@@ -233,7 +223,7 @@ shapes, for the visual pass to replace. The rules
 | `[F] <item>` or `Item — none` line under the charm line. With it the panel reaches y=140, so the Trial report starts at y=148 | the same two functions, and `HUD/TrialReport` in `main.tscn` |
 | `<item name>!`, `No one needs healing`, or `Nothing to interrupt` at the hero, replacing any charm callout | `Main._on_item_used()` and `_on_item_refused()` |
 | Rally Flask `+N` on each healed actor, reusing the Mend effect. Hush Powder has no area effect of its own: only the callout and each caster's `INTERRUPTED` | `HeroActor._drink_rally_flask()` and `_throw_hush_powder()` |
-| `F / LB · Use held item` row on the Controls page, which now exactly fills its height, so another row needs a layout change | `court_menu.gd` `_build_guide()` |
+| `F / LB · Use held item` row on the shared Controls page | `court_menu.gd` `_build_guide()` |
 | `Loot on floor` in the run line | `Main._room_line_suffix()` |
 
 A pickup must read as loot, never as an enemy or a telegraph: no red or orange

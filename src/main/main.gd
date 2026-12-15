@@ -1016,7 +1016,18 @@ func _update_level_up_indicator() -> void:
 	var reason := ""
 	if visible_now and level_up_requires_clear and _enemies_alive() > 0:
 		reason = "clear the room first"
-	level_up_indicator.present(count if visible_now else 0, _level_up_key_hint(), reason)
+	if not visible_now:
+		level_up_indicator.present(0, "", "", false)
+		return
+	var echo_pending := count > progression.get_pending_choice_levels().size()
+	level_up_indicator.present(count, _level_up_key_hint(), reason, echo_pending)
+	var callout := Rect2()
+	if is_instance_valid(_loot_callout) and not _loot_callout.is_queued_for_deletion():
+		var origin := _loot_callout.get_global_transform_with_canvas().origin
+		callout = Rect2(origin - Vector2(LootCallout.WIDTH * 0.5, LootCallout.RISE),
+			Vector2(LootCallout.WIDTH, 24 + LootCallout.RISE)).grow(6)
+	level_up_indicator.place(run_notice.position.y if run_notice.visible else INF,
+		player.get_global_transform_with_canvas().origin, callout)
 
 
 func _level_up_key_hint() -> String:
@@ -1672,7 +1683,7 @@ func _mcp_state() -> Dictionary:
 		"arena_seconds": _arena_seconds,
 		"arena_extra_enemies": _arena_extra,
 		"level_up_indicator_visible": level_up_indicator.visible,
-		"level_up_indicator_text": level_up_indicator.get_node("Margin/Text").text,
+		"level_up_indicator_text": level_up_indicator.accessibility_name,
 		"choice_three_visible": choice_modal.visible and choice_modal.sheets[0].advancing,
 		"ability_hud_visible": ability_value.visible,
 		"ability_hud_text": ability_value.text,

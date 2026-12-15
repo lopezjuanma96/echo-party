@@ -16,6 +16,7 @@ func _run_tests() -> void:
 	root.size = Vector2i(1280, 720)
 	_test_policy()
 	_test_indicator_text()
+	_test_indicator_placement()
 	_test_xp_opens_nothing_and_shows_the_indicator()
 	_test_open_close_and_queue_order()
 	_test_hotkey_and_cancel_keys()
@@ -28,7 +29,7 @@ func _run_tests() -> void:
 	_test_sheet_navigation()
 	_test_sheet_pages()
 	if _failures.is_empty():
-		print("Deferred level-up tests passed (13 cases).")
+		print("Deferred level-up tests passed (14 cases).")
 		quit(0)
 	else:
 		for failure in _failures:
@@ -96,6 +97,26 @@ func _test_indicator_text() -> void:
 	)
 
 
+func _test_indicator_placement() -> void:
+	var main := _main()
+	main.debug_grant_experience(100)
+	var cue: LevelUpIndicator = main.level_up_indicator
+	var center := cue.get_rect().get_center()
+	_expect(not cue.has_echo and not cue.locked, "a hero point has no echo marker or lock")
+	cue.place(640.0, center, Rect2(930, 550, 230, 100))
+	_expect(
+		cue.get_rect().end.y <= 632 and cue.get_rect().end.x < center.x
+		and Rect2(Vector2.ZERO, root.size).encloses(cue.get_rect()),
+		"the cue clears a tall notice, the hero's feet and a callout on the right"
+	)
+	cue.place(INF, Vector2.ZERO, Rect2())
+	_expect(cue.get_rect().get_center() == center, "the indicator returns to bottom centre")
+	cue.modulate.a = 0.24
+	cue._process(0.5)
+	_expect(is_equal_approx(cue.modulate.a, 0.24), "the pulse preserves the HUD fade")
+	_finish(main)
+
+
 func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
 	var main := _main()
 	main.debug_grant_experience(200)
@@ -106,8 +127,8 @@ func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
 	)
 	_expect(main._pending_choice_count() == 2, "both levels are queued")
 	_expect(
-		main.level_up_indicator.visible and main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP ×2 · [C / RB]",
-		"the indicator shows the count and both keys: %s" % main.level_up_indicator.get_node("Margin/Text").text
+		main.level_up_indicator.visible and main.level_up_indicator.accessibility_name == "LEVEL UP ×2 · [C / RB]",
+		"the indicator shows the count and both keys: %s" % main.level_up_indicator.accessibility_name
 	)
 	_expect(
 		main.player.attack_damage == float(HeroProgression.BASE_ATTACK_DAMAGE)
@@ -200,7 +221,8 @@ func _test_echo_choices_share_the_queue() -> void:
 	_expect(not paused and not main.choice_modal.visible, "echo extension levels do not open anything either")
 	_expect(main._pending_choice_count() == 3, "the hero and both echoes are counted: %d" % main._pending_choice_count())
 	_expect(
-		main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP ×3 · [C / RB]",
+		main.level_up_indicator.has_echo and main.level_up_indicator.count == 3
+		and main.level_up_indicator.accessibility_name == "LEVEL UP ×3 · [C / RB] · Echo choice pending",
 		"the indicator counts the echoes' levels too"
 	)
 	var titles: Array[String] = []
@@ -274,8 +296,9 @@ func _test_require_clear_rule() -> void:
 	_expect(not main.can_open_level_up() and not main.open_level_up() and not paused, "a living enemy blocks the panel with the rule on")
 	main._update_level_up_indicator()
 	_expect(
-		main.level_up_indicator.visible and main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP · clear the room first",
-		"the indicator says why: %s" % main.level_up_indicator.get_node("Margin/Text").text
+		main.level_up_indicator.visible and main.level_up_indicator.locked
+		and main.level_up_indicator.accessibility_name == "LEVEL UP · clear the room first",
+		"the indicator says why: %s" % main.level_up_indicator.accessibility_name
 	)
 	_key(KEY_C)
 	_expect(not paused and not main.choice_modal.visible, "the key does nothing while an enemy lives")

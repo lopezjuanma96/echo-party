@@ -216,7 +216,7 @@ anything into the current run.
 Choice flow: `_pending_choice_subjects()` orders the open choices (hero, then
 each living echo by slot, each with its next unchosen level) and
 `_pending_choice_count()` counts every unchosen level. XP never opens anything:
-`Main` refreshes a `LevelUpIndicator` (HUD node, count and key text only) and the
+`Main` refreshes a `LevelUpIndicator` (count, echo marker and shortcut or lock) and the
 player opens the panel with the `level_up` action, read by a `LevelUpHotkey`
 child that keeps working while the tree is paused (it also closes the panel with
 `Esc`, Start or `B`). `open_level_up()` / `close_level_up()` / `toggle_level_up()`

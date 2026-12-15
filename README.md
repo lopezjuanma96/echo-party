@@ -343,11 +343,11 @@ and every level from 5 costs more (leaving level 5 costs 125, level 10 costs 1,0
 level 20 costs 6,500), and kill XP fades from level 8 to nothing at level 20, so
 a party can no longer level forever in the open arena. Level 2 offers Might or
 Vitality, level 3 (200 total XP) offers Vanguard, Arcanist, or Mender with no
-attribute choice, and level 4 onward returns to attributes. A level gained opens
-nothing: a pulsing `LEVEL UP ×N` indicator counts the choices waiting (the hero's,
-then each echo's), and `C` (or `RB`) opens the party’s character sheets and pauses
-combat. The last choice resumes play. Closing early leaves the rest
-pending. Choices carry into later rooms but a Trial will not start while one is
+attribute choice, and level 4 onward returns to attributes. Gaining a level
+keeps combat running. The gold badge beside `LEVEL UP` counts all waiting
+choices. A sea-glass diamond means an echo has a choice too. Press `C` or `RB`
+to pause combat and open the party's character sheets. The last choice resumes
+play. Closing early leaves the rest pending. Choices carry into later rooms but a Trial will not start while one is
 waiting, and a hero who dies with one unanswered loses that level (and the job,
 if it was the job). Progression is temporarily unlimited, so every level after
 advancement continues to add an attribute choice.

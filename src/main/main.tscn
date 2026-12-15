@@ -577,35 +577,14 @@ theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="LevelUp" type="PanelContainer" parent="HUD"]
+[node name="LevelUp" type="Control" parent="HUD"]
 visible = false
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -170.0
-offset_top = -104.0
-offset_right = 170.0
-offset_bottom = -64.0
-grow_horizontal = 2
-grow_vertical = 0
+offset_left = 480.0
+offset_top = 600.0
+offset_right = 800.0
+offset_bottom = 656.0
 theme = ExtResource("7_theme")
-theme_type_variation = &"HudPanel"
 script = ExtResource("11_level_up")
-
-[node name="Margin" type="MarginContainer" parent="HUD/LevelUp"]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 4
-
-[node name="Text" type="Label" parent="HUD/LevelUp/Margin"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.890196, 0.462745, 1)
-theme_override_font_sizes/font_size = 16
-horizontal_alignment = 1
 
 [node name="ChoiceModal" parent="HUD" instance=ExtResource("9_sheets")]
 
