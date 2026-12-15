@@ -7,6 +7,7 @@ packages are inputs.
 
 | Output | Editable source | Contents |
 | --- | --- | --- |
+| `court.png` | [court.gd](../../tools/art/court.gd) | 256×256 atlas of flagstones, inlays, walls, shadows, pillars, gates and exit chevrons |
 | `roster_icons.png` | [roster_icons.gd](../../tools/art/roster_icons.gd) | Echo Anchor, interrupt, area, sustain and range in 16×16 cells |
 | `bolt.png` | [generate.gd](../../tools/art/generate.gd) | Wand comet, two flight frames |
 | `staff_bolt.png` | [generate.gd](../../tools/art/generate.gd) | Staff prism, two flight frames |
@@ -21,6 +22,11 @@ packages are inputs.
 | `slinger.png` | [enemies.gd](../../tools/art/enemies.gd) | Finned diamond |
 | `brute.png` | [enemies.gd](../../tools/art/enemies.gd) | Horns, rising fists and recovery |
 | `hexcaller.png` | [enemies.gd](../../tools/art/enemies.gd) | Split crown, cast and stun |
+
+[Arena](../../src/main/arena.gd) reads regions of the court atlas in art
+pixels. Keep these rectangles in sync with the origins in `Court.draw()`.
+The paving repeats every eight by four tiles. The walls and battlement
+shadows repeat every two tiles and rotate around the court.
 
 [Sheet](../../tools/art/sheet.gd) defines the shared palette, strokes exposed
 edges and packs frames left to right. Each character in a row paints one pixel.

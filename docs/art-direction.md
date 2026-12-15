@@ -78,6 +78,19 @@ can overlay any state. Projectiles use two `flight` frames at 12 fps in
 Use the [first-party art pipeline](../assets/art/README.md) for all sheets.
 Keep the original polygons available when art cannot load.
 
+## Court masonry
+
+Use cool, low-contrast flagstones with staggered joints and a cracked bell
+inlaid at the centre. Tint the paving by stable room ID. Keep the broken
+silhouette of the castle in the shadows along the walls. Each pillar fits its
+square collider, including the bright cap and fluted base. Draw the court
+before ground fields so a slam crossing a pillar keeps its full outline.
+
+The east gate trades its iron teeth and keyhole for sea-glass light and gold
+chevrons on clear. Repeat the chevrons at the screen edge until the threshold
+comes into view. Keep the grid, solid blocks and bar or lit exit available
+when the atlas cannot load.
+
 ## Combat effects
 
 Keep field edges fixed at the damage radius while an inner disc grows. Four

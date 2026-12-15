@@ -70,7 +70,8 @@ victory ending yet.
   Hall, so a Trial is always met at full health.
 - The Trial starts on entering the Trial Hall. The door stays closed until it
   is cleared.
-- A door is a solid bar when closed and a lit doorway with chevrons when open.
+- The closed gate has bars and a keyhole. When it opens, gold chevrons mark
+  the lit threshold or point east from the screen edge if it is out of view.
   The run line shows the room number (`Run 3 · Room 2/4`), `Exit east ▶` while
   the door is open, and `Beyond the Trial` in the open arena.
 - Each run's room choices and enemy seeds come from the persisted hero number

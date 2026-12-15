@@ -2,12 +2,17 @@ extends SceneTree
 ## Run from the project root. See assets/art/README.md for the import step.
 
 const Sheet := preload("res://tools/art/sheet.gd")
+const Court := preload("res://tools/art/court.gd")
 const Heroes := preload("res://tools/art/heroes.gd")
 const Enemies := preload("res://tools/art/enemies.gd")
 const RosterIcons := preload("res://tools/art/roster_icons.gd")
 
 
 func _initialize() -> void:
+	if Court.new().draw() != OK:
+		push_error("Could not write court atlas")
+		quit(1)
+		return
 	if RosterIcons.draw() != OK:
 		push_error("Could not write roster icons")
 		quit(1)
