@@ -3,6 +3,7 @@ extends SceneTree
 
 const Sheet := preload("res://tools/art/sheet.gd")
 const Heroes := preload("res://tools/art/heroes.gd")
+const Enemies := preload("res://tools/art/enemies.gd")
 
 
 func _initialize() -> void:
@@ -12,6 +13,11 @@ func _initialize() -> void:
 				push_error("Could not write %s art" % job)
 				quit(1)
 				return
+	for id: String in ["drifter", "skitter", "slinger", "brute", "hexcaller"]:
+		if Enemies.draw(id) != OK:
+			push_error("Could not write %s art" % id)
+			quit(1)
+			return
 	var bolt := Sheet.new(2, 12)
 	var dart := Sheet.new(2, 12)
 	for frame in 2:

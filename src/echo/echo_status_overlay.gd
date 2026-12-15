@@ -109,9 +109,14 @@ func _draw_intent_line() -> void:
 	var end := to_local(target.global_position)
 	if end.length() < 24.0:
 		return
+	# Keep the centreline clear for the aim marker and incoming Slinger fire.
+	var axis := end.normalized()
+	var offset := axis.orthogonal() * 6.0
+	var start := axis * minf(16.0, end.length() * 0.25) + offset
+	end += offset - axis * minf(10.0, end.length() * 0.25)
 	var color: Color = INTENT_STYLES[intent]["color"]
-	draw_line(Vector2.ZERO, end, Color(BACKING_COLOR, 0.4), LINE_WIDTH + 2.0)
-	draw_line(Vector2.ZERO, end, Color(color, 0.9), LINE_WIDTH)
+	draw_line(start, end, Color(BACKING_COLOR, 0.4), LINE_WIDTH + 2.0)
+	draw_line(start, end, Color(color, 0.9), LINE_WIDTH)
 	draw_circle(end, 4.0, Color(color, 0.9))
 
 

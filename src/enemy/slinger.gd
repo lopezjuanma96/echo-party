@@ -29,6 +29,10 @@ var aim_length := TARGET_RANGE
 var target: Node2D
 
 
+func _sprite_direction() -> Vector2:
+	return aim_direction if state == &"windup" else super()
+
+
 func _physics_process(delta: float) -> void:
 	if _advance_spawn_grace(delta):
 		velocity = Vector2.ZERO
@@ -127,6 +131,9 @@ func _draw() -> void:
 	var aim_end := aim_direction * aim_length
 	draw_line(Vector2.ZERO, aim_end, AIM_LINE_COLOR, 2.0)
 	draw_arc(aim_end, AIM_MARKER_RADIUS, 0.0, TAU, 24, AIM_LINE_COLOR, 2.0, true)
+	# Show the lock even when the target's shoulders cover the small aim ring.
+	for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		draw_line(aim_end + side * AIM_MARKER_RADIUS, aim_end + side * 29.0, AIM_LINE_COLOR, 3.0)
 
 
 func _mcp_state() -> Dictionary:

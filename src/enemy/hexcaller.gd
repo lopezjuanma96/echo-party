@@ -42,6 +42,12 @@ func _ready() -> void:
 	interrupt_label.visible = false
 
 
+func _sprite_pose() -> int:
+	if is_casting():
+		return 6 if get_cast_progress() < 0.5 else 7
+	return 8 if state == &"stunned" else -1
+
+
 func _physics_process(delta: float) -> void:
 	if _advance_spawn_grace(delta):
 		velocity = Vector2.ZERO
@@ -174,7 +180,9 @@ func get_cast_progress() -> float:
 func _draw() -> void:
 	if state != &"cast":
 		return
-	draw_arc(Vector2.ZERO, BREAK_RING_RADIUS, 0.0, TAU, 48, Color.WHITE, 2.0, true)
+	# Back the white ring against pale tiles and leave white either side of a focus ring.
+	draw_arc(Vector2.ZERO, BREAK_RING_RADIUS, 0.0, TAU, 48, Color("343451"), 7.0, true)
+	draw_arc(Vector2.ZERO, BREAK_RING_RADIUS, 0.0, TAU, 48, Color.WHITE, 4.0, true)
 	draw_rect(Rect2(CAST_BAR_OFFSET, CAST_BAR_SIZE), Color(0.0, 0.0, 0.0, 0.6))
 	draw_rect(
 		Rect2(CAST_BAR_OFFSET, Vector2(CAST_BAR_SIZE.x * get_cast_progress(), CAST_BAR_SIZE.y)),

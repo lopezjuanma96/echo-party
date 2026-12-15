@@ -13,6 +13,11 @@ packages are inputs.
 | `vanguard.png`, `echo_vanguard.png` | [heroes.gd](../../tools/art/heroes.gd) | Crested helm and shield, active and spectral |
 | `arcanist.png`, `echo_arcanist.png` | [heroes.gd](../../tools/art/heroes.gd) | Prism and hat, active and spectral |
 | `mender.png`, `echo_mender.png` | [heroes.gd](../../tools/art/heroes.gd) | Sprouting cowl, active and spectral |
+| `drifter.png` | [enemies.gd](../../tools/art/enemies.gd) | Wandering bell and swinging clapper |
+| `skitter.png` | [enemies.gd](../../tools/art/enemies.gd) | Scuttling orange shell |
+| `slinger.png` | [enemies.gd](../../tools/art/enemies.gd) | Finned diamond |
+| `brute.png` | [enemies.gd](../../tools/art/enemies.gd) | Horns, rising fists and recovery |
+| `hexcaller.png` | [enemies.gd](../../tools/art/enemies.gd) | Split crown, cast and stun |
 
 [Sheet](../../tools/art/sheet.gd) defines the shared palette, strokes exposed
 edges and packs frames left to right. Each character in a row paints one pixel.
