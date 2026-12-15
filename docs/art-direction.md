@@ -87,3 +87,23 @@ with focus corners outside the white break ring and numbered by echo slot.
 A short sea-glass crescent marks a swing and a straight point marks a Lance
 thrust. Use crosses for Mend, plus a rising amount on the recipient. Sparks
 radiate from successful hits in the attacker's colours.
+
+## Title screen
+
+Frame the moonlit court in broken masonry and hang a cracked bell above the
+procession. The Novice leads two sea-glass echoes. The scene draws the sky,
+architecture and lettering directly, so the menu still works without sprite
+sheets. Use a gold edge and inward chevrons to mark keyboard or pad focus.
+
+## Pause menu spec
+
+Let Main open an always-processing HUD panel during live play only. Dim the
+court, focus **Resume**, then offer **Controls** and **Return to title** in the
+title menu style. Going back from Controls restores the paused menu. Confirm
+returning to the title with a warning about losing unsaved run progress.
+
+Level-up, echo extension and roster resolution each keep exclusive focus and
+their existing pause behaviour. Ignore pause requests during these modals,
+including Esc while cancelling a roster selection. Main should consume menu
+input and unpause only when closing a pause it owns and no other modal is
+pending. Restore an unpaused tree before changing scenes.

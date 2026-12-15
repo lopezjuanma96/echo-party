@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/title_screen.gd" id="1_title"]
+[ext_resource type="Script" path="res://src/ui/title_backdrop.gd" id="2_court"]
+[ext_resource type="Script" path="res://src/ui/title_logo.gd" id="3_logo"]
+
+[node name="TitleScreen" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="Court" type="Node2D" parent="."]
+scale = Vector2(4, 4)
+script = ExtResource("2_court")
+
+[node name="EchoParty" type="Node2D" parent="."]
+position = Vector2(276, 76)
+script = ExtResource("3_logo")
+
+[node name="Menu" type="VBoxContainer" parent="."]
+offset_left = 106.0
+offset_top = 408.0
+offset_right = 446.0
+offset_bottom = 616.0
+theme_override_constants/separation = 16
+
+[node name="Start" type="Button" parent="Menu"]
+layout_mode = 2
+focus_neighbor_top = NodePath("../Quit")
+text = "Start"
+
+[node name="Controls" type="Button" parent="Menu"]
+layout_mode = 2
+text = "Controls"
+
+[node name="Quit" type="Button" parent="Menu"]
+layout_mode = 2
+focus_neighbor_bottom = NodePath("../Start")
+text = "Quit"
+
+[node name="Guide" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.035, 0.04, 0.11, 0.88)
+
+[node name="Panel" type="PanelContainer" parent="Guide"]
+offset_left = 76.0
+offset_top = 54.0
+offset_right = 1204.0
+offset_bottom = 666.0
+
+[node name="Content" type="VBoxContainer" parent="Guide/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Heading" type="Label" parent="Guide/Panel/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.89, 0.46, 1)
+theme_override_font_sizes/font_size = 34
+text = "Controls"
+horizontal_alignment = 1
+
+[node name="Columns" type="HBoxContainer" parent="Guide/Panel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 56
+alignment = 1
+
+[node name="Back" type="Button" parent="Guide/Panel/Content"]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Back"

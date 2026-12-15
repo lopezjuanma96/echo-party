@@ -116,6 +116,12 @@ for human playtesting.
 
 ### Current controls
 
+The title menu accepts mouse clicks, arrow keys and Enter or Space, or a
+controller D-pad and A. Esc or B returns from Controls. **Start** becomes
+**Continue** when a save file exists. Both enter the normal game flow, which
+restores a pending roster decision or starts a run with your saved party.
+Mid-run positions, health and level are not saved.
+
 - Move: `WASD` or arrow keys
 - Dodge roll: `Space`
 - Aim: mouse pointer
