@@ -7,6 +7,8 @@ enum Kind { CHARM, CONSUMABLE }
 
 @export var id: StringName
 @export var display_name: String
+## One word for tight spaces, such as the Trial panel chips.
+@export var short_name: String
 @export var kind: Kind = Kind.CHARM
 ## One line shown on the pickup.
 @export var summary: String

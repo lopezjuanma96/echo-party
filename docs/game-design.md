@@ -143,12 +143,20 @@ are not implemented yet, so the item slot stays empty.
 | Stable ID | Name | Effect |
 | --- | --- | --- |
 | `clapper_charm` | Clapper Charm | A basic hit on a casting enemy interrupts it, then the charm recharges for 8 s. |
+| `salve_knot` | Salve Knot | A basic hit heals the most wounded living echo within 240 px by 6, at most every 2 s. Never heals the hero. |
+| `splinter_bead` | Splinter Bead | Once per attack, the nearest enemy hit also deals 50% of that hit to other enemies within 72 px. No effect on the Staff. |
 
-- Clearing Gate Yard leaves a Clapper Charm on the floor. No other room drops
-  loot yet, and the Trial and open arena never will. Nothing drops if the hero
-  is dying.
-- Offers come from the run seed and the room's tier, never from what was
-  picked, so a hero number always offers the same items.
+| Cleared room | Offer (take at most one) |
+| --- | --- |
+| 1, Gate Yard | two charms |
+| 2, either room | nothing yet (a consumable is planned) |
+| 3, either room | the third charm |
+| Trial Hall, open arena | nothing |
+
+- Each run shuffles the charm pool once from the run seed, and offers follow
+  that order. They never depend on what was picked, so a hero number always
+  offers the same items and room 3 never repeats a room 1 charm. Nothing drops
+  if the hero is dying.
 - **Stand on a pickup for 0.75 s to take it.** Leaving the 36 px circle resets
   the meter, and a pickup that appears under the hero waits until they step off.
   There is no key and no inventory. Taking into a full slot destroys the old
@@ -158,13 +166,20 @@ are not implemented yet, so the item slot stays empty.
 - The Clapper is not spent by a weapon that already interrupts (the Lance), by
   splash damage, or on an enemy that is not casting or is still in spawn grace.
   It is spent on any other direct basic hit on a caster, even one whose damage
-  would have broken the cast anyway. Its recharge carries between rooms, and a
-  newly taken charm arrives ready. `Clapper Charm!` marks the enemy it broke,
-  and the weapon panel shows the charm as ready or recharging.
+  would have broken the cast anyway.
+- Only direct basic hits trigger charms: not splash damage, and not a hit on an
+  enemy in spawn grace. Salve Knot also keeps its charge when no echo in range
+  is hurt, and its healing counts as the hero's in the Trial report. Splinter
+  damage never interrupts, even from the Lance.
+- Recharges carry between rooms, and a newly taken charm arrives ready. The
+  charm's name marks where it fired, and the weapon panel shows it as ready or
+  recharging.
 - Loot never changes a build. Echoes hold none and pick up nothing, the hero's
   record and the save are the same with or without it, and it is lost on death.
 - Items do not count as covering a Trial need and do not change the job-choice
-  star.
+  star. The Trial panel keeps an uncovered need marked missing and names the
+  held charm that helps: `✗ INTERRUPT` / `Missing · Clapper helps`. Clapper
+  helps interrupt, Salve sustain, and Splinter area.
 
 ## Echo Rules
 

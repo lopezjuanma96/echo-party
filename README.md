@@ -17,7 +17,7 @@ MMORPGs, but uses an original setting, characters, systems, and assets.
 Pre-production. The current combat prototype includes:
 
 - a run of four rooms with walk-through doors, ending in a Trial, then an open arena;
-- run-only loot: stand on the Clapper Charm left in the first room to let your basic hit break a cast;
+- run-only loot: stand on a pickup to take one of three charms (interrupt, echo healing, or splash), offered after rooms 1 and 3;
 - Drifter, Skitter, Slinger, Brute, and Hexcaller enemies, mixed by hero level in the arena;
 - a player-controlled Novice that advances to Vanguard, Arcanist, or Mender at level 3;
 - seven weapon-defined basic attacks, job-exclusive loadouts, and the Mend ability;
@@ -95,8 +95,9 @@ the former resets it, while the latter loads it without scenario overrides.
 Court immediately to expose the first unlock and Anchor award.
 `room_gate_yard_exit` starts in the Gate Yard with its door already open; hold
 `D` to walk through it. `room_gate_yard_loot` puts a level-3 Mender in the
-cleared Gate Yard with the charm pickup to the east, above the door's line.
-`room_slinger_walk` and `room_bell_vestry` start a
+cleared Gate Yard with the two charm pickups to the east, above and below the
+door's line; `room_loot_offer` does the same with a level-3 Arcanist and a
+Vanguard echo. `room_slinger_walk` and `room_bell_vestry` start a
 level-3 Vanguard in those rooms, `room_skitter_pens` and `room_brute_yard`
 start one with an Arcanist and a Mender echo, and `room_trial_hall_entry` starts a level-5
 Vanguard and Mender echo arriving at the Trial. Other scenarios that set up a

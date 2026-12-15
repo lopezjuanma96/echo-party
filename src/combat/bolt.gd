@@ -68,11 +68,16 @@ func _on_body_entered(other: Node2D) -> void:
 		return
 	if other.has_method(&"take_damage"):
 		var direct_interrupts := interrupts
+		var direct_hits: Array[Node2D] = []
 		if other.is_in_group(&"enemies") and is_instance_valid(attacker):
+			if attacker.can_charm_hit(other):
+				direct_hits.append(other)
 			direct_interrupts = attacker.charm_hit_interrupts(other, interrupts)
 		other.take_damage(damage, direct_interrupts)
 		if other.is_in_group(&"enemies"):
 			_splash_damage(other)
+		if not direct_hits.is_empty():
+			attacker.charm_after_attack(direct_hits, damage, splash_radius > 0.0)
 	queue_free()
 
 

@@ -20,7 +20,7 @@ func _run_tests() -> void:
 		_test_catalog_and_slots,
 		_test_offers_use_their_own_stream,
 		_test_pickup_positions,
-		_test_pickup_only_in_gate_yard,
+		_test_pickups_per_room,
 		_test_pickup_dwell,
 		_test_pickup_freezes_while_paused,
 		_test_pickup_under_the_hero_waits,
@@ -29,6 +29,10 @@ func _run_tests() -> void:
 		_test_clapper_melee,
 		_test_clapper_projectile,
 		_test_clapper_is_not_spent,
+		_test_two_charms_then_the_third,
+		_test_salve_knot,
+		_test_splinter_bead,
+		_test_trial_panel_assist,
 		_test_echoes_and_records,
 	]:
 		_cases += 1
@@ -75,8 +79,22 @@ func _test_offers_use_their_own_stream() -> void:
 			)
 			for item_id in first:
 				_expect(ItemCatalog.get_item(item_id) != null, "offered ID resolves: %s" % item_id)
-	_expect(LootTable.offer(8919, 0) == [&"clapper_charm"], "Gate Yard offers the Clapper Charm")
-	_expect(LootTable.offer(8919, 3).is_empty() and LootTable.offer(8919, -1).is_empty(), "no Trial loot")
+	var orders := {}
+	for hero_number in range(1, 30):
+		var run_seed := 1000 + hero_number * 7919
+		var offered := LootTable.offer(run_seed, 0)
+		offered.append_array(LootTable.offer(run_seed, 2))
+		orders[str(offered)] = true
+		var distinct := {}
+		for item_id in offered:
+			distinct[item_id] = true
+		_expect(
+			offered.size() == 3 and distinct.size() == LootTable.CHARM_POOL.size(),
+			"rooms 1 and 3 offer each charm once: %s" % [offered]
+		)
+	_expect(orders.size() == 6, "seeds reach every order: %s" % [orders.keys()])
+	for tier: int in [-1, 1, 3, 4]:
+		_expect(LootTable.offer(8919, tier).is_empty(), "tier %d offers nothing yet" % tier)
 
 
 func _test_pickup_positions() -> void:
@@ -93,7 +111,7 @@ func _test_pickup_positions() -> void:
 				)
 
 
-func _test_pickup_only_in_gate_yard() -> void:
+func _test_pickups_per_room() -> void:
 	for room_id: StringName in RoomCatalog.ROOMS:
 		var main := _make_main(room_id)
 		if RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_COMBAT:
@@ -102,7 +120,7 @@ func _test_pickup_only_in_gate_yard() -> void:
 			main.encounter_director.try_trigger(5, false, [&"vanguard"])
 			main.debug_clear_encounter()
 			main.room_runner.step()
-		var expected := 1 if room_id == &"gate_yard" else 0
+		var expected: int = {&"gate_yard": 2, &"bell_vestry": 1, &"brute_yard": 1}.get(room_id, 0)
 		_expect(_pickups().size() == expected, "%s drops %d pickups" % [room_id, expected])
 		_expect(
 			main._mcp_state()["loot"]["pickups"].size() == expected,
@@ -114,15 +132,16 @@ func _test_pickup_only_in_gate_yard() -> void:
 func _test_pickup_dwell() -> void:
 	var main := _cleared_gate_yard()
 	var pickup := _pickups()[0]
+	var item := pickup.item
 	main._update_run_hud()
 	_expect(
 		main.run_value.text == "Run 1 · Room 1/4 · Loot on floor · Exit east ▶",
 		"the run line mentions the loot: %s" % main.run_value.text
 	)
 	_expect(
-		pickup.get_panel_text().contains("Clapper Charm")
+		pickup.get_panel_text().contains(item.display_name)
 		and pickup.get_panel_text().contains("CHARM")
-		and pickup.get_panel_text().contains(ItemCatalog.get_item(&"clapper_charm").summary)
+		and pickup.get_panel_text().contains(item.summary)
 		and not pickup.get_panel_text().contains("Replaces"),
 		"the pickup names, classes, and explains itself: %s" % pickup.get_panel_text()
 	)
@@ -146,11 +165,11 @@ func _test_pickup_dwell() -> void:
 	_expect(not pickup.is_taken, "the meter starts over")
 	_step(pickup, 0.05)
 	_expect(
-		main.player.run_loadout.charm_id == &"clapper_charm" and _pickups().is_empty(),
+		main.player.run_loadout.charm_id == item.id and _pickups().is_empty(),
 		"0.75 s takes it and removes the offer"
 	)
 	_expect(
-		main._loot_charm_label.text == "Clapper Charm — Ready"
+		main._loot_charm_label.text == "%s — Ready" % item.display_name
 		and not main.run_value.text.contains("Loot"),
 		"the HUD shows the charm: %s" % main._loot_charm_label.text
 	)
@@ -160,6 +179,7 @@ func _test_pickup_dwell() -> void:
 func _test_pickup_freezes_while_paused() -> void:
 	var main := _cleared_gate_yard()
 	var pickup := _pickups()[0]
+	var item_id := pickup.item.id
 	await physics_frame
 	await physics_frame
 	main.player.position = pickup.position
@@ -172,7 +192,7 @@ func _test_pickup_freezes_while_paused() -> void:
 	for _frame in 75:
 		await physics_frame
 	_expect(
-		main.player.run_loadout.charm_id == &"clapper_charm",
+		main.player.run_loadout.charm_id == item_id,
 		"the real physics loop takes it once unpaused"
 	)
 	_free_main(main)
@@ -194,21 +214,24 @@ func _test_pickup_under_the_hero_waits() -> void:
 
 
 func _test_replacement() -> void:
-	var main := _make_main(&"gate_yard")
-	main.player.take_loot(&"clapper_charm")
+	var main := _make_main(&"bell_vestry")
+	var third := LootTable.offer(main.room_runner.run_seed, 2)[0]
+	var held := LootTable.offer(main.room_runner.run_seed, 0)[0]
+	main.player.take_loot(held)
 	main.player.charm_cooldown_left = 5.0
 	main.room_runner.debug_clear_room()
 	var pickup := _pickups()[0]
+	_expect(pickup.item.id == third and third != held, "room 3 offers a charm not offered before")
 	_expect(
-		pickup.get_panel_text().contains("Replaces Clapper Charm"),
+		pickup.get_panel_text().contains("Replaces %s" % ItemCatalog.get_display_name(held)),
 		"a full slot warns what it destroys: %s" % pickup.get_panel_text()
 	)
 	pickup.step(PHYSICS_STEP)
 	main.player.position = pickup.position
 	_step(pickup, 0.8)
 	_expect(
-		main.player.run_loadout.charm_id == &"clapper_charm" and main.player.charm_cooldown_left == 0.0,
-		"the new charm arrives ready"
+		main.player.run_loadout.charm_id == third and main.player.charm_cooldown_left == 0.0,
+		"the third charm replaces it and arrives ready"
 	)
 	_free_main(main)
 
@@ -398,6 +421,235 @@ func _test_echoes_and_records() -> void:
 	)
 
 
+func _test_two_charms_then_the_third() -> void:
+	var main := _cleared_gate_yard()
+	var pickups := _pickups()
+	var first := pickups[0].item.id
+	var second := pickups[1].item.id
+	_expect(
+		first != second and pickups[0].position != pickups[1].position
+		and first == LootTable.offer(main.room_runner.run_seed, 0)[0],
+		"Gate Yard offers two different charms: %s, %s" % [first, second]
+	)
+	pickups[1].step(PHYSICS_STEP)
+	main.player.position = pickups[1].position
+	_step(pickups[1], 0.8)
+	_expect(
+		main.player.run_loadout.charm_id == second and _pickups().is_empty()
+		and main._mcp_state()["loot"]["pickups"].is_empty(),
+		"taking one removes both"
+	)
+	_free_main(main)
+
+
+func _test_salve_knot() -> void:
+	var main := _echo_party(&"arcanist", [&"vanguard", &"mender"])
+	var hero: HeroActor = main.player
+	var near: EchoActor = main.echoes[0]
+	var far: EchoActor = main.echoes[1]
+	for echo: EchoActor in main.echoes:
+		echo.set_physics_process(false)
+	hero.position = Vector2.ZERO
+	near.position = Vector2(-100.0, 0.0)
+	far.position = Vector2(-150.0, 0.0)
+	hero.set_aim_direction(Vector2.RIGHT)
+	var drifter := _drifter(main, Vector2(50.0, 0.0))
+	drifter.max_health = 10000.0
+	drifter.health = 10000.0
+	var fired: Array[StringName] = []
+	hero.charm_fired.connect(func(item_id: StringName, _target: Node2D) -> void: fired.append(item_id))
+	hero.take_loot(&"salve_knot")
+	hero.health = 10.0
+	var sword := WeaponCatalog.get_weapon(&"sword")
+
+	hero._swing_melee(sword)
+	_expect(
+		hero.health == 10.0 and hero.charm_cooldown_left == 0.0 and fired.is_empty(),
+		"it never heals the hero, and keeps its charge when no echo is hurt"
+	)
+	near.health = near.max_health * 0.5
+	far.health = far.max_health * 0.25
+	var near_before := near.health
+	var far_before := far.health
+	hero.set_aim_direction(Vector2.LEFT)
+	hero._swing_melee(sword)
+	_expect(far.health == far_before and fired.is_empty(), "a swing that hits nothing heals nothing")
+	hero.set_aim_direction(Vector2.RIGHT)
+	drifter.spawn_grace = 1.0
+	hero._swing_melee(sword)
+	_expect(far.health == far_before, "an enemy in spawn grace does not trigger it")
+	drifter.spawn_grace = 0.0
+	hero._swing_melee(sword)
+	_expect(
+		is_equal_approx(far.health, far_before + 6.0) and near.health == near_before
+		and is_equal_approx(hero.total_healing_done, 6.0) and fired == [&"salve_knot"]
+		and is_equal_approx(hero.charm_cooldown_left, 2.0),
+		"a hit heals the most wounded echo by 6 and counts it as the hero's healing"
+	)
+	hero._swing_melee(sword)
+	_expect(is_equal_approx(far.health, far_before + 6.0), "at most once every 2 s")
+	hero.tick_combat(2.0)
+	far.position = Vector2(-241.0, 0.0)
+	hero._swing_melee(sword)
+	_expect(
+		is_equal_approx(near.health, near_before + 6.0) and is_equal_approx(far.health, far_before + 6.0),
+		"an echo past 240 px is skipped"
+	)
+
+	# A bolt hit triggers it too.
+	hero.tick_combat(2.0)
+	var bolt := _bolt(main, drifter, 0.0, &"wand")
+	bolt._on_body_entered(drifter)
+	_expect(is_equal_approx(near.health, near_before + 12.0), "a projectile hit heals as well")
+	_free_main(main)
+
+
+func _test_splinter_bead() -> void:
+	var main := _make_main(&"gate_yard", &"vanguard")
+	var hero: HeroActor = main.player
+	(main.get_node("Enemies") as EnemySpawner).clear_enemies()
+	hero.position = Vector2.ZERO
+	hero.set_aim_direction(Vector2.RIGHT)
+	hero.take_loot(&"splinter_bead")
+	var fired: Array[StringName] = []
+	hero.charm_fired.connect(func(item_id: StringName, _target: Node2D) -> void: fired.append(item_id))
+	# Two in the Sword's arc; the third is beside them but out of the arc.
+	var first := _drifter(main, Vector2(45.0, 0.0))
+	var second := _drifter(main, Vector2(70.0, 0.0))
+	var beside := _drifter(main, Vector2(45.0, 60.0))
+	var distant := _drifter(main, Vector2(45.0, -90.0))
+	var enemies: Array[EnemyActor] = [first, second, beside, distant]
+	for enemy in enemies:
+		enemy.max_health = 1000.0
+		enemy.health = 1000.0
+	var damage := hero.attack_damage
+	hero._swing_melee(WeaponCatalog.get_weapon(&"sword"))
+	_expect(
+		is_equal_approx(first.health, 1000.0 - damage)
+		and is_equal_approx(second.health, 1000.0 - damage * 1.5)
+		and is_equal_approx(beside.health, 1000.0 - damage * 0.5)
+		and distant.health == 1000.0
+		and fired == [&"splinter_bead"],
+		"once per swing, the nearest hit splashes half within 72 px: %s %s %s %s"
+			% [first.health, second.health, beside.health, distant.health]
+	)
+
+	# A Wand bolt splinters; a Staff bolt already splashes, so it does not.
+	for enemy in enemies:
+		enemy.health = 1000.0
+	_bolt(main, first, 0.0, &"wand")._on_body_entered(first)
+	_expect(
+		is_equal_approx(beside.health, 995.0) and is_equal_approx(second.health, 995.0),
+		"a projectile hit splinters: %s %s" % [beside.health, second.health]
+	)
+	for enemy in enemies:
+		enemy.health = 1000.0
+	_bolt(main, first, 80.0, &"staff")._on_body_entered(first)
+	_expect(
+		is_equal_approx(beside.health, 994.0) and is_equal_approx(second.health, 994.0),
+		"Staff splash is unchanged: %s %s" % [beside.health, second.health]
+	)
+
+	# A killing hit still splashes; a swing with no live hit does not.
+	for enemy in enemies:
+		enemy.health = 1000.0
+	first.health = 1.0
+	hero._swing_melee(WeaponCatalog.get_weapon(&"sword"))
+	_expect(is_equal_approx(beside.health, 1000.0 - damage * 0.5), "a killing hit still splashes")
+	await process_frame
+	beside.health = 1000.0
+	second.spawn_grace = 1.0
+	hero._swing_melee(WeaponCatalog.get_weapon(&"sword"))
+	_expect(beside.health == 1000.0, "a hit that cannot land does not splash")
+	_free_main(main)
+
+
+func _test_trial_panel_assist() -> void:
+	# A solo Arcanist covers area, and lacks interrupt and sustain for Bell Court.
+	var main := _make_main(&"gate_yard")
+	var none: Array[int] = []
+	var jobs: Array[StringName] = []
+	main.apply_scenario(&"arcanist", &"", 3, &"", jobs, none, none, &"gate_yard")
+	var bare: String = main._trial_panel_text()
+	var choices := PartyNeeds.uncovered(
+		main._party_job_ids(), EncounterCatalog.get_needs(main.encounter_director.encounter_id)
+	)
+	_expect(
+		bare.contains("✗ INTERRUPT · Missing\n") and bare.contains("✓ AREA · Arcanist"),
+		"setup: %s" % bare
+	)
+	main.player.take_loot(&"clapper_charm")
+	main._update_trial_hud()
+	_expect(
+		main._trial_panel_text().contains("✗ INTERRUPT · Missing · Clapper helps")
+		and main._trial_panel_text().contains("✗ SUSTAIN · Missing\n"),
+		"the charm is named on the need it assists, still missing: %s" % main._trial_panel_text()
+	)
+	_expect(
+		PartyNeeds.uncovered(
+			main._party_job_ids(), EncounterCatalog.get_needs(main.encounter_director.encounter_id)
+		) == choices,
+		"the charm covers nothing, so job stars do not change"
+	)
+	main.player.take_loot(&"splinter_bead")
+	main._update_trial_hud()
+	_expect(
+		main._trial_panel_text().contains("✓ AREA · Arcanist")
+		and not main._trial_panel_text().contains("helps"),
+		"a covered need carries no note: %s" % main._trial_panel_text()
+	)
+	main.player.take_loot(&"salve_knot")
+	main._update_trial_hud()
+	_expect(
+		main._trial_panel_text().contains("✗ SUSTAIN · Missing · Salve helps")
+		and main._trial_panel_text().contains("✗ INTERRUPT · Missing\n"),
+		"only the assisted need changes: %s" % main._trial_panel_text()
+	)
+	main.player.clear_loot()
+	main._update_trial_hud()
+	_expect(main._trial_panel_text() == bare, "without a charm the panel is as before")
+	_free_main(main)
+
+
+func _echo_party(hero_job: StringName, echo_jobs: Array[StringName]) -> Node:
+	var main := MainScene.instantiate()
+	main.party_slots = echo_jobs.size()
+	main.start_room_id = &"gate_yard"
+	root.add_child(main)
+	current_scene = main
+	var none: Array[int] = []
+	var levels: Array[int] = []
+	levels.resize(echo_jobs.size())
+	levels.fill(3)
+	_expect(
+		main.apply_scenario(hero_job, &"", 3, &"", echo_jobs, levels, none, &"gate_yard"),
+		"setup: a party with echoes"
+	)
+	(main.get_node("Enemies") as EnemySpawner).clear_enemies()
+	return main
+
+
+func _drifter(main: Node, position: Vector2) -> EnemyActor:
+	var drifter: EnemyActor = DrifterScene.instantiate()
+	main.get_node("Enemies").add_child(drifter)
+	drifter.set_physics_process(false)
+	drifter.global_position = position
+	return drifter
+
+
+## A hero bolt resting on `target`, to be landed by hand.
+func _bolt(main: Node, target: Node2D, splash_radius: float, weapon_id: StringName) -> Area2D:
+	var bolt: Area2D = HeroActor.BOLT_SCENE.instantiate()
+	main.add_child(bolt)
+	bolt.launch(
+		target.global_position, Vector2.RIGHT, 10.0, 500.0, 100.0, Color.WHITE,
+		false, splash_radius, 0.6, weapon_id, main.player
+	)
+	bolt.set_physics_process(false)
+	bolt.monitoring = false
+	return bolt
+
+
 func _make_main(room_id: StringName = &"", job_id: StringName = &"") -> Node:
 	var main := MainScene.instantiate()
 	main.start_room_id = room_id
@@ -411,7 +663,7 @@ func _make_main(room_id: StringName = &"", job_id: StringName = &"") -> Node:
 func _cleared_gate_yard() -> Node:
 	var main := _make_main(&"gate_yard")
 	main.room_runner.debug_clear_room()
-	_expect(_pickups().size() == 1, "setup: one pickup")
+	_expect(_pickups().size() == 2, "setup: two pickups")
 	return main
 
 

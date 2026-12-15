@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/loot/item_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"salve_knot"
+display_name = "Salve Knot"
+short_name = "Salve"
+kind = 0
+summary = "Your basic hit heals a wounded echo for 6, every 2 s."
+assists_need = &"sustain"
+cooldown = 2.0
+radius = 240.0
+amount = 6.0

@@ -381,3 +381,18 @@ reset on death.
 - Not stated by the plan: the Clapper is spent even when the hit's damage would
   have broken or killed the caster anyway, and if one swing reaches two casting
   enemies, the first in spawn order takes it.
+
+### Slice 2
+
+- Items gained a `short_name` for the chip text (`Clapper helps`).
+- Pickup panels open toward the room's centre line. Above its marker, the upper
+  panel was hidden under the HUD when seen from the middle of the room.
+- One callout shows at a time, so Splinter Bead does not stack its name on
+  every swing.
+- Not stated by the plan: Splinter damage does not interrupt, even from the
+  Lance. It also reaches enemies the same swing already hit. "Salve helps"
+  shows for a solo hero too, although the knot heals only echoes.
+- With the planned seed stride, heroes 1 and 2 are both offered Clapper and
+  Splinter in room 1 and Salve Knot in room 3 (heroes 3 and 4 the same charms).
+  Offers are even over many heroes. Slice 4 expects two consecutive heroes to
+  see different choices; that needs another stride or wording.

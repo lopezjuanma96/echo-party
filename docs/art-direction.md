@@ -148,8 +148,10 @@ shapes, for the visual pass to replace. The rules
 | What | Where |
 | --- | --- |
 | Floor marker: an inked gold diamond for a charm, a square for an item | `LootPickup._draw()` in [loot_pickup.gd](../src/loot/loot_pickup.gd) |
-| Pickup panel above it: name, `CHARM` kind, one-line effect, `Replaces <name>`, take meter | `LootPickup._build_panel()` |
-| Floating word where a charm fired | [loot_callout.gd](../src/loot/loot_callout.gd) |
+| Pickup panel: name, `CHARM` kind, one-line effect, `Replaces <name>`, take meter. It opens toward the room's centre line (below the upper pickup) so the HUD does not cover it | `LootPickup._build_panel()` |
+| Floating charm name where a charm fired, one at a time | [loot_callout.gd](../src/loot/loot_callout.gd) |
+| Salve Knot heal and Splinter burst, which reuse the Mend `+N` effect and the Staff splash sparks and could use their own | `HeroActor._salve_echo()` and `_splinter()` |
+| `Missing · <charm> helps` on a Trial chip | `Main._loot_assist_suffix()` |
 | `Charm — …` line under Dodge and Mend in the weapon panel | `Main._setup_loot()` and `_update_loot_hud()` in [main.gd](../src/main/main.gd) |
 | `Loot on floor` in the run line | `Main._room_line_suffix()` |
 

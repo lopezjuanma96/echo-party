@@ -136,6 +136,7 @@ var run_seed_override := -1
 var _arena_population := -1
 var _loot_pickups: Array[LootPickup] = []
 var _loot_charm_label: Label
+var _loot_callout: LootCallout
 
 
 ## Nothing spawns until a room is chosen; the open arena restores the target.
@@ -645,7 +646,7 @@ func _on_room_cleared(room_id: StringName, index: int) -> void:
 		pickup.taken.connect(_on_loot_taken)
 		add_child(pickup)
 		# Above the floor, below every actor.
-		move_child(pickup, $Arena.get_index() + 1)
+		move_child(pickup, $Arena.get_index() + 1 + slot)
 		_loot_pickups.append(pickup)
 
 
@@ -655,6 +656,7 @@ func _on_loot_taken(pickup: LootPickup) -> void:
 	_clear_loot()
 	_update_loot_hud()
 	_update_run_hud()
+	_update_trial_hud()
 
 
 func _clear_loot() -> void:
@@ -664,15 +666,18 @@ func _clear_loot() -> void:
 	_loot_pickups.clear()
 
 
+## One callout at a time, so a charm that fires every swing stays readable.
 func _on_charm_fired(item_id: StringName, target: Node2D) -> void:
+	if is_instance_valid(_loot_callout) and not _loot_callout.is_queued_for_deletion():
+		return
 	_show_loot_callout(ItemCatalog.get_display_name(item_id) + "!", target.global_position)
 
 
 func _show_loot_callout(text: String, at: Vector2) -> void:
-	var callout := LootCallout.new(text)
-	callout.position = at + Vector2(0.0, 36.0)
-	add_child(callout)
-	callout.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
+	_loot_callout = LootCallout.new(text)
+	_loot_callout.position = at + Vector2(0.0, 36.0)
+	add_child(_loot_callout)
+	_loot_callout.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
 
 
 func _update_loot_hud() -> void:
@@ -681,6 +686,15 @@ func _update_loot_hud() -> void:
 		charm.display_name,
 		HeroActor.format_cooldown(player.charm_cooldown_left),
 	]
+
+
+## The Trial chip note for an uncovered need the held charm helps with. It
+## never counts as covering it.
+func _loot_assist_suffix(need: StringName) -> String:
+	var charm := (player as HeroActor).get_charm()
+	if charm == null or charm.assists_need != need:
+		return ""
+	return " · %s helps" % charm.short_name
 
 
 func _loot_state() -> Dictionary:
@@ -1125,7 +1139,7 @@ func _update_trial_hud() -> void:
 				JobCatalog.get_display_name(covered[need]),
 			]
 		else:
-			chip_text = "✗ %s\nMissing" % PartyNeeds.need_label(need)
+			chip_text = "✗ %s\nMissing%s" % [PartyNeeds.need_label(need), _loot_assist_suffix(need)]
 		if label.text == chip_text:
 			continue
 		label.text = chip_text

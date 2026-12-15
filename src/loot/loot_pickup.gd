@@ -11,7 +11,7 @@ const TAKE_RADIUS := 36.0
 const TAKE_SECONDS := 0.75
 const PANEL_WIDTH := 220.0
 ## Gap between the floor marker and the panel, clear of the hero standing on it.
-const PANEL_BOTTOM := -40.0
+const PANEL_GAP := 40.0
 const MARKER_SIZE := 18.0
 const MARKER_COLOR := Color("ffe376")
 const MARKER_INK := Color("17172d")
@@ -107,11 +107,13 @@ func _build_panel() -> void:
 	panel.theme = THEME
 	panel.theme_type_variation = &"HudPanel"
 	panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# Open toward the room's middle: an upper panel would sit under the HUD.
+	var below := position.y < 0.0
+	panel.grow_vertical = Control.GROW_DIRECTION_END if below else Control.GROW_DIRECTION_BEGIN
 	panel.offset_left = -PANEL_WIDTH / 2.0
 	panel.offset_right = PANEL_WIDTH / 2.0
-	panel.offset_top = PANEL_BOTTOM
-	panel.offset_bottom = PANEL_BOTTOM
+	panel.offset_top = PANEL_GAP if below else -PANEL_GAP
+	panel.offset_bottom = panel.offset_top
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override(&"separation", 1)
 	panel.add_child(content)

@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = &"clapper_charm"
 display_name = "Clapper Charm"
+short_name = "Clapper"
 kind = 0
 summary = "Your basic hit interrupts a cast. Recharges 8 s."
 assists_need = &"interrupt"

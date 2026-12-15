@@ -6,9 +6,9 @@ extends RefCounted
 
 
 const LOOT_SEED_STRIDE := 15485863
-const CHARM_POOL: Array[StringName] = [&"clapper_charm"]
+const CHARM_POOL: Array[StringName] = [&"clapper_charm", &"salve_knot", &"splinter_bead"]
 ## Per tier, the places in the shuffled charm pool that the clear offers.
-const CHARM_OFFERS := {0: [0]}
+const CHARM_OFFERS := {0: [0, 1], 2: [2]}
 ## World positions in the offered order, off the line from the entry to the door.
 const PICKUP_POSITIONS: Array[Vector2] = [Vector2(520.0, -200.0), Vector2(520.0, 200.0)]
 
