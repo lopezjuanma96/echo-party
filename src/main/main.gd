@@ -134,6 +134,8 @@ var start_room_id := &""
 ## A non-negative value pins the run seed for tests.
 var run_seed_override := -1
 var _arena_population := -1
+var _loot_pickups: Array[LootPickup] = []
+var _loot_charm_label: Label
 
 
 ## Nothing spawns until a room is chosen; the open arena restores the target.
@@ -168,6 +170,7 @@ func _ready() -> void:
 	_load_progress()
 	_apply_trial_rotation()
 	_setup_rooms()
+	_setup_loot()
 	player.apply_progression(progression, true)
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -252,6 +255,7 @@ func _process(delta: float) -> void:
 	_ability_feedback_time_left = maxf(_ability_feedback_time_left - delta, 0.0)
 	_update_weapon_cooldown_hud()
 	_update_ability_hud()
+	_update_loot_hud()
 	_update_run_hud()
 	_update_encounter(delta)
 	_update_run_notice(delta)
@@ -467,6 +471,8 @@ func _start_next_run() -> void:
 	))
 	var fallen_summary := _fallen_summary(fallen_number, offered)
 	_clear_transient_combat()
+	_clear_loot()
+	player.clear_loot()
 	trial_report.hide()
 	# Before the party is freed, so a failed court still reports whether it lived.
 	encounter_director.reset_for_new_run()
@@ -534,6 +540,7 @@ func _begin_run() -> void:
 	progression = HeroProgression.new()
 	_defeated_echo_slots.clear()
 	party_commander.address = PartyCommander.ADDRESS_ALL
+	_clear_loot()
 	player.reset_for_new_run(Vector2.ZERO)
 	player.suppress_combat_input_until_released()
 	_enter_first_room()
@@ -589,6 +596,7 @@ func _on_room_exit_reached() -> void:
 	):
 		return
 	_clear_transient_combat()
+	_clear_loot()
 	var next_id := room_runner.get_next_room_id()
 	_enter_room(next_id, room_runner.run_seed, room_runner.index + 1)
 	party_commander.arrive(echoes, player.position)
@@ -609,12 +617,105 @@ func _apply_entry_heal(fraction: float) -> void:
 			current_echo.heal(current_echo.max_health * fraction)
 
 
+# --- Run loot ---
+
+
+func _setup_loot() -> void:
+	room_runner.room_cleared.connect(_on_room_cleared)
+	(player as HeroActor).charm_fired.connect(_on_charm_fired)
+	_loot_charm_label = Label.new()
+	_loot_charm_label.name = "Charm"
+	_loot_charm_label.theme_type_variation = &"GuideText"
+	_loot_charm_label.add_theme_font_size_override(&"font_size", 14)
+	_loot_charm_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$HUD/Weapon/Content.add_child(_loot_charm_label)
+	_update_loot_hud()
+
+
+func _on_room_cleared(room_id: StringName, index: int) -> void:
+	if _defeat_transition_pending or RoomCatalog.get_kind(room_id) != RoomCatalog.KIND_COMBAT:
+		return
+	_clear_loot()
+	var offered := LootTable.offer(room_runner.run_seed, index)
+	for slot in offered.size():
+		var pickup := LootPickup.new()
+		pickup.name = "Loot%d" % (slot + 1)
+		pickup.setup(offered[slot], player as HeroActor)
+		pickup.position = LootTable.PICKUP_POSITIONS[slot]
+		pickup.taken.connect(_on_loot_taken)
+		add_child(pickup)
+		# Above the floor, below every actor.
+		move_child(pickup, $Arena.get_index() + 1)
+		_loot_pickups.append(pickup)
+
+
+## Taking one removes the whole offer.
+func _on_loot_taken(pickup: LootPickup) -> void:
+	(player as HeroActor).take_loot(pickup.item.id)
+	_clear_loot()
+	_update_loot_hud()
+	_update_run_hud()
+
+
+func _clear_loot() -> void:
+	for pickup in _loot_pickups:
+		if is_instance_valid(pickup):
+			pickup.dismiss()
+	_loot_pickups.clear()
+
+
+func _on_charm_fired(item_id: StringName, target: Node2D) -> void:
+	_show_loot_callout(ItemCatalog.get_display_name(item_id) + "!", target.global_position)
+
+
+func _show_loot_callout(text: String, at: Vector2) -> void:
+	var callout := LootCallout.new(text)
+	callout.position = at + Vector2(0.0, 36.0)
+	add_child(callout)
+	callout.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
+
+
+func _update_loot_hud() -> void:
+	var charm := (player as HeroActor).get_charm()
+	_loot_charm_label.text = "Charm — none" if charm == null else "%s — %s" % [
+		charm.display_name,
+		HeroActor.format_cooldown(player.charm_cooldown_left),
+	]
+
+
+func _loot_state() -> Dictionary:
+	var pickups: Array[Dictionary] = []
+	for pickup in _loot_pickups:
+		if not is_instance_valid(pickup):
+			continue
+		pickups.append({
+			"item_id": String(pickup.item.id),
+			"name": pickup.item.display_name,
+			"kind": pickup.get_kind_label(),
+			"text": pickup.get_panel_text(),
+			"pos_x": pickup.position.x,
+			"pos_y": pickup.position.y,
+			"progress": pickup.get_progress(),
+			"armed": pickup.armed,
+		})
+	return {
+		"charm_id": String(player.run_loadout.charm_id),
+		"charm_cooldown_left": player.charm_cooldown_left,
+		"item_id": String(player.run_loadout.item_id),
+		"hud_text": _loot_charm_label.text,
+		"pickups": pickups,
+	}
+
+
 func _room_line_suffix() -> String:
 	if room_runner.room_id.is_empty() or room_runner.index < 0:
 		return ""
 	if room_runner.index >= room_runner.sequence.size():
 		return " · Beyond the Trial"
 	var suffix := " · Room %d/%d" % [room_runner.index + 1, room_runner.sequence.size()]
+	# Pickups can be off-screen at the last kill.
+	if not _loot_pickups.is_empty():
+		suffix += " · Loot on floor"
 	if room_runner.is_exit_open():
 		suffix += " · Exit east ▶"
 	return suffix
@@ -1213,6 +1314,7 @@ func apply_scenario(
 	encounter_director.reset_for_new_run()
 	trial_report.hide()
 	_clear_party()
+	_clear_loot()
 	run_number = document.next_hero_number
 	if room_runner.room_id != room_id:
 		# Before the scenario's progression, so the arena fills at threat 1.
@@ -1455,6 +1557,7 @@ func _mcp_state() -> Dictionary:
 		"director_state": String(encounter_director.state),
 		"director": encounter_director._mcp_state(),
 		"room": room_runner._mcp_state(),
+		"loot": _loot_state(),
 		"trial_panel_text": _trial_panel_text(),
 		"trial_banner_visible": trial_banner.visible,
 		"trial_banner_text": _trial_banner_text(),

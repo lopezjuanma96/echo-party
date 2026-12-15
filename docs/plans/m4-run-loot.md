@@ -366,3 +366,18 @@ reset on death.
   designer's ground. Keep edits grouped and merge one slice at a time.
 - **Controller.** `use_item` has no gamepad binding, like other combat actions
   today.
+
+## Deviations
+
+### Slice 1
+
+- The charm's fire cue is a floating `Clapper Charm!` under the target (section
+  E allows the hero or the target).
+- The weapon panel shows only the charm line. The item line and its key arrive
+  with consumables in slice 3, so no empty slot advertises a missing feature.
+- The charm line makes the weapon panel taller, so the Trial report moved down
+  12 px (`HUD/TrialReport` in `main.tscn`).
+- `src/player/player.gd` is unchanged; `_mcp_state()["loot"]` comes from `Main`.
+- Not stated by the plan: the Clapper is spent even when the hit's damage would
+  have broken or killed the caster anyway, and if one swing reaches two casting
+  enemies, the first in spawn order takes it.

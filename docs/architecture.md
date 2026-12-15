@@ -73,6 +73,20 @@ the Trial trigger so the warning starts on arrival. A death resets the runner, a
 `_begin_run` enters the first room with the new hero number's seed. A restored
 pending resolution enters no room until Start. Nothing about rooms is saved.
 
+Run loot keeps data, rules, and presentation apart. `ItemDefinition` resources
+under `src/loot/items/` hold each item's stable ID and numbers, resolved by
+`ItemCatalog`. `LootTable.offer(run_seed, tier)` shuffles the pools with its
+own generator (`run_seed + 15485863`), so it moves no room, enemy, or Trial
+roll. `RunLoadout` (domain) is the pure two-slot state. `HeroActor` owns one,
+applies charm effects in its attack paths, and reports them with `charm_fired`;
+`Bolt` carries its firing hero so ranged hits reach the same rule. Echoes run
+that code with an empty loadout. `Main` alone gives the hero loot: it creates a
+`LootPickup` per offered item when `room_cleared` fires for a combat room,
+frees them on room change, death, new run, and scenario setup, and shows the
+held charm. A pickup only measures distance and time, so it needs no physics
+body and freezes with the tree. `SaveDocument` never sees loot, and
+`_mcp_state()["loot"]` exposes the slots and pickups.
+
 Enemy variants extend `EnemyActor`. `EnemyCatalog` maps stable enemy IDs to
 scenes. `EnemyTargeting` provides deterministic friendly-target queries over
 the `friendly_actors` group, breaking ties by node name. Enemies report damage
@@ -137,7 +151,7 @@ They set up jobs, levels, starting health, enemy population, debug enemy
 spawns, starting echo levels, and bonus XP that opens the level-up and
 extension modals at once, and they register a scenario-only frame-capture action.
 `room_id` picks the starting room and `clear_room` empties it and opens its
-door; a fixture that overrides anything without naming a room starts in the
+door; `charm_id` gives the hero a charm; a fixture that overrides anything without naming a room starts in the
 open arena.
 They use memory-only storage unless `save_slot` selects
 `user://playtest_saves/<slot>.json`; `reset_save` removes that slot before

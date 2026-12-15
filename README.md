@@ -17,6 +17,7 @@ MMORPGs, but uses an original setting, characters, systems, and assets.
 Pre-production. The current combat prototype includes:
 
 - a run of four rooms with walk-through doors, ending in a Trial, then an open arena;
+- run-only loot: stand on the Clapper Charm left in the first room to let your basic hit break a cast;
 - Drifter, Skitter, Slinger, Brute, and Hexcaller enemies, mixed by hero level in the arena;
 - a player-controlled Novice that advances to Vanguard, Arcanist, or Mender at level 3;
 - seven weapon-defined basic attacks, job-exclusive loadouts, and the Mend ability;
@@ -69,6 +70,7 @@ godot --headless --path . --script res://tests/test_feedback.gd
 godot --headless --path . --script res://tests/test_encounter.gd
 godot --headless --path . --script res://tests/test_rooms.gd
 godot --headless --path . --script res://tests/test_pause_menu.gd
+godot --headless --path . --script res://tests/test_loot.gd
 ```
 
 Scenario scenes under `tests/scenarios/` start a chosen party at a chosen level
@@ -92,7 +94,9 @@ the former resets it, while the latter loads it without scenario overrides.
 `vanguard_mender_5_court_clear_slot` uses isolated slot `pw2` and clears the
 Court immediately to expose the first unlock and Anchor award.
 `room_gate_yard_exit` starts in the Gate Yard with its door already open; hold
-`D` to walk through it. `room_slinger_walk` and `room_bell_vestry` start a
+`D` to walk through it. `room_gate_yard_loot` puts a level-3 Mender in the
+cleared Gate Yard with the charm pickup to the east, above the door's line.
+`room_slinger_walk` and `room_bell_vestry` start a
 level-3 Vanguard in those rooms, `room_skitter_pens` and `room_brute_yard`
 start one with an Arcanist and a Mender echo, and `room_trial_hall_entry` starts a level-5
 Vanguard and Mender echo arriving at the Trial. Other scenarios that set up a

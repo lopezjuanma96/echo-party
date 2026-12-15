@@ -138,3 +138,21 @@ their existing pause behaviour. Ignore pause requests during these modals,
 including Esc while cancelling a roster selection. Main should consume menu
 input and unpause only when closing a pause it owns and no other modal is
 pending. Restore an unpaused tree before changing scenes.
+
+## Loot presentation needs
+
+Run loot ships with plain placeholders, drawn from the shared theme and simple
+shapes, for the visual pass to replace. The rules
+([Run Loot](game-design.md#run-loot)) do not depend on any of them.
+
+| What | Where |
+| --- | --- |
+| Floor marker: an inked gold diamond for a charm, a square for an item | `LootPickup._draw()` in [loot_pickup.gd](../src/loot/loot_pickup.gd) |
+| Pickup panel above it: name, `CHARM` kind, one-line effect, `Replaces <name>`, take meter | `LootPickup._build_panel()` |
+| Floating word where a charm fired | [loot_callout.gd](../src/loot/loot_callout.gd) |
+| `Charm — …` line under Dodge and Mend in the weapon panel | `Main._setup_loot()` and `_update_loot_hud()` in [main.gd](../src/main/main.gd) |
+| `Loot on floor` in the run line | `Main._room_line_suffix()` |
+
+A pickup must read as loot, never as an enemy or a telegraph: no red or orange
+damage cue and no white ring. Kind must not rely on colour alone. Pickups sit
+above the floor and below every actor.

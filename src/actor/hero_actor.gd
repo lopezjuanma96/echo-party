@@ -6,6 +6,7 @@ signal health_changed(current_health: float, maximum_health: float)
 signal defeated
 signal weapon_changed(weapon_id: StringName)
 signal ability_feedback(message: String)
+signal charm_fired(item_id: StringName, target: Node2D)
 
 const BOLT_SCENE := preload("res://src/combat/bolt.tscn")
 const SLASH_EFFECT := preload("res://src/combat/slash_effect.gd")
@@ -30,6 +31,9 @@ var ability_cooldown_left := 0.0
 var total_healing_done := 0.0
 var is_defeated := false
 var sprite: CombatSprite
+## Run-only loot. Only the active hero is ever given any.
+var run_loadout := RunLoadout.new()
+var charm_cooldown_left := 0.0
 
 
 func _ready() -> void:
@@ -58,6 +62,7 @@ func _process(_delta: float) -> void:
 func tick_combat(delta: float) -> void:
 	invulnerability_time_left = maxf(invulnerability_time_left - delta, 0.0)
 	ability_cooldown_left = maxf(ability_cooldown_left - delta, 0.0)
+	charm_cooldown_left = maxf(charm_cooldown_left - delta, 0.0)
 	for weapon_id: StringName in attack_cooldowns:
 		attack_cooldowns[weapon_id] = maxf(float(attack_cooldowns[weapon_id]) - delta, 0.0)
 
@@ -276,7 +281,10 @@ func _swing_melee(weapon: WeaponDefinition) -> void:
 			and not to_enemy.is_zero_approx()
 			and absf(aim_direction.angle_to(to_enemy.normalized())) <= half_arc
 		):
-			enemy.take_damage(attack_damage * weapon.damage_multiplier, weapon.interrupts)
+			enemy.take_damage(
+				attack_damage * weapon.damage_multiplier,
+				charm_hit_interrupts(enemy, weapon.interrupts)
+			)
 
 
 func _fire_projectile(weapon: WeaponDefinition) -> void:
@@ -293,7 +301,8 @@ func _fire_projectile(weapon: WeaponDefinition) -> void:
 		weapon.interrupts,
 		weapon.splash_radius,
 		weapon.splash_fraction,
-		weapon.id
+		weapon.id,
+		self
 	)
 
 
@@ -342,4 +351,52 @@ func reset_actor(spawn_position: Vector2, use_spawn_invulnerability: bool = true
 	total_healing_done = 0.0
 	for weapon_id: StringName in attack_cooldowns:
 		attack_cooldowns[weapon_id] = 0.0
+	clear_loot()
 	health_changed.emit(health, max_health)
+
+
+# --- Run loot: slots and charm effects ---
+
+
+func take_loot(item_id: StringName) -> bool:
+	if not run_loadout.take(item_id):
+		return false
+	if run_loadout.charm_id == item_id:
+		charm_cooldown_left = 0.0
+	return true
+
+
+func clear_loot() -> void:
+	run_loadout.clear()
+	charm_cooldown_left = 0.0
+
+
+func get_charm() -> ItemDefinition:
+	return ItemCatalog.get_item(run_loadout.charm_id)
+
+
+## Whether a direct basic hit interrupts. Call once per enemy hit, before its
+## damage: a ready Clapper Charm is spent on a casting enemy.
+func charm_hit_interrupts(enemy: Node2D, weapon_interrupts: bool) -> bool:
+	if (
+		weapon_interrupts
+		or is_defeated
+		or run_loadout.charm_id != &"clapper_charm"
+		or charm_cooldown_left > 0.0
+		or not _is_live_caster(enemy)
+	):
+		return weapon_interrupts
+	charm_cooldown_left = get_charm().cooldown
+	charm_fired.emit(run_loadout.charm_id, enemy)
+	return true
+
+
+func _is_live_caster(enemy: Node2D) -> bool:
+	var actor := enemy as EnemyActor
+	return (
+		actor != null
+		and not actor.is_defeated
+		and not actor.is_queued_for_deletion()
+		and actor.spawn_grace <= 0.0
+		and actor.is_casting()
+	)
