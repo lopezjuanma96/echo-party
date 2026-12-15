@@ -2,9 +2,16 @@ extends SceneTree
 ## Run from the project root. See assets/art/README.md for the import step.
 
 const Sheet := preload("res://tools/art/sheet.gd")
+const Heroes := preload("res://tools/art/heroes.gd")
 
 
 func _initialize() -> void:
+	for job: String in ["novice", "vanguard", "arcanist", "mender"]:
+		for ghost: bool in [false, true]:
+			if Heroes.draw(job, ghost) != OK:
+				push_error("Could not write %s art" % job)
+				quit(1)
+				return
 	var bolt := Sheet.new(2, 12)
 	var dart := Sheet.new(2, 12)
 	for frame in 2:

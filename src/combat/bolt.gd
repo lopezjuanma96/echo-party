@@ -15,6 +15,7 @@ var splash_fraction := 0.6
 
 
 func _ready() -> void:
+	CombatSprite.attach(body, "bolt")
 	body_entered.connect(_on_body_entered)
 
 

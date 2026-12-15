@@ -9,6 +9,10 @@ packages are inputs.
 | --- | --- | --- |
 | `bolt.png` | [generate.gd](../../tools/art/generate.gd) | Friendly comet, two flight frames |
 | `dart.png` | [generate.gd](../../tools/art/generate.gd) | Slinger dart, two flight frames |
+| `novice.png`, `echo_novice.png` | [heroes.gd](../../tools/art/heroes.gd) | Hood and scarf, active and spectral |
+| `vanguard.png`, `echo_vanguard.png` | [heroes.gd](../../tools/art/heroes.gd) | Crested helm and shield, active and spectral |
+| `arcanist.png`, `echo_arcanist.png` | [heroes.gd](../../tools/art/heroes.gd) | Prism and hat, active and spectral |
+| `mender.png`, `echo_mender.png` | [heroes.gd](../../tools/art/heroes.gd) | Sprouting cowl, active and spectral |
 
 [Sheet](../../tools/art/sheet.gd) defines the shared palette, strokes exposed
 edges and packs frames left to right. Each character in a row paints one pixel.

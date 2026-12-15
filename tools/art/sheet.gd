@@ -44,7 +44,7 @@ func finish(frame: int, shadow_width: int = 0, baseline: int = 12) -> void:
 			var start := centre + Vector2i(-shadow_width / 2 + inset, baseline + row)
 			_strip.fill_rect(Rect2i(start, Vector2i(shadow_width - 2 * inset, 1)), Color("17172d42"))
 	# Four-connected outline keeps the tips of feathers and horns sharp.
-	var edge := Color(PALETTE[remap.get("#", "#")])
+	var edge := Color(PALETTE[remap.get("outline", "#")])
 	for y in size.y:
 		for x in size.x:
 			var pixel := Vector2i(x, y)

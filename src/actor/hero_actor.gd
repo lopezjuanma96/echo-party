@@ -29,12 +29,30 @@ var ability_id := &""
 var ability_cooldown_left := 0.0
 var total_healing_done := 0.0
 var is_defeated := false
+var sprite: CombatSprite
 
 
 func _ready() -> void:
 	health = max_health
 	attack_cooldowns[selected_weapon_id] = 0.0
 	_update_aim_marker()
+	var polygon := get_node_or_null("Body") as Polygon2D
+	if polygon != null:
+		sprite = CombatSprite.attach(polygon, _art_id())
+		weapon_changed.connect(_refresh_art)
+
+
+func _art_id() -> String:
+	return String(job_id)
+
+
+func _refresh_art(_weapon_id: StringName) -> void:
+	sprite.show_art(_art_id())
+
+
+func _process(_delta: float) -> void:
+	if sprite != null:
+		sprite.animate(velocity, aim_direction if velocity.is_zero_approx() else velocity.normalized())
 
 
 func tick_combat(delta: float) -> void:
@@ -302,6 +320,8 @@ func take_damage(amount: float) -> void:
 	if is_defeated or amount <= 0.0 or invulnerability_time_left > 0.0:
 		return
 	health = maxf(health - amount, 0.0)
+	if sprite != null:
+		sprite.flash()
 	invulnerability_time_left = damage_invulnerability
 	health_changed.emit(health, max_health)
 	if health <= 0.0:
