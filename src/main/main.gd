@@ -722,7 +722,20 @@ func _loot_assist_suffix(need: StringName) -> String:
 	var charm := (player as HeroActor).get_charm()
 	if charm == null or charm.assists_need != need:
 		return ""
+	# The Salve Knot heals only echoes, so without one it helps with nothing.
+	if charm.id == &"salve_knot" and not _has_living_echo():
+		return ""
 	return " · %s helps" % charm.short_name
+
+
+func _has_living_echo() -> bool:
+	for echo_value: Variant in echoes:
+		if not is_instance_valid(echo_value):
+			continue
+		var echo := echo_value as HeroActor
+		if not echo.is_defeated and not echo.is_queued_for_deletion():
+			return true
+	return false
 
 
 func _loot_state() -> Dictionary:

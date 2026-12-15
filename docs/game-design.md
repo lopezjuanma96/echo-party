@@ -158,11 +158,13 @@ Loot lasts for one run and belongs to the active hero only. The hero has a
 | 3, either room | the third charm, or the other consumable |
 | Trial Hall, open arena | nothing |
 
-- Each run shuffles the charm pool and then the consumable pool once from the
-  run seed, and offers follow that order. They never depend on what was picked,
-  so a hero number always offers the same items, room 3 never repeats a room 1
-  charm, and its consumable is never the one room 2 offered. Nothing drops if
-  the hero is dying.
+- Each run rotates the charm pool and the consumable pool by the run seed, and
+  offers follow that order. They never depend on what was picked and draw no
+  random numbers, so a hero number always offers the same items, room 3 never
+  repeats a room 1 charm, and its consumable is never the one room 2 offered.
+  Consecutive heroes are offered a different pair of charms in room 1, and six
+  in a row see every pair with either consumable first. Nothing drops if the
+  hero is dying.
 - **Stand on a pickup for 0.75 s to take it.** Leaving the 36 px circle resets
   the meter, and a pickup that appears under the hero waits until they step off.
   There is no key and no inventory. Taking into a full slot destroys the old
@@ -193,8 +195,88 @@ Loot lasts for one run and belongs to the active hero only. The hero has a
 - Items do not count as covering a Trial need and do not change the job-choice
   star. The Trial panel keeps an uncovered need marked missing and names the
   held charm that helps: `✗ INTERRUPT` / `Missing · Clapper helps`. Clapper
-  helps interrupt, Salve sustain, and Splinter area. Consumables are not named
-  on the panel.
+  helps interrupt, Salve sustain, and Splinter area. Salve is named only while
+  the party has a living echo, because it never heals the hero. Consumables are
+  not named on the panel.
+
+### Loot results
+
+Both matrices take loot with a flag (see `README.md`). These are bot results, a
+tuning proxy and not a playtest. Party letters are the hero first, then the
+echoes: **V**anguard, **A**rcanist, **M**ender. No item number was changed after
+this run.
+
+The bot goes for a casting enemy while a Clapper is ready, throws Hush 0.3 s
+into a cast in range, and drinks the Flask when anyone in range is at 40% health
+or less.
+
+**Trial scenarios** (`court_matrix.gd`, both Trials at level 5). A cell is hero
+HP, then echo HP, at the clear, or `fail` and the time. Bold marks an outcome
+that differs from the run without loot.
+
+| Bell Court | None | Clapper | Salve | Splinter | Rally | Hush |
+| --- | --- | --- | --- | --- | --- | --- |
+| A+A+V | 10 · 10/49 | 10 · 10/112 | 10 · 34/49 | 10 · 10/49 | 58 · 58/97 | 10 · 10/49 |
+| A+M | 120 · 95 | 120 · 95 | 120 · 119 | 120 · 95 | 120 · 95 | 120 · 95 |
+| A+M+V | 120 · 0/0 | 120 · 40/0 | 120 · 15/0 | 120 · 0/0 | 120 · 88/31 | 120 · 0/0 |
+| M+A+A | 40 · 65/15 | 40 · 120/120 | 40 · 71/39 | 40 · 65/15 | 88 · 113/63 | 40 · 120/15 |
+| M+V | 95 · 70 | 120 · 72 | 95 · 94 | 95 · 62 | 95 · 70 | 95 · 70 |
+| V+A | 20 · 65 | 20 · 65 | 20 · 83 | 20 · 65 | 68 · 113 | 20 · 65 |
+| V+M | 12 · 0 | 12 · 0 | 12 · 0 | 20 · 0 | 118 · 43 | **fail 13.7 s** |
+| V+M+A | 54 · 95/120 | 54 · 95/120 | 54 · 101/120 | 54 · 95/120 | 54 · 95/120 | 49 · 70/120 |
+| V+M+V | 25 · 40/57 | 25 · 40/57 | 25 · 58/69 | 25 · 40/57 | 70 · 88/105 | 112 · 70/62 |
+| V solo | fail 4.9 s | fail 4.9 s | fail 4.9 s | fail 4.9 s | fail 10.5 s | fail 4.9 s |
+| V+V | fail 5.6 s | fail 5.6 s | fail 5.6 s | fail 5.6 s | **13 · 13** | fail 5.6 s |
+
+| Slinger Gallery | None | Clapper | Salve | Splinter | Rally | Hush |
+| --- | --- | --- | --- | --- | --- | --- |
+| A+M | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 |
+| A+V | 120 · 95 | 120 · 95 | 120 · 101 | 120 · 95 | 120 · 95 | 120 · 95 |
+| M+V | 95 · 95 | 95 · 95 | 95 · 79 | 95 · 95 | 95 · 95 | 95 · 95 |
+| V+A | 29 · 0 | 29 · 0 | 29 · 2 | 37 · 0 | 77 · 38 | 29 · 0 |
+| V+M | 70 · 100 | 70 · 100 | 70 · 87 | 70 · 100 | 95 · 93 | 70 · 100 |
+| V+M+A | 95 · 75/120 | 95 · 75/120 | 95 · 105/120 | 95 · 75/120 | 95 · 75/120 | 95 · 75/120 |
+| V+M+V | fail 12.6 s | fail 12.6 s | fail 12.6 s | fail 12.6 s | **23 · 48/65** | fail 12.6 s |
+| V solo | fail 12.9 s | fail 12.9 s | fail 12.9 s | fail 12.9 s | fail 21.8 s | fail 13.1 s |
+| V+V | fail 23.3 s | fail 23.3 s | fail 23.3 s | fail 23.3 s | **18 · 60** | fail 23.3 s |
+
+**Whole runs** (`run_matrix.gd`). A cell is the Trial's clear time and hero HP.
+`Seeded` takes the first pickup of each room; the other columns give that one
+item when Gate Yard clears. A consumable can be spent before the Trial.
+
+| Party | No. | None | Seeded | Clapper | Salve | Splinter | Rally | Hush |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V | 1 | 16.7 s, 92 | 16.4 s, 92 | 16.7 s, 92 | 16.7 s, 92 | 16.8 s, 100 | 16.7 s, 92 | 16.8 s, 92 |
+| V | 2 | fail 13.4 s | fail 23.8 s | fail 13.4 s | fail 13.4 s | fail 13.4 s | fail 23.8 s | fail 13.4 s |
+| A | 1 | 17.1 s, 100 | 16.6 s, 100 | 17.1 s, 100 | 17.1 s, 100 | 16.5 s, 100 | 17.1 s, 100 | 16.4 s, 100 |
+| A | 2 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 |
+| M | 1 | 22.3 s, 100 | 20.0 s, 100 | 20.8 s, 84 | 22.3 s, 100 | 19.4 s, 100 | 22.3 s, 100 | 22.3 s, 100 |
+| M | 2 | 26.3 s, 100 | 26.3 s, 100 | 25.3 s, 75 | 26.3 s, 100 | 25.8 s, 100 | 26.3 s, 100 | 26.3 s, 100 |
+| V+M | 1 | 16.5 s, 100 | 16.3 s, 100 | 16.5 s, 100 | 16.5 s, 100 | 16.3 s, 100 | 16.5 s, 100 | 16.5 s, 100 |
+| V+M | 2 | 24.9 s, 92 | 24.9 s, 92 | 24.9 s, 92 | 24.9 s, 92 | 24.9 s, 92 | 24.9 s, 92 | 24.9 s, 92 |
+| M+V | 1 | 16.6 s, 100 | 16.6 s, 100 | 17.8 s, 100 | 16.6 s, 100 | 16.6 s, 100 | 16.6 s, 100 | 16.6 s, 100 |
+| M+V | 2 | 28.7 s, 100 | 28.7 s, 100 | 28.7 s, 100 | 28.7 s, 100 | 28.7 s, 100 | 28.7 s, 100 | 28.7 s, 100 |
+| V+M+A | 1 | 16.4 s, 92 | 16.8 s, 84 | 16.4 s, 92 | 16.4 s, 92 | 16.4 s, 92 | 16.4 s, 92 | 16.8 s, 84 |
+| V+M+A | 2 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 |
+| M+V+A | 1 | 17.0 s, 100 | 17.1 s, 100 | 16.4 s, 100 | 17.0 s, 100 | 17.2 s, 100 | 17.0 s, 100 | 17.8 s, 100 |
+| M+V+A | 2 | 24.6 s, 100 | 24.6 s, 100 | 28.3 s, 100 | 24.6 s, 100 | 24.6 s, 100 | 24.6 s, 100 | 24.6 s, 100 |
+
+- **Rally Flask** is the only item that wins a lost Trial: Vanguard + Vanguard
+  in both, and Vanguard + Mender + Vanguard in the Gallery. Each ends with the
+  hero at 23 HP or less of 120, within the guardrail (no failed row cleared
+  with more than half health), so it is accepted. Solo Vanguard still fails.
+  The whole-run bot drank it only in the one Trial it was already losing.
+- **Hush Powder** wins no lost row. It changes which casts land, for better
+  (Vanguard + Mender + Vanguard in the Court: hero 25 to 112 HP) and once for
+  worse: a 12 HP clear by Vanguard + Mender becomes a failure. Thin fights turn
+  on where everyone stands a few seconds later.
+- **Clapper Charm** never fires for a Lance hero, as designed. For the others it
+  fires once or twice per Trial and changes no outcome. A Mender bot that
+  chases casters with it takes more damage in whole runs (100 HP to 84 and 75).
+- **Salve Knot** changes no outcome. It adds up to about 30 HP of echo healing
+  in a Trial and nothing solo.
+- **Splinter Bead** changes no outcome. A Mender holding it clears rooms and
+  Trials up to 3 s sooner; elsewhere the effect is small.
 
 ## Echo Rules
 

@@ -76,9 +76,8 @@ pending resolution enters no room until Start. Nothing about rooms is saved.
 
 Run loot keeps data, rules, and presentation apart. `ItemDefinition` resources
 under `src/loot/items/` hold each item's stable ID and numbers, resolved by
-`ItemCatalog`. `LootTable.offer(run_seed, tier)` shuffles the pools with its
-own generator (`run_seed + 15485863`), so it moves no room, enemy, or Trial
-roll. `RunLoadout` (domain) is the pure two-slot state. `HeroActor` owns one,
+`ItemCatalog`. `LootTable.offer(run_seed, tier)` rotates each pool by the run
+seed and draws no random numbers, so it moves no room, enemy, or Trial roll. `RunLoadout` (domain) is the pure two-slot state. `HeroActor` owns one,
 applies charm effects in its attack paths, and reports them with `charm_fired`:
 `charm_hit_interrupts` runs before each direct hit's damage and
 `charm_after_attack` once per attack with the enemies hit directly. `Bolt`
@@ -93,7 +92,7 @@ frees them on room change, death, new run, and scenario setup, and shows the
 held charm and item. A pickup only measures distance and time, so it needs no physics
 body and freezes with the tree. `PartyNeeds` knows nothing of loot: `Main`
 only appends the held charm's name to an uncovered chip whose need matches its
-`assists_need`. `SaveDocument` never sees loot, and
+`assists_need`, and leaves out the echo-only Salve Knot when no echo lives. `SaveDocument` never sees loot, and
 `_mcp_state()["loot"]` exposes the slots and pickups.
 
 Enemy variants extend `EnemyActor`. `EnemyCatalog` maps stable enemy IDs to

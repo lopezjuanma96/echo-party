@@ -2,6 +2,7 @@ extends SceneTree
 
 
 const MainScene := preload("res://src/main/main.tscn")
+const MainScript := preload("res://src/main/main.gd")
 const HexcallerScene := preload("res://src/enemy/hexcaller.tscn")
 const DrifterScene := preload("res://src/enemy/enemy.tscn")
 const PHYSICS_STEP := 1.0 / 60.0
@@ -19,6 +20,7 @@ func _run_tests() -> void:
 	for test: Callable in [
 		_test_catalog_and_slots,
 		_test_offers_use_their_own_stream,
+		_test_consecutive_heroes_differ,
 		_test_pickup_positions,
 		_test_pickups_per_room,
 		_test_pickup_dwell,
@@ -107,9 +109,24 @@ func _test_offers_use_their_own_stream() -> void:
 			offered.size() == 3 and distinct.size() == LootTable.CHARM_POOL.size(),
 			"rooms 1 and 3 offer each charm once: %s" % [offered]
 		)
-	_expect(orders.size() == 6, "seeds reach every order: %s" % [orders.keys()])
+	_expect(orders.size() == 3, "seeds reach every rotation: %s" % [orders.keys()])
 	for tier: int in [-1, 3, 4]:
 		_expect(LootTable.offer(8919, tier).is_empty(), "tier %d offers nothing yet" % tier)
+
+
+func _test_consecutive_heroes_differ() -> void:
+	var seen := {}
+	var previous: Array[StringName] = []
+	for hero_number in range(1, 31):
+		var run_seed: int = MainScript.RUN_SEED_BASE + hero_number * MainScript.RUN_SEED_STEP
+		var charms := LootTable.offer(run_seed, 0)
+		charms.sort()
+		_expect(charms != previous, "hero %d is offered other charms than the last: %s" % [hero_number, charms])
+		previous = charms
+		# Six heroes see every room 1 pair with either consumable first.
+		if hero_number <= 6:
+			seen["%s %s" % [charms, LootTable.offer(run_seed, 1)[0]]] = true
+	_expect(seen.size() == 6, "heroes 1 to 6 cover every offer: %s" % [seen.keys()])
 
 
 func _test_pickup_positions() -> void:
@@ -624,13 +641,33 @@ func _test_trial_panel_assist() -> void:
 	main.player.take_loot(&"salve_knot")
 	main._update_trial_hud()
 	_expect(
-		main._trial_panel_text().contains("✗ SUSTAIN · Missing · Salve helps")
-		and main._trial_panel_text().contains("✗ INTERRUPT · Missing\n"),
-		"only the assisted need changes: %s" % main._trial_panel_text()
+		main._trial_panel_text() == bare,
+		"with no echo the Salve Knot helps nothing: %s" % main._trial_panel_text()
 	)
 	main.player.clear_loot()
 	main._update_trial_hud()
 	_expect(main._trial_panel_text() == bare, "without a charm the panel is as before")
+	_free_main(main)
+
+	# With a living echo the knot is named, until that echo falls.
+	main = _echo_party(&"arcanist", [&"vanguard"])
+	main.player.take_loot(&"salve_knot")
+	main._update_trial_hud()
+	_expect(
+		main._trial_panel_text().contains("✗ SUSTAIN · Missing · Salve helps")
+		and not main._trial_panel_text().contains("INTERRUPT · Missing · Salve"),
+		"only the assisted need changes: %s" % main._trial_panel_text()
+	)
+	var echo: HeroActor = main.echoes[0]
+	echo.invulnerability_time_left = 0.0
+	echo.take_damage(10000.0)
+	echo.invulnerability_time_left = 0.0
+	echo.take_damage(10000.0)
+	main._update_trial_hud()
+	_expect(
+		echo.is_defeated and not main._trial_panel_text().contains("helps"),
+		"a fallen echo leaves nothing to heal: %s" % main._trial_panel_text()
+	)
 	_free_main(main)
 
 

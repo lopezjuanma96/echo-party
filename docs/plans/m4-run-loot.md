@@ -413,3 +413,20 @@ reset on death.
 - Not stated by the plan: an empty slot ignores the key, the key does nothing
   during a dodge roll (like Mend), an item callout replaces a charm callout, and
   Hush Powder's 1 damage can finish off a caster.
+
+### Slice 4
+
+- Offers no longer shuffle (the Rolls section and L8). Each pool is rotated by
+  the run seed, with no random stream at all. Any shuffle, whatever its seed,
+  offers consecutive heroes the same room 1 pair about one time in three. Heroes
+  1 and 2 now differ (Clapper and Salve, then Splinter and Clapper). The price
+  is a visible six-hero cycle.
+- "Salve helps" is hidden while the party has no living echo.
+- `court_matrix.gd` also takes `--item=<id>`, so consumables are measured from
+  the start of a Trial, and both flags add a `loot` column.
+- `--loot=<id>` grants the item when room 1 clears, so the bot can spend a
+  consumable in rooms 2 and 3. The `item used` column says where.
+- The new run matrix columns appear only with loot, so that `--loot=none` stays
+  as before. A row stuck in a cleared room for 30 s now fails.
+- No item number changed. The [results](../game-design.md#loot-results) have no
+  guardrail breach and no item without an effect in any row.

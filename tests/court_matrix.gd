@@ -8,6 +8,7 @@ extends SceneTree
 ##
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd -- --idle
+##   godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd -- --charm=clapper_charm
 ##
 ## `--fixed-fps 60` only makes the run fast (one 1/60 s step per frame, no
 ## real-time wait); without it the table is identical but takes minutes.
@@ -17,8 +18,11 @@ extends SceneTree
 ## `--leave-choices` to leave them unanswered, which reproduces the M2 tables.
 ## `--echo-level=N` replaces every echo's recorded level before scenario setup;
 ## echo HP is listed by party slot and losses include the earliest loss time.
+## `--charm=<id>` and `--item=<id>` give the hero run loot in every scenario and
+## add a column with how often the charm fired or the item was used.
 
 
+const HexcallerScript := preload("res://src/enemy/hexcaller.gd")
 const SCENARIO_DIR := "res://tests/scenarios"
 ## One table per Trial, in print order: scenario suffix and table title.
 const TRIAL_TABLES := [
@@ -30,16 +34,23 @@ const MAX_ACTIVE_SECONDS := 60.0
 const SETUP_FRAME_LIMIT := 60
 const PHYSICS_STEP := 1.0 / 60.0
 const MEND_THRESHOLD := 0.6
-const COLUMN_WIDTHS := [29, 9, 9, 14, 8, 9, 14, 10, 8, 5]
+const COLUMN_WIDTHS := [29, 9, 9, 14, 8, 9, 14, 10, 8, 5, 6]
 
 var _idle := false
 var _hero_uses_ability := false
 var _leave_choices := false
 var _echo_level_override := 0
+var _charm_id := &""
+var _item_id := &""
 
 
 class PlayerBot:
 	extends RefCounted
+
+	## How far into a cast the bot throws Hush Powder.
+	const HUSH_REACTION_SECONDS := 0.3
+	## Anyone at or below this share of health makes the bot drink a Rally Flask.
+	const FLASK_HEALTH_FRACTION := 0.4
 
 	var player: HeroActor
 	var policy: EchoActor
@@ -57,12 +68,13 @@ class PlayerBot:
 
 	func step() -> void:
 		player.velocity = Vector2.ZERO
+		_use_held_item()
 		if player.can_use_ability() and player.get_ability_target(MEND_THRESHOLD) != null:
 			player.use_ability()
 			return
 
 		policy.global_position = player.global_position
-		var target := policy.choose_target(player.get_tree().get_nodes_in_group(&"enemies"))
+		var target := choose_target()
 		if target == null:
 			return
 		var to_target := target.global_position - player.global_position
@@ -88,6 +100,64 @@ class PlayerBot:
 			player.attack_selected_weapon()
 
 
+	## The echo's target, except that a ready Clapper Charm goes for a caster.
+	func choose_target() -> Node2D:
+		var enemies := player.get_tree().get_nodes_in_group(&"enemies")
+		var target := policy.choose_target(enemies)
+		if (
+			player.run_loadout.charm_id != &"clapper_charm"
+			or player.charm_cooldown_left > 0.0
+			# The echo policy already prefers casters with an interrupting weapon.
+			or policy.get_interrupt_weapon_id() != &""
+		):
+			return target
+		var casters: Array[Node] = []
+		for enemy_node in enemies:
+			var enemy := enemy_node as EnemyActor
+			if (
+				enemy != null
+				and player.can_charm_hit(enemy)
+				and enemy.is_casting()
+				and player.global_position.distance_to(enemy.global_position) <= policy.interrupt_target_range
+			):
+				casters.append(enemy)
+		if casters.is_empty():
+			return target
+		var caster := policy.choose_target(casters)
+		return caster if caster != null else target
+
+
+	func _use_held_item() -> void:
+		var item := player.get_held_item()
+		if item == null:
+			return
+		match item.id:
+			&"hush_powder":
+				for enemy_node in player.get_tree().get_nodes_in_group(&"enemies"):
+					var caster := enemy_node as HexcallerScript
+					if (
+						caster != null
+						and player.can_charm_hit(caster)
+						and caster.is_casting()
+						and HexcallerScript.CAST_DURATION - caster.state_time_left >= HUSH_REACTION_SECONDS
+						and player.global_position.distance_to(caster.global_position) <= item.radius
+					):
+						player.use_item()
+						return
+			&"rally_flask":
+				for actor_node in player.get_tree().get_nodes_in_group(&"friendly_actors"):
+					var actor := actor_node as HeroActor
+					if (
+						actor != null
+						and not actor.is_defeated
+						and not actor.is_queued_for_deletion()
+						and actor.health <= actor.max_health * FLASK_HEALTH_FRACTION
+						and player.global_position.distance_to(actor.global_position) <= item.radius
+					):
+						player.use_item()
+						return
+
+
 func _init() -> void:
 	call_deferred(&"_run_matrix")
 
@@ -106,12 +176,29 @@ func _run_matrix() -> void:
 			quit(2)
 			return
 		_echo_level_override = int(level_text)
+	for arg in args:
+		if arg.begins_with("--charm="):
+			_charm_id = StringName(arg.trim_prefix("--charm="))
+			if not _is_item_of_kind(_charm_id, ItemDefinition.Kind.CHARM):
+				printerr("--charm requires a charm ID")
+				quit(2)
+				return
+		elif arg.begins_with("--item="):
+			_item_id = StringName(arg.trim_prefix("--item="))
+			if not _is_item_of_kind(_item_id, ItemDefinition.Kind.CONSUMABLE):
+				printerr("--item requires a consumable ID")
+				quit(2)
+				return
 	var mode := (
 		"idle player" + (" pressing its ability key" if _hero_uses_ability else "")
 		if _idle else "deterministic player bot"
 	)
 	if _echo_level_override > 0:
 		mode += ", echo level %d" % _echo_level_override
+	if not _charm_id.is_empty():
+		mode += ", charm %s" % _charm_id
+	if not _item_id.is_empty():
+		mode += ", item %s" % _item_id
 	var scenario_names: Array[String] = []
 	for file_name in DirAccess.get_files_at(SCENARIO_DIR):
 		scenario_names.append(file_name)
@@ -126,9 +213,12 @@ func _run_matrix() -> void:
 			mode,
 			int(MAX_ACTIVE_SECONDS),
 		])
-		print(_format_row(
-			["scenario", "bot side", "outcome", "time", "hero HP", "echo HP", "echoes lost", "casts L/B", "healing", "left"]
-		))
+		var header := [
+			"scenario", "bot side", "outcome", "time", "hero HP", "echo HP", "echoes lost", "casts L/B", "healing", "left",
+		]
+		if _has_loot():
+			header.append("loot")
+		print(_format_row(header))
 		for file_name in scenario_names:
 			if not file_name.ends_with(suffix):
 				continue
@@ -136,6 +226,15 @@ func _run_matrix() -> void:
 			row.push_front(file_name.trim_suffix(suffix))
 			print(_format_row(row))
 	quit(0)
+
+
+func _has_loot() -> bool:
+	return not _charm_id.is_empty() or not _item_id.is_empty()
+
+
+func _is_item_of_kind(item_id: StringName, kind: ItemDefinition.Kind) -> bool:
+	var item := ItemCatalog.get_item(item_id)
+	return item != null and item.kind == kind
 
 
 ## Returns the row cells after the scenario name.
@@ -164,6 +263,16 @@ func _run_scenario(path: String) -> Array:
 	if not _idle:
 		player.set_physics_process(false)
 		bot = PlayerBot.new(player, main)
+	var loot_events: Array[StringName] = []
+	if _has_loot():
+		if not _charm_id.is_empty():
+			player.take_loot(_charm_id)
+		if not _item_id.is_empty():
+			player.take_loot(_item_id)
+		player.charm_fired.connect(
+			func(item_id: StringName, _target: Node2D) -> void: loot_events.append(item_id)
+		)
+		player.item_used.connect(func(item_id: StringName) -> void: loot_events.append(item_id))
 	var hero_health := player.health
 	var echo_health: Array[float] = []
 	var echo_lost_at: Array[float] = []
@@ -212,7 +321,7 @@ func _run_scenario(path: String) -> Array:
 	var cleared := StringName(director["state"]) == EncounterDirector.STATE_CLEARED
 	var outcome := "CLEARED" if cleared else ("FAILED" if failed_run else "TIMEOUT")
 	var report := _read_report(main, director, failed_run)
-	return [
+	var row := [
 		bot_side,
 		outcome,
 		"%.1fs" % float(report["time"]),
@@ -223,6 +332,9 @@ func _run_scenario(path: String) -> Array:
 		"%d" % int(roundf(float(report["healing_done"]))),
 		"%d" % alive,
 	]
+	if _has_loot():
+		row.append("x%d" % loot_events.size())
+	return row
 
 
 func _change_scene_with_echo_level(path: String) -> String:

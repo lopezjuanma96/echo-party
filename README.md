@@ -112,7 +112,15 @@ current results are in [Game Design](docs/game-design.md#run-matrix).
 ```sh
 godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --no-evade
+godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --loot=seeded
+godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --loot=hush_powder
 ```
+
+`--loot=none` is the default and takes nothing. `--loot=seeded` walks to the
+first pickup of each room and takes it; `--loot=<item id>` gives the hero that
+item when Gate Yard clears. Both add columns for Trial casts landed/broken,
+Trial healing, the Trial charm and how often it fired, and where an item was
+used.
 
 Run the deterministic balance matrix (Bell Court, then Slinger Gallery) with:
 
@@ -120,7 +128,14 @@ Run the deterministic balance matrix (Bell Court, then Slinger Gallery) with:
 godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd -- --idle
 godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd -- --leave-choices
+godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd -- --charm=salve_knot
+godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd -- --item=rally_flask
 ```
+
+`--charm=<id>` and `--item=<id>` give the hero run loot in every Trial scenario
+and add a `loot` column with how often the charm fired or the item was used.
+The item IDs and results are in
+[Game Design](docs/game-design.md#loot-results).
 
 The nine `*_5_gallery.tscn` scenes explicitly start Slinger Gallery at level 5,
 including both Vanguard/Arcanist orders, missing-range parties, solo, and two-echo
