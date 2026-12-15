@@ -647,6 +647,7 @@ func _spawn_party() -> void:
 		current_echo.position = player.position + EchoActor.FOLLOW_ANCHOR_OFFSETS[slot]
 		current_echo.active_hero_label = "Hero %d" % run_number
 		add_child(current_echo)
+		RoomRunner.slide_around_pillars(current_echo)
 		if not current_echo.configure(roster.party[slot], player):
 			current_echo.free()
 			continue

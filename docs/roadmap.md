@@ -78,6 +78,13 @@ condition is not yet established.
 Exit condition: a new player can understand, play, fail, inherit a hero, and
 recognize why the next party is more capable.
 
+Status (2026-12-14): the room sequence is implemented: four tiers, two rooms in
+each of the middle two, pillars, and a whole-run harness whose
+[results](game-design.md#run-matrix) reach the Trial with every job; see the
+[slice plan](plans/m4-dungeon-slice.md). Human playtests of the rooms are still
+open. Two balance questions come from the bot: solo heroes can clear Trials,
+and it reaches the Trial much faster than the 2–5 minutes the plan aimed at.
+
 Order: the visual pass, including the title and pause menus, starts first and
 runs alongside the room sequence. It replaces the placeholder shapes early so
 human playtests start from a game worth playing. It runs on its own branch

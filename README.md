@@ -93,9 +93,20 @@ the former resets it, while the latter loads it without scenario overrides.
 Court immediately to expose the first unlock and Anchor award.
 `room_gate_yard_exit` starts in the Gate Yard with its door already open; hold
 `D` to walk through it. `room_slinger_walk` and `room_bell_vestry` start a
-level-3 Vanguard in those rooms, and `room_trial_hall_entry` starts a level-5
+level-3 Vanguard in those rooms, `room_skitter_pens` and `room_brute_yard`
+start one with an Arcanist and a Mender echo, and `room_trial_hall_entry` starts a level-5
 Vanguard and Mender echo arriving at the Trial. Other scenarios that set up a
 party start in the open arena; the `persist_*` ones boot a normal run.
+
+Play whole runs, from the Gate Yard to the end of the Trial, with the run
+matrix. It exits 1 if a solo job does not reach the Trial Hall or a combat room
+takes over 90 seconds; `--no-evade` makes the bot stand in every telegraph. The
+current results are in [Game Design](docs/game-design.md#run-matrix).
+
+```sh
+godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --no-evade
+```
 
 Run the deterministic balance matrix (Bell Court, then Slinger Gallery) with:
 
@@ -157,13 +168,17 @@ Esc on the roster still cancels a selection.
 The controls use named Godot input actions so they can be exposed through a
 keybinding menu later.
 
-**Rooms.** A run goes through four rooms. In each combat room the next wave
-arrives only when the last is dead:
+**Rooms.** A run goes through four rooms, picked by the hero number. In each
+combat room the next wave arrives only when the last is dead:
 
 1. Gate Yard: two waves of two Drifters (leaves you at 200 XP, level 3).
-2. Slinger Walk: a Slinger, then a Skitter pack (290 XP).
-3. Bell Vestry: a Hexcaller, then a Brute (440 XP, level 5).
+2. Slinger Walk (a Slinger, then a Skitter pack) or Skitter Pens (the reverse)
+   (290 XP).
+3. Bell Vestry (a Hexcaller, then a Brute) or Brute Yard (the reverse) (440 XP,
+   level 5).
 4. Trial Hall: this run's Trial, which starts as you arrive.
+
+Rooms 2 and 3 have solid pillars that stop movement, bolts, and darts.
 
 A cleared room opens a door on the east wall: a solid bar when closed, a lit
 doorway with chevrons when open, and `Exit east ▶` on the run line beside the

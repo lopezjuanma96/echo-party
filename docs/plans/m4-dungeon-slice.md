@@ -388,3 +388,34 @@ Slice 2:
   range. Pillar clearances arrive with the pillars in slice 3.
 - Observation for slice 4: `court_matrix.gd`'s `PlayerBot` copies the job and
   loadout once, so a run harness must refresh both after the level-3 choice.
+
+Slice 3:
+
+- Chasers did stall on pillars, as section G feared, mostly because of an engine
+  default: the grounded motion mode stops a body that meets a face within 15
+  degrees of head-on. A headless probe (a standing hero on a ring around every
+  pillar, one Skitter and one Brute from each spawn) found 48 of 640 cases
+  delayed more than 3 s, worst 13 s. Room enemies and echoes now use floating
+  mode with no minimum slide angle (`RoomRunner.slide_around_pillars`), which
+  leaves 4 of 640: the exact head-on cases against a flat face in Slinger Walk,
+  freed as soon as the hero moves. Pillars stay square. The player keeps the
+  default mode, and the Trial tables are unchanged.
+- `src/main/main.gd` changed only to apply that to echoes; the sequence was
+  already built from the run seed.
+
+Slice 4:
+
+- No room data was tuned. The plain `PlayerBot` stands in every telegraph, and
+  a solo Vanguard then dies to the Brute in both room 3 layouts; it must take
+  two 50-damage slams' worth of time to kill 600 HP, so no spawn position or
+  wave order changes that. The harness bot therefore walks out of Brute slams
+  and Hexcaller circles after a 0.3 s reaction, as a player would, and every
+  row passes. `--no-evade` keeps the old behaviour for comparison.
+- The harness bot also walks to the door, sidesteps when a pillar stops it,
+  strafes when a pillar blocks a projectile, and approaches enemies beyond the
+  echo leash. It does not wait for Mend before leaving a room, so that playtest
+  question is untouched.
+- The bot is not a model of the 2–5 minute run: it fights for 30–47 s and walks
+  straight to each door.
+- Results and the open solo-Trial question are in
+  `docs/game-design.md` (Run matrix).
