@@ -108,22 +108,30 @@ func _test_wave_gating_and_door() -> void:
 		if not enemy.is_queued_for_deletion():
 			_kill(enemy)
 	_expect(main.progression.experience == 200, "Gate Yard is worth 200 XP")
-	_expect(paused and main.choice_modal.visible, "the level-up modal pauses on the last kill")
+	_expect(
+		not paused and not main.choice_modal.visible and main._pending_choice_count() == 2
+		and main.level_up_indicator.visible,
+		"the last kill queues two level-ups and opens nothing, only the indicator"
+	)
 	runner.step()
 	_expect(
 		runner.state == RoomRunner.STATE_CLEARED and runner.is_exit_open() and arena.exit_open,
 		"the door opens when every wave is dead"
 	)
+	paused = true
 	main._on_room_exit_reached()
-	_expect(runner.room_id == &"gate_yard", "the door cannot be used while paused on a choice")
+	_expect(runner.room_id == &"gate_yard", "the door cannot be used while paused")
 	paused = false
+	_expect(main.open_level_up() and paused, "the player opens the panel, which pauses play")
 	main._on_room_exit_reached()
-	_expect(runner.room_id == &"gate_yard", "nor with a choice still pending")
-	_answer_choices(main)
+	_expect(runner.room_id == &"gate_yard", "the door does not work behind the open panel")
+	main.close_level_up()
+	_expect(not paused and main._pending_choice_count() == 2, "closing the panel leaves both choices pending")
 	main._defeat_transition_pending = true
 	main._on_room_exit_reached()
 	_expect(runner.room_id == &"gate_yard", "nor during a defeat transition")
 	main._defeat_transition_pending = false
+	_answer_choices(main)
 	main._update_run_hud()
 	_expect(
 		main.run_value.text == "Run 1 · Room 1/4 · Loot on floor · Exit east ▶",
@@ -472,7 +480,7 @@ func _test_full_sequence(run_number: int, encounter_id: StringName) -> void:
 		_expect(runner.room_id == step[0], "%s is in %s" % [label, step[0]])
 		_finish_combat_room(main)
 		_expect(
-			main.progression.experience == step[1] and echo.progression.experience == step[1],
+			main.progression.experience == step[1] and echo.progression.experience == step[1] / 2,
 			"%s leaves %s with %d XP: %d" % [label, step[0], step[1], main.progression.experience]
 		)
 		_expect(director.state == EncounterDirector.STATE_IDLE, "%s: no Trial in %s" % [label, step[0]])
@@ -610,7 +618,7 @@ func _kill(enemy: EnemyActor) -> void:
 
 func _answer_choices(main: Node) -> void:
 	var guard := 0
-	while main.choice_modal.visible and guard < 16:
+	while not main._pending_choice_subjects().is_empty() and guard < 16:
 		main._apply_pending_choice(0)
 		guard += 1
 

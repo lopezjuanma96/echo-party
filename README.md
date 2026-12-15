@@ -71,6 +71,8 @@ godot --headless --path . --script res://tests/test_encounter.gd
 godot --headless --path . --script res://tests/test_rooms.gd
 godot --headless --path . --script res://tests/test_pause_menu.gd
 godot --headless --path . --script res://tests/test_loot.gd
+godot --headless --path . --script res://tests/test_level_up.gd
+godot --headless --path . --script res://tests/test_arena_pressure.gd
 ```
 
 Scenario scenes under `tests/scenarios/` start a chosen party at a chosen level
@@ -85,15 +87,15 @@ tester without a mouse can read the result from `_mcp_state`. The
 free memorial slot), `resolution_full_anchor` (everything full, one Anchor),
 `resolution_swap_only` (no candidate), and `resolution_two_slots` (all five rows
 and an Anchor). `vanguard_mender_4_extend` grants 100 XP at start so the
-hero's level-5 modal opens, then the Mender echo's extension modal;
+hero's level-5 panel opens, then the Mender echo's extension prompt;
 `vanguard_mender_arcanist_4_extend2` starts both echoes at level 4 (records at
-levels 4 and 6) and grants 200 XP: the hero and Echo 1 are asked twice, while
+levels 4 and 6) and grants 225 XP: the hero and Echo 1 are asked twice, while
 Echo 2 stays inside its record and never prompts. `persist_new_slot` and
 `persist_reload_slot` share the isolated `user://playtest_saves/pw1.json` slot;
 the former resets it, while the latter loads it without scenario overrides.
 `vanguard_mender_5_court_clear_slot` uses isolated slot `pw2` and clears the
 Court immediately to expose the first unlock and Anchor award.
-`room_gate_yard_exit` starts in the Gate Yard with its door already open; hold
+`level_up_indicator` starts a level-4 Vanguard with a Mender echo and 225 XP of pending level-ups without opening the panel, so only the indicator shows (press `C`). `room_gate_yard_exit` starts in the Gate Yard with its door already open; hold
 `D` to walk through it. `room_gate_yard_loot` puts a level-3 Mender in the
 cleared Gate Yard with the two charm pickups to the east, above and below the
 door's line; `room_loot_offer` does the same with a level-3 Arcanist and a
@@ -132,6 +134,13 @@ godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd --
 godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd -- --item=rally_flask
 ```
 
+Play a party in the open arena for simulated minutes, to see how fast it levels
+and whether it dies (the tool prints one row per minute):
+
+```sh
+godot --headless --fixed-fps 60 --path . --script res://tests/arena_soak.gd -- --minutes=10 --hero=mender --echoes=vanguard,arcanist
+```
+
 `--charm=<id>` and `--item=<id>` give the hero run loot in every Trial scenario
 and add a `loot` column with how often the charm fired or the item was used.
 The item IDs and results are in
@@ -142,7 +151,7 @@ including both Vanguard/Arcanist orders, missing-range parties, solo, and two-ec
 comparisons. `--echo-level=4` and `--echo-level=7` override recorded echo levels
 for either table (solo is skipped).
 
-The matrix answers every level-up and extension modal with the first option
+The matrix answers every queued level-up and extension choice with the first option
 (Might) so the XP earned in the fight cannot stall a row; `--leave-choices`
 leaves them open and reproduces the earlier tables.
 
@@ -160,7 +169,7 @@ The title menu accepts mouse clicks, arrow keys and Enter or Space, or a
 controller D-pad and A. Esc or B returns from Controls. **Start** becomes
 **Continue** when a save file exists. Both enter the normal game flow, which
 restores a pending roster decision or starts a run with your saved party.
-Mid-run positions, health and level are not saved.
+Mid-run positions, health and level are not saved. A save from before the XP curve changed (version 1) is upgraded on load: every hero keeps its level and choices, and the old file is kept next to it as `echo_party_save.json.v1`.
 
 - Pause or resume during combat or exploration with `Esc` or controller Start
 - Move: `WASD` or arrow keys
@@ -177,15 +186,16 @@ Mid-run positions, health and level are not saved.
 
 The command address returns to `All` after every command and when the addressed
 echo falls.
-- Choose an attribute or job while leveling: `1` / `2` / `3` or the modal buttons
+- Open the level-up panel (shown when the `LEVEL UP` indicator is on screen): `C` or controller right shoulder (`RB`); the same key, `Esc`, Start or `B` closes it, leaving choices pending
+- Choose an attribute or job in that panel: `1` / `2` / `3` or the buttons
 - Roster screen (modal, only while it is open): `1`-`5` pick a row, `Backspace` or `Esc` cancels a selection, `X` discards the fallen hero with an Echo Anchor, `Enter` confirms a pending loss or discard (otherwise starts the run), plus a mouse button for each action
 
 **Pause menu.** Resume returns to play. Controls opens the same guide as the
 title menu. Esc or controller B backs out of the guide or a quit confirmation.
 Both **Quit to title** and **Quit game** ask before abandoning the run. Neither
 saves mid-run progress or unsaved echo choices. Pause is unavailable during the
-Trial warning, level-up, job advancement, echo extension and roster resolution.
-Esc on the roster still cancels a selection.
+Trial warning, an open level-up panel and roster resolution. Esc closes the
+level-up panel; on the roster it still cancels a selection.
 
 The controls use named Godot input actions so they can be exposed through a
 keybinding menu later.
@@ -253,7 +263,7 @@ runs and ordinary scenarios use memory-only storage unless an isolated test or
 playtest slot is explicitly selected.
 
 **History extension.** Echoes keep gaining XP past the end of their record. Each
-level beyond it opens the same level-up modal, titled with the echo
+level beyond it joins the same level-up queue and is answered in the same panel, titled with the echo
 (`ECHO 1 · Hero 2 (Mender) · LEVEL 6 — CHOOSE AN ATTRIBUTE`) and offering Might
 or Vitality; the hero's choices come first, then echoes in slot order, with one
 prompt per level and no XP lost. The echo's world label shows `ECHO 1 · Lv 6*`
@@ -263,8 +273,8 @@ from level 1 next run. A defeated echo, or one whose hero falls with a choice
 still open, keeps only the levels it already chose. Extension never resets an
 echo's cooldowns or loadout.
 
-Every enemy reward grants the same XP to the active hero and every living echo.
-Echoes follow slot-specific anchors and deterministically select nearby enemies
+Every enemy reward grants its full XP to the active hero and half of it to
+every living echo (`ECHO_XP_RATE`), so echoes level behind the hero. Echoes follow slot-specific anchors and deterministically select nearby enemies
 and range-appropriate weapons. A Mender echo casts Mend when a nearby friendly
 is at 60% health or less, including during hold and regroup. A Vanguard echo
 prefers casting enemies within 450 pixels, switches to the Lance, and shows the
@@ -321,14 +331,23 @@ Current enemy numbers:
   post-cast cooldown; a Lance hit or 60 damage during the cast interrupts it.
 
 Each enemy grants its XP once: Drifter 50, Skitter 10, Slinger 50, Brute 70, Hexcaller 80. In the open arena the seeded spawner replaces defeated enemies
-after a short delay and keeps seven alive; its delay stops while combat
+after a short delay and keeps seven alive, plus one more for every 30 seconds
+spent there (up to 16); its delay stops while combat
 is paused. Rooms never replace enemies. The arena mixes enemy types by hero
-level; a normal run arrives with all five in the mix. A level is gained every 100 total XP. Level 2 offers Might or
+level; a normal run arrives with all five in the mix. The first four levels cost 100 XP each
+and every level from 5 costs more (leaving level 5 costs 125, level 10 costs 1,000,
+level 20 costs 6,500), and kill XP fades from level 8 to nothing at level 20, so
+a party can no longer level forever in the open arena. Level 2 offers Might or
 Vitality, level 3 (200 total XP) offers Vanguard, Arcanist, or Mender with no
-attribute choice, and level 4 onward returns to attributes. The centered choice
-modal pauses combat while remaining interactive; if several levels were gained,
-choices are resolved in order. Progression is temporarily unlimited, so every
-level after advancement continues to add an attribute choice.
+attribute choice, and level 4 onward returns to attributes. A level gained opens
+nothing: a pulsing `LEVEL UP ×N` indicator counts the choices waiting (the hero's,
+then each echo's), and `C` (or `RB`) opens the centered choice panel, which pauses
+combat while remaining interactive. If several levels were gained, choices are
+resolved in order; the same key or `Esc` closes the panel and leaves the rest
+pending. Choices carry into later rooms but a Trial will not start while one is
+waiting, and a hero who dies with one unanswered loses that level (and the job,
+if it was the job). Progression is temporarily unlimited, so every level after
+advancement continues to add an attribute choice.
 
 ## Licensing
 

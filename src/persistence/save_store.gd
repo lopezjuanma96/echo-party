@@ -31,7 +31,17 @@ func load_document() -> Dictionary:
 	if document == null:
 		return _corrupt_result()
 	read_only = false
+	if migration["status"] == &"migrated":
+		_keep_pre_migration_copy(int(migration["from_version"]))
 	return {"document": document, "status": migration["status"]}
+
+
+## The first write after an upgrade replaces the old file, so keep what the
+## player had, once, next to it.
+func _keep_pre_migration_copy(from_version: int) -> void:
+	var backup_path := "%s.v%d" % [path, from_version]
+	if not FileAccess.file_exists(backup_path):
+		DirAccess.copy_absolute(path, backup_path)
 
 
 func save_document(document: SaveDocument) -> bool:

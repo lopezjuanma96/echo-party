@@ -335,8 +335,8 @@ func _test_run_transition_clears_stale_choice() -> void:
 		"regroup command is visible in the HUD"
 	)
 	main._defeat_transition_pending = false
-	main._on_enemy_defeated(50)
-	main._on_enemy_defeated(50)
+	main.debug_grant_experience(50)
+	main.debug_grant_experience(50)
 	_expect(
 		main.progression.level == 2
 		and main.echo.progression.level == 2
@@ -356,7 +356,7 @@ func _test_third_job_choice() -> void:
 	root.add_child(main)
 	main.progression.grant_experience(200)
 	main.progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	var shortcut_event := main.choice_three_button.shortcut.events[0] as InputEventKey
 	_expect(
 		main.choice_three_button.visible

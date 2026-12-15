@@ -25,9 +25,13 @@ const CAPTURE_DIR := "user://playtest_captures"
 ## checks so incidental kills cannot open the level-up modal mid-test.
 @export var enemy_population := -1
 @export var debug_enemies: Array[StringName] = []
-## Experience granted through `Main._on_enemy_defeated` after setup (hero and
-## every living echo), so level-up and extension modals open immediately.
+## Exact experience granted through `Main.debug_grant_experience` after setup
+## (hero and every living echo, no echo rate or fade), then opens the level-up
+## panel so level-up and extension choices are on screen immediately.
 @export var bonus_experience := 0
+## Whether the bonus XP also opens the level-up panel. Off, a tester sees only
+## the indicator and has to press the level-up key, as in real play.
+@export var open_level_up_panel := true
 ## Playtest hook for a mouse-less tester: after debug enemies spawn, address
 ## this slot (-1 = All, 0/1 = echo slot) and focus the first debug enemy through
 ## the same PartyCommander path as right-click. -2 does nothing.
@@ -102,7 +106,10 @@ func _ready() -> void:
 	if not item_id.is_empty() and not start_at_resolution:
 		main.player.take_loot(item_id)
 	if bonus_experience > 0 and not start_at_resolution:
-		main._on_enemy_defeated(bonus_experience)
+		main.debug_grant_experience(bonus_experience)
+		# A tester lands on the prompt; real play only shows the indicator.
+		if open_level_up_panel:
+			main.open_level_up()
 	if court_instant_clear and not start_at_resolution:
 		main.debug_clear_encounter()
 	if clear_room and not start_at_resolution:

@@ -57,7 +57,7 @@ func _test_qualification_threshold() -> void:
 		"the notice path begins the next run immediately"
 	)
 	var unchosen := HeroProgression.new()
-	unchosen.grant_experience(2 * HeroProgression.XP_PER_LEVEL)
+	unchosen.grant_experience(HeroProgression.xp_to_reach(3))
 	_expect(unchosen.level == 3 and unchosen.get_job_id() == HeroProgression.JOB_NOVICE, "level 3 with the job choice pending is still a Novice")
 	main.progression = unchosen
 	main._start_next_run()

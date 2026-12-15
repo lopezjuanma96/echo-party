@@ -42,7 +42,10 @@ spawn selection, per-enemy seeds, and the level-gated variant table. Variant
 choice draws from a separate seeded type stream, so the position stream does
 not change when types are added. `Main` sets the spawner's `threat_level` from
 the active hero's level and consumes its one-shot XP signal, but does not own
-enemy lifecycle or random placement.
+enemy lifecycle or random placement. The one thing it adds is the open arena's
+growth: `ArenaPressure` (pure) turns arena time into extra population, and
+`Main._update_arena_pressure` raises the spawner's target by that much while no
+Trial is warning or active.
 
 `RoomCatalog` holds static room data keyed by stable ID (kind, entry, exit,
 obstacle rects, waves) and the ordered tiers; `build_sequence(seed)` picks one
@@ -175,7 +178,8 @@ dodge behavior. Echo code adds the deterministic tactical policy
 spawn-order ties, range-aware weapon choice, approach/retreat, and exposed
 intent). It reuses the same attack semantics rather than implementing parallel
 weapon behavior. Each echo owns fresh runtime `HeroProgression`, receives the
-same full XP reward as the active hero and every living slot mate, and applies
+share of each kill's XP given by `ExperienceRules` (the hero gets all of it,
+each living echo `ECHO_XP_RATE` of it, both faded by their own level), and applies
 the corresponding ordered choice from its `HeroRecord` when it reaches that
 level. The record remains immutable. XP is never capped: levels covered by the
 record replay its choices, and levels past it become pending extension levels
@@ -211,8 +215,18 @@ anything into the current run.
 
 Choice flow: `_pending_choice_subjects()` orders the open choices (hero, then
 each living echo by slot, each with its next unchosen level) and
-`_show_next_choice_if_needed()` presents the first through the shared modal,
-pausing the tree. An echo choice goes through `_apply_echo_extension`, which
+`_pending_choice_count()` counts every unchosen level. XP never opens anything:
+`Main` refreshes a `LevelUpIndicator` (HUD node, count and key text only) and the
+player opens the panel with the `level_up` action, read by a `LevelUpHotkey`
+child that keeps working while the tree is paused (it also closes the panel with
+`Esc`, Start or `B`). `open_level_up()` / `close_level_up()` / `toggle_level_up()`
+gate on `LevelUpPolicy.can_open` (pure; optional "no enemies alive" rule, off by
+default, `Main.level_up_requires_clear`) and on the pause menu, roster screen and
+defeat transition. `_present_next_choice()` shows the first through the shared
+panel, pausing the tree, and `_apply_pending_choice` keeps presenting the next
+until the queue empties; choices answered with the panel closed (the matrices do
+this) never open it. The exit door and the pause menu ignore pending choices and
+only an open panel blocks them; the Trial trigger still requires none pending. An echo choice goes through `_apply_echo_extension`, which
 calls `EchoActor.apply_extension_choice`, then `Roster.replace_record` with the
 new record and refreshes `EchoActor.hero_record`; the roster changes in memory
 at once and is written at the next save point. A defeated echo or a defeated
@@ -248,10 +262,14 @@ digit. The overlays and HUD only read echo state (`get_display_intent`,
 
 ### Persistence
 
-`SaveDocument` is the strict schema-v1 model for the hero counter, unlocks,
+`SaveDocument` is the strict schema-v2 model for the hero counter, unlocks,
 Trial clear counts, slot-ordered roster and memorial records, and an optional
 pending resolution with its Anchor count. `SaveMigrations` applies the
-dictionary-only version chain and rejects missing or newer versions.
+dictionary-only version chain and rejects missing or newer versions. Version 2
+replaced the flat 100 XP per level with the curve in `HeroProgression`: the
+1-to-2 step keeps every record's level and choices and rewrites its stored
+experience, and `SaveStore` keeps the old file beside the save as `<path>.v1`
+the first time it migrates one.
 `SaveStore` owns injected-path file I/O, deterministic JSON, atomic replacement,
 corrupt-file backups, and read-only handling for newer saves. An empty path is
 memory-only. Run state, settings, and Anchors outside a pending resolution are
@@ -273,6 +291,13 @@ toast, and saves. `_mcp_state()` exposes plain-typed save path/status/read-only
 state, unlock strings, clear counts, the next hero number, and `pending_saved`.
 Tests use memory-only Main instances or `user://test_saves/` paths and remove
 their files; scenarios use only their explicit playtest slots.
+
+`HeroProgression` owns the XP curve (`xp_to_next`, `xp_to_reach`,
+`level_for_experience`), and level is always derived from stored experience, so a
+curve change is a save migration. `ExperienceRules` is pure: it fades kill XP
+by the recipient's level and applies the echo rate, and `Main` calls it when an
+enemy is defeated. Scenarios and tests that need an exact level use
+`Main.debug_grant_experience`.
 
 ## Build History Shape
 

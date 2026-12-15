@@ -16,6 +16,10 @@ func _init() -> void:
 	_test_capacity_tables()
 	_test_migration_chain()
 	_test_golden_fixture()
+	_test_v1_fixture_migrates_unchanged()
+	_test_migration_keeps_levels_and_choices()
+	_test_migration_rejects_inconsistent_records()
+	_test_store_migrates_and_keeps_old_file()
 	_test_store_new_write_read_and_replace()
 	_test_rename_absolute_overwrites()
 	_test_corrupt_file_backup()
@@ -27,7 +31,7 @@ func _init() -> void:
 	_test_failed_write_keeps_original()
 
 	if _failures.is_empty():
-		print("Save schema, migration, capacity, and store tests passed (20 cases).")
+		print("Save schema, migration, capacity, and store tests passed (24 cases).")
 		quit(0)
 	else:
 		for failure in _failures:
@@ -63,7 +67,7 @@ func _test_top_level_rejections() -> void:
 	var extra := _valid_dict()
 	extra["settings"] = {}
 	_expect(SaveDocument.from_dict(extra) == null, "extra top-level key is rejected")
-	for version: Variant in [0, 2, 1.5, "1"]:
+	for version: Variant in [0, 1, 3, 1.5, "2"]:
 		var wrong := _valid_dict()
 		wrong["version"] = version
 		_expect(SaveDocument.from_dict(wrong) == null, "invalid current version %s is rejected" % version)
@@ -160,22 +164,135 @@ func _test_migration_chain() -> void:
 	_expect(result["status"] == &"migrated" and result["from_version"] == 1, "fake v1-to-v2 migration reports its origin")
 	_expect(result["data"]["version"] == 2 and result["data"]["migrated_marker"] == "v2", "migration step runs and advances the version")
 	_expect(SaveMigrations.migrate_with({}, 2, {"version": 1})["status"] == &"invalid", "missing migration step is invalid")
-	_expect(SaveMigrations.migrate({"version": 1.0})["status"] == &"ok", "current whole-float version needs no migration")
+	_expect(SaveMigrations.migrate({"version": 2.0})["status"] == &"ok", "current whole-float version needs no migration")
 	_expect(SaveMigrations.migrate({"version": 0})["status"] == &"invalid", "version zero is invalid")
 	_expect(SaveMigrations.migrate({"version": 999})["status"] == &"too_new", "future version is too new")
 
 
 func _test_golden_fixture() -> void:
-	var path := "res://tests/fixtures/save_v1.json"
+	var path := "res://tests/fixtures/save_v2.json"
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var text := bytes.get_string_from_utf8()
 	var parsed: Variant = JSON.parse_string(text)
 	var document := SaveDocument.from_dict(parsed)
-	_expect(document != null, "golden v1 fixture loads")
+	_expect(document != null, "golden v2 fixture loads")
 	if document != null:
 		var encoded := JSON.stringify(document.to_dict(), "\t", true)
 		_expect(encoded.to_utf8_buffer() == bytes, "golden fixture round-trips byte-for-byte")
 		_expect(not text.ends_with("\n"), "golden fixture has no trailing newline")
+
+
+## The shipped v1 save used a flat 100 XP per level; its records are all within
+## levels 1 to 5, where the new curve agrees, so migrating changes only the version.
+func _test_v1_fixture_migrates_unchanged() -> void:
+	var v1_text := FileAccess.get_file_as_string("res://tests/fixtures/save_v1.json")
+	var v2_text := FileAccess.get_file_as_string("res://tests/fixtures/save_v2.json")
+	var migration := SaveMigrations.migrate(JSON.parse_string(v1_text))
+	_expect(migration["status"] == &"migrated" and migration["from_version"] == 1, "the v1 fixture reports a migration")
+	var document := SaveDocument.from_dict(migration["data"])
+	_expect(document != null, "the migrated v1 fixture is a valid v2 document")
+	if document != null:
+		_expect(
+			JSON.stringify(document.to_dict(), "\t", true) == v2_text,
+			"a v1 save with records up to level 5 becomes the v2 golden fixture exactly"
+		)
+
+
+## A record keeps its level and choices when the curve changes; only XP moves.
+func _test_migration_keeps_levels_and_choices() -> void:
+	var data := _valid_dict()
+	data["version"] = 1
+	data["roster"] = [_v1_record_dict(3, 8, 0), _v1_record_dict(1, 12, 37)]
+	data["memorial"] = [_v1_record_dict(2, 6, 99)]
+	data["pending"] = {"candidate": _v1_record_dict(4, 9, 0), "anchors": 1}
+	var migration := SaveMigrations.migrate(data)
+	_expect(migration["status"] == &"migrated", "a v1 document with high levels migrates")
+	var document := SaveDocument.from_dict(migration["data"])
+	_expect(document != null, "the migrated document with levels 8, 12, 6 and 9 validates")
+	if document == null:
+		return
+	var expectations := [
+		[document.roster.party[0], 8, 0],
+		[document.roster.party[1], 12, 37],
+		[document.roster.memorial[0], 6, 99],
+		[document.roster.candidate, 9, 0],
+	]
+	for expectation: Array in expectations:
+		var record := expectation[0] as HeroRecord
+		var replayed := record.replay_progression()
+		var level: int = expectation[1]
+		_expect(replayed != null and replayed.level == level, "%s keeps level %d" % [record.display_name, level])
+		_expect(
+			replayed != null and replayed.get_choices().size() == level - 1,
+			"%s keeps all %d of its choices" % [record.display_name, level - 1]
+		)
+		_expect(
+			replayed != null and replayed.experience == HeroProgression.xp_to_reach(level) + int(expectation[2]),
+			"%s keeps its progress into the level on the new curve" % record.display_name
+		)
+	var original_choices: Array = _v1_record_dict(1, 12, 37)["progression"]["choices"]
+	_expect(
+		document.roster.party[1].replay_progression().get_choices() == original_choices,
+		"the migrated record's ordered choices are identical"
+	)
+
+
+func _test_migration_rejects_inconsistent_records() -> void:
+	var data := _valid_dict()
+	data["version"] = 1
+	var bad := _record(3, &"vanguard", 8).to_dict()
+	# A stored level that disagrees with the old curve was invalid before and still is.
+	bad["progression"]["experience"] = 300
+	data["roster"] = [bad]
+	var migration := SaveMigrations.migrate(data)
+	_expect(migration["status"] == &"migrated", "the chain still runs for an inconsistent record")
+	_expect(SaveDocument.from_dict(migration["data"]) == null, "an inconsistent record is rejected after migrating, not repaired")
+	var junk := _valid_dict()
+	junk["version"] = 1
+	junk["roster"] = ["not a record", {"progression": 5}]
+	junk["pending"] = {"candidate": null, "anchors": 0}
+	_expect(SaveMigrations.migrate(junk)["status"] == &"migrated", "malformed entries never crash the migration step")
+
+
+func _test_store_migrates_and_keeps_old_file() -> void:
+	var path := "user://test_saves/migrate_store.json"
+	_cleanup(path)
+	DirAccess.remove_absolute(path + ".v1")
+	var v1_text := FileAccess.get_file_as_string("res://tests/fixtures/save_v1.json")
+	_write_text(path, v1_text)
+	var store := SaveStore.new(path)
+	var loaded := store.load_document()
+	_expect(loaded["status"] == &"migrated", "the store reports a migrated v1 file")
+	_expect(FileAccess.get_file_as_string(path + ".v1") == v1_text, "the original v1 file is kept beside the save")
+	_expect(FileAccess.get_file_as_string(path) == v1_text, "loading alone does not rewrite the save")
+	_expect(store.save_document(loaded["document"]), "the next save succeeds")
+	var reloaded := SaveStore.new(path).load_document()
+	_expect(reloaded["status"] == &"ok", "after a save the file is a plain v2 document")
+	_expect(FileAccess.get_file_as_string(path + ".v1") == v1_text, "the kept copy survives later saves")
+	_cleanup(path)
+	DirAccess.remove_absolute(path + ".v1")
+
+
+## A v1-shaped record: `level` levels at the flat 100 XP each, plus `into_level`.
+## Built as a dictionary because the current validator would reject it.
+func _v1_record_dict(number: int, level: int, into_level: int) -> Dictionary:
+	var progression := HeroProgression.new()
+	progression.grant_experience(HeroProgression.xp_to_reach(level))
+	for choice_level in range(2, level + 1):
+		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
+			progression.apply_job_choice(choice_level, &"vanguard")
+		else:
+			progression.apply_attribute_choice(
+				choice_level,
+				HeroProgression.ATTRIBUTE_MIGHT if choice_level % 2 == 0 else HeroProgression.ATTRIBUTE_VITALITY
+			)
+	var progression_data := progression.to_dict()
+	progression_data["experience"] = (level - 1) * 100 + into_level
+	return {
+		"runtime_id": "hero-%d" % number,
+		"display_name": "Hero %d" % number,
+		"progression": progression_data,
+	}
 
 
 func _test_store_new_write_read_and_replace() -> void:
@@ -255,7 +372,7 @@ func _test_memory_only_store() -> void:
 
 func _valid_dict() -> Dictionary:
 	return {
-		"version": 1,
+		"version": SaveDocument.CURRENT_VERSION,
 		"next_hero_number": 5,
 		"unlocks": ["party_slot_2"],
 		"trial_clears": {"bell_court": 2},
@@ -267,7 +384,7 @@ func _valid_dict() -> Dictionary:
 
 func _record(number: int, job_id: StringName = &"vanguard", level: int = 3) -> HeroRecord:
 	var progression := HeroProgression.new()
-	progression.grant_experience((level - 1) * HeroProgression.XP_PER_LEVEL)
+	progression.grant_experience(HeroProgression.xp_to_reach(level))
 	for choice_level in range(2, level + 1):
 		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
 			progression.apply_job_choice(choice_level, job_id)

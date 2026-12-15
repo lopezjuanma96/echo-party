@@ -393,7 +393,7 @@ func _test_gallery_main_flow() -> void:
 	main._apply_trial_rotation()
 	main.apply_scenario(&"vanguard", &"vanguard", 3, &"")
 	main.progression = _level_three_progression()
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	main._update_trial_hud()
 	_expect(
 		main.trial_title.text == "TRIAL · Slinger Gallery · Lv 5"
@@ -871,7 +871,7 @@ func _test_modal_annotations() -> void:
 	root.add_child(main)
 	main.apply_scenario(&"vanguard", &"mender", 3, &"")
 	main.progression = _level_three_progression()
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	_expect(
 		main.choice_modal.visible
 		and main.choice_one_button.text.ends_with("\nFills Trial need: INTERRUPT · AREA ★")
@@ -885,7 +885,7 @@ func _test_modal_annotations() -> void:
 	)
 	main.apply_scenario(&"vanguard", &"vanguard", 3, &"")
 	main.progression = _level_three_progression()
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	_expect(
 		not main.choice_one_button.text.contains("★")
 		and not main.choice_two_button.text.contains("★")
@@ -894,7 +894,7 @@ func _test_modal_annotations() -> void:
 	)
 	main.apply_scenario(&"vanguard", &"", 3, &"")
 	main.progression = _level_three_progression()
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	_expect(
 		main.choice_one_button.text.contains("INTERRUPT · AREA ★")
 		and main.choice_two_button.text.contains("AREA ★")

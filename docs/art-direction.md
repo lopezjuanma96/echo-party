@@ -164,11 +164,37 @@ court, focus **Resume**, then offer **Controls**, **Quit to title** and
 paused menu. Confirm both exits with a warning about losing unsaved run
 progress and keep initial focus on **Back**.
 
-Level-up, echo extension and roster resolution each keep exclusive focus and
-their existing pause behaviour. Ignore pause requests during these modals,
-including Esc while cancelling a roster selection. Main should consume menu
-input and unpause only when closing a pause it owns and no other modal is
-pending. Restore an unpaused tree before changing scenes.
+The level-up panel and roster resolution each keep exclusive focus. While the
+panel is open Esc, Start and `B` close it (nothing is chosen) instead of pausing;
+during roster resolution pause requests are ignored, including Esc while
+cancelling a selection. Main should consume menu input and unpause only when
+closing a pause it owns and no other modal is pending. Restore an unpaused tree
+before changing scenes.
+
+## Level-up indicator needs
+
+Level-ups no longer open a screen by themselves (see
+[Level-Ups](game-design.md#level-ups)). The placeholder is a gold line in a
+`HudPanel` at the bottom centre (`HUD/LevelUp` in `main.tscn`, script
+[level_up_indicator.gd](../src/main/level_up_indicator.gd)): `LEVEL UP ×3 · [C / RB]`, pulsing
+between full and 55% opacity once a second. What it should become:
+
+- An icon first (a rising chevron, star or burst in the hero's gold) with the
+  count as a badge, readable at a glance in the corner of the eye while fighting.
+  The text and key can shrink or move to a tooltip, but the key must stay findable.
+- It appears with a short pop (scale or sparkle) when a level is gained, then a
+  slow pulse; it must never use red, orange or white (damage and interrupt cues).
+- A second look for the blocked state: `clear the room first`, with the optional
+  rule on, should read as locked (dimmer, no pulse) rather than as a call to act.
+- Echo levels count in the same number. A different pip or colour for "an echo's
+  level is waiting" would help, since they extend a saved build.
+- Placement: it must not cover the run notice, loot callouts or the hero's feet,
+  and should survive the 24 px HUD fade that dims panels near actors.
+- The Controls and pause guides need a `C / RB · Level-up choices` row. The Controls
+  page exactly fills its height now, so this needs a layout change in
+  `court_menu.gd`.
+- The choice panel itself is unchanged and still pauses; it could show a
+  `C / Esc to close` hint and how many choices remain (`1 of 3`).
 
 ## Loot presentation needs
 

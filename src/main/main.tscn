@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://src/main/roster_backdrop.gd" id="9_sky"]
 [ext_resource type="Script" path="res://src/main/court_icon.gd" id="8_icon"]
 [ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="10_pause"]
+[ext_resource type="Script" path="res://src/main/level_up_indicator.gd" id="11_level_up"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_top"]
 size = Vector2(1824, 24)
@@ -575,6 +576,36 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="LevelUp" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -170.0
+offset_top = -104.0
+offset_right = 170.0
+offset_bottom = -64.0
+grow_horizontal = 2
+grow_vertical = 0
+theme = ExtResource("7_theme")
+theme_type_variation = &"HudPanel"
+script = ExtResource("11_level_up")
+
+[node name="Margin" type="MarginContainer" parent="HUD/LevelUp"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 4
+
+[node name="Text" type="Label" parent="HUD/LevelUp/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.890196, 0.462745, 1)
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
 
 [node name="ChoiceModal" type="Control" parent="HUD"]
 process_mode = 3

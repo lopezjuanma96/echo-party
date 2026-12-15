@@ -37,7 +37,7 @@ const DEFAULT_MOUSE_BINDINGS := {
 }
 
 @onready var _hud_panels: Array[Control] = [
-	$HUD/Health, $HUD/RunStatus, $HUD/Weapon, $HUD/Trial, $HUD/TrialReport, $HUD/RunNotice,
+	$HUD/Health, $HUD/RunStatus, $HUD/Weapon, $HUD/Trial, $HUD/TrialReport, $HUD/RunNotice, $HUD/LevelUp,
 ]
 @onready var _echo_rows: Array[Control] = [$HUD/RunStatus/Content/Echo, $HUD/RunStatus/Content/Echo2]
 @onready var _echo_icons: Array[CourtIcon] = [%EchoPortrait, %Echo2Portrait]
@@ -79,6 +79,7 @@ const DEFAULT_MOUSE_BINDINGS := {
 @onready var pause_menu: Control = $HUD/PauseMenu
 @onready var resolution_screen: ResolutionScreen = $HUD/ResolutionScreen
 @onready var choice_modal: Control = $HUD/ChoiceModal
+@onready var level_up_indicator: LevelUpIndicator = $HUD/LevelUp
 @onready var choice_title: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description/Title
 @onready var choice_prompt: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description/Prompt
 @onready var choice_one_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceOne
@@ -138,6 +139,14 @@ var _loot_pickups: Array[LootPickup] = []
 var _loot_charm_label: Label
 var _loot_item_label: Label
 var _loot_callout: LootCallout
+## Level-ups wait in a queue until the player opens the panel. True makes the
+## panel open only while no enemy is alive (see `LevelUpPolicy`).
+var level_up_requires_clear := LevelUpPolicy.REQUIRE_CLEAR_DEFAULT
+var _level_up_hotkey: LevelUpHotkey
+## Open-arena time this run and the extra enemies `ArenaPressure` has added to the
+## spawner's population for it.
+var _arena_seconds := 0.0
+var _arena_extra := 0
 
 
 ## Nothing spawns until a room is chosen; the open arena restores the target.
@@ -169,6 +178,11 @@ func _ready() -> void:
 	pause_menu.resume_requested.connect(_resume_run)
 	pause_menu.exit_requested.connect(_quit_run)
 	resolution_screen.resolved.connect(_on_resolution_resolved)
+	_level_up_hotkey = LevelUpHotkey.new()
+	_level_up_hotkey.panel = choice_modal
+	_level_up_hotkey.toggle_requested.connect(toggle_level_up)
+	_level_up_hotkey.close_requested.connect(close_level_up)
+	add_child(_level_up_hotkey)
 	_load_progress()
 	_apply_trial_rotation()
 	_setup_rooms()
@@ -259,6 +273,8 @@ func _process(delta: float) -> void:
 	_update_ability_hud()
 	_update_loot_hud()
 	_update_run_hud()
+	_update_level_up_indicator()
+	_update_arena_pressure(delta)
 	_update_encounter(delta)
 	_update_run_notice(delta)
 	_update_hud_opacity(delta)
@@ -271,7 +287,6 @@ func _process(delta: float) -> void:
 func _pause_blocked() -> bool:
 	return (
 		_defeat_transition_pending or resolution_screen.visible or choice_modal.visible
-		or not _pending_choice_subjects().is_empty()
 		or encounter_director.state == EncounterDirector.STATE_WARNING
 	)
 
@@ -581,6 +596,8 @@ func _enter_first_room(room_id: StringName = &"") -> void:
 
 
 func _enter_room(room_id: StringName, run_seed: int, index: int) -> void:
+	_arena_seconds = 0.0
+	_arena_extra = 0
 	player.position = RoomCatalog.get_entry(room_id)
 	player.velocity = Vector2.ZERO
 	player.dodge_time_left = 0.0
@@ -588,12 +605,33 @@ func _enter_room(room_id: StringName, run_seed: int, index: int) -> void:
 	room_runner.enter(room_id, run_seed, index)
 
 
+## Beyond the Trial the crowd grows (see `ArenaPressure`). It only adds to a
+## population that is live: a fixture that set the arena to zero stays empty, and
+## the Trial, which parks the spawner at zero, is never touched.
+func _update_arena_pressure(delta: float) -> void:
+	if (
+		_defeat_transition_pending
+		or room_runner == null
+		or RoomCatalog.get_kind(room_runner.room_id) != RoomCatalog.KIND_ARENA
+		or encounter_director.state == EncounterDirector.STATE_WARNING
+		or encounter_director.state == EncounterDirector.STATE_ACTIVE
+	):
+		return
+	var spawner := get_node("Enemies") as EnemySpawner
+	if spawner.target_population <= 0:
+		return
+	_arena_seconds += delta
+	var extra := ArenaPressure.extra_enemies(room_runner.arena_population, _arena_seconds)
+	if extra != _arena_extra:
+		spawner.set_population(spawner.target_population + extra - _arena_extra)
+		_arena_extra = extra
+
+
 func _on_room_exit_reached() -> void:
 	# Deferred, and several physics steps can queue it: check the door again.
 	if (
 		get_tree().paused
 		or _defeat_transition_pending
-		or not _pending_choice_subjects().is_empty()
 		or not room_runner.is_hero_at_exit()
 	):
 		return
@@ -847,7 +885,8 @@ func _on_echo_defeated(slot_index: int = 0) -> void:
 	_update_run_hud()
 	if choice_modal.visible:
 		# A defeated echo keeps only the levels it already chose; its pending ones are dropped.
-		_show_next_choice_if_needed()
+		_present_next_choice()
+	_update_level_up_indicator()
 
 
 func _clear_transient_combat() -> void:
@@ -877,13 +916,35 @@ func _set_button_shortcut(button: Button, keycode: Key) -> void:
 func _on_enemy_defeated(experience_reward: int) -> void:
 	if _defeat_transition_pending:
 		return
-	progression.grant_experience(experience_reward)
-	for current_echo in echoes:
-		if is_instance_valid(current_echo) and not current_echo.is_defeated:
-			current_echo.grant_shared_experience(experience_reward)
+	_grant_party_experience(experience_reward, true)
 	_update_progression_hud()
 	_update_run_hud()
-	_show_next_choice_if_needed()
+	_update_level_up_indicator()
+
+
+## Kill XP goes through `ExperienceRules`: each recipient fades with its own
+## level and an echo earns `ECHO_XP_RATE` of it. `raw` skips both and gives every
+## member the full amount, for scenarios and tests that need an exact level.
+func _grant_party_experience(amount: int, scaled: bool) -> void:
+	progression.grant_experience(
+		ExperienceRules.reward_for(amount, progression.level, false) if scaled else amount
+	)
+	for current_echo in echoes:
+		if is_instance_valid(current_echo) and not current_echo.is_defeated:
+			current_echo.grant_shared_experience(
+				ExperienceRules.reward_for(amount, current_echo.progression.level, true)
+				if scaled else amount
+			)
+
+
+## Exact XP for the hero and every living echo, then the usual choice flow.
+func debug_grant_experience(amount: int) -> void:
+	if _defeat_transition_pending:
+		return
+	_grant_party_experience(amount, false)
+	_update_progression_hud()
+	_update_run_hud()
+	_update_level_up_indicator()
 
 
 ## Pending choices in the order they are asked: the hero first, then each living
@@ -904,12 +965,103 @@ func _pending_choice_subjects() -> Array[Dictionary]:
 	return subjects
 
 
-func _show_next_choice_if_needed() -> void:
+## Every unchosen level, not just each subject's next one: the hero's, then each
+## living echo's. This is the number on the indicator.
+func _pending_choice_count() -> int:
+	var count := progression.get_pending_choice_levels().size()
+	for current_echo in echoes:
+		if is_instance_valid(current_echo) and not current_echo.is_defeated:
+			count += current_echo.get_pending_extension_levels().size()
+	return count
+
+
+func _enemies_alive() -> int:
+	var alive := 0
+	for enemy_node in get_tree().get_nodes_in_group(&"enemies"):
+		if not enemy_node.is_queued_for_deletion():
+			alive += 1
+	return alive
+
+
+## True when `open_level_up()` would show the panel right now.
+func can_open_level_up() -> bool:
+	if (
+		_defeat_transition_pending
+		or resolution_screen.visible
+		or pause_menu.visible
+		or choice_modal.visible
+	):
+		return false
+	return LevelUpPolicy.can_open(
+		_pending_choice_count(),
+		level_up_requires_clear,
+		_enemies_alive() if level_up_requires_clear else 0
+	)
+
+
+## Opens the choice panel on the first pending prompt (the hero's, then each
+## echo's) and pauses combat. Returns false when it cannot.
+func open_level_up() -> bool:
+	if choice_modal.visible:
+		return true
+	if not can_open_level_up():
+		return false
+	player.suppress_combat_input_until_released()
+	_present_next_choice()
+	_update_level_up_indicator()
+	return choice_modal.visible
+
+
+## Closes the panel without choosing: everything stays pending and play resumes.
+func close_level_up() -> void:
+	var was_open := choice_modal.visible
+	_choice_subject = {}
+	choice_modal.hide()
+	if was_open and not pause_menu.visible and not resolution_screen.visible:
+		get_tree().paused = false
+		player.suppress_combat_input_until_released()
+	_update_level_up_indicator()
+
+
+func toggle_level_up() -> void:
+	if choice_modal.visible:
+		close_level_up()
+	else:
+		open_level_up()
+
+
+func _update_level_up_indicator() -> void:
+	var count := _pending_choice_count()
+	var visible_now := (
+		count > 0
+		and not choice_modal.visible
+		and not resolution_screen.visible
+		and not _defeat_transition_pending
+	)
+	var reason := ""
+	if visible_now and level_up_requires_clear and _enemies_alive() > 0:
+		reason = "clear the room first"
+	level_up_indicator.present(count if visible_now else 0, _level_up_key_hint(), reason)
+
+
+func _level_up_key_hint() -> String:
+	var hints: Array[String] = []
+	for event in InputMap.action_get_events(&"level_up"):
+		if event is InputEventKey:
+			hints.append(OS.get_keycode_string((event as InputEventKey).get_physical_keycode_with_modifiers()))
+		elif event is InputEventJoypadButton:
+			var button := (event as InputEventJoypadButton).button_index
+			hints.append("RB" if button == JOY_BUTTON_RIGHT_SHOULDER else "Pad %d" % button)
+	return "[%s]" % " / ".join(PackedStringArray(hints))
+
+
+## Shows the first pending prompt in the choice panel and pauses the tree, or
+## closes the panel when nothing is pending. Only the player's own key, or a
+## choice already being answered, gets here: nothing opens it by itself.
+func _present_next_choice() -> void:
 	var subjects := _pending_choice_subjects()
 	if subjects.is_empty():
-		_choice_subject = {}
-		choice_modal.hide()
-		get_tree().paused = false
+		close_level_up()
 		return
 	_choice_subject = subjects[0]
 	var choice_level: int = _choice_subject["level"]
@@ -1012,7 +1164,9 @@ func _apply_pending_choice(option_index: int) -> void:
 	_update_progression_hud()
 	_update_run_hud()
 	_update_ability_hud()
-	_show_next_choice_if_needed()
+	if choice_modal.visible:
+		_present_next_choice()
+	_update_level_up_indicator()
 
 
 ## Applies one extension choice and commits it to the roster at once (in memory):
@@ -1032,14 +1186,17 @@ func _apply_echo_extension(slot: int, choice_level: int, attribute_id: StringNam
 func _update_progression_hud() -> void:
 	(get_node("Enemies") as EnemySpawner).threat_level = progression.level
 	%Portrait.present(progression.get_job_id())
-	%ExperienceBar.max_value = HeroProgression.XP_PER_LEVEL
+	%ExperienceBar.max_value = progression.get_experience_to_next_level()
 	%ExperienceBar.value = progression.get_experience_into_level()
 	level_value.text = "Level %d" % progression.level
 	job_value.text = _job_display_name(progression.get_job_id())
 	experience_value.text = "XP %d / %d" % [
 		progression.get_experience_into_level(),
-		HeroProgression.XP_PER_LEVEL,
+		progression.get_experience_to_next_level(),
 	]
+	var fade := ExperienceRules.fade(progression.level)
+	if fade < 1.0:
+		experience_value.text += " · ×%.2f" % fade
 
 
 func _update_run_hud() -> void:
@@ -1405,7 +1562,7 @@ func apply_scenario(
 		# so a record can sit above the live level and leave room to extend.
 		var start_experience := echo_progressions[index].experience
 		if not echo_start_levels.is_empty():
-			start_experience = maxi(echo_start_levels[index] - 1, 0) * HeroProgression.XP_PER_LEVEL
+			start_experience = HeroProgression.xp_to_reach(maxi(echo_start_levels[index], 1))
 		echoes[index].grant_shared_experience(start_experience)
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -1502,7 +1659,7 @@ func _build_scenario_progression(job_id: StringName, level: int) -> HeroProgress
 	if level < 1:
 		return null
 	var scenario_progression := HeroProgression.new()
-	scenario_progression.grant_experience((level - 1) * HeroProgression.XP_PER_LEVEL)
+	scenario_progression.grant_experience(HeroProgression.xp_to_reach(level))
 	for choice_level in range(2, level + 1):
 		var applied := false
 		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
@@ -1589,6 +1746,13 @@ func _mcp_state() -> Dictionary:
 		"pending_choice_subjects": _pending_choice_subject_states(),
 		"choice_title_text": choice_title.text,
 		"choice_modal_visible": choice_modal.visible,
+		"level_up_pending": _pending_choice_count(),
+		"level_up_openable": can_open_level_up(),
+		"level_up_requires_clear": level_up_requires_clear,
+		"arena_seconds": _arena_seconds,
+		"arena_extra_enemies": _arena_extra,
+		"level_up_indicator_visible": level_up_indicator.visible,
+		"level_up_indicator_text": level_up_indicator.get_node("Margin/Text").text,
 		"choice_three_visible": choice_three_button.visible,
 		"ability_hud_visible": ability_value.visible,
 		"ability_hud_text": ability_value.text,
