@@ -141,6 +141,7 @@ func take_damage(amount: float, interrupts: bool = false) -> void:
 	if is_defeated or spawn_grace > 0.0:
 		return
 	health = maxf(health - amount, 0.0)
+	HitEffect.spawn(self, false)
 	if health <= 0.0:
 		is_defeated = true
 		defeated.emit(experience_reward)

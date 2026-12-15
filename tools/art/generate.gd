@@ -19,6 +19,8 @@ func _initialize() -> void:
 			quit(1)
 			return
 	var bolt := Sheet.new(2, 12)
+	var staff := Sheet.new(2, 12)
+	var sling := Sheet.new(2, 12)
 	var dart := Sheet.new(2, 12)
 	for frame in 2:
 		bolt.paint(-5, -4, [
@@ -32,6 +34,28 @@ func _initialize() -> void:
 			".T..TccT" if frame == 0 else "....TccT",
 			".....T",
 		])
+		staff.paint(-5, -5, [
+			"....cc",
+			"...cCCc",
+			"..cCppCc",
+			".cCpVVpCc",
+			"cCpViCVpCc" if frame == 0 else "cCpVCiVpCc",
+			"cCpVCiVpCc" if frame == 0 else "cCpViCVpCc",
+			".cCpVVpCc",
+			"..cCppCc",
+			"...cCCc",
+			"....cc",
+		])
+		sling.paint(-5, -3, [
+			"....yyy",
+			"...yiiyG",
+			"cc.ylyGG" if frame == 0 else "..cylyGG",
+			"...GyyGg",
+			".c.GGGgg" if frame == 0 else "cc.GGGgg",
+			"....ggg",
+		])
+		staff.finish(frame)
+		sling.finish(frame)
 		dart.paint(-4, -2, [
 			"R..ff" if frame == 0 else "...ff",
 			".fROOOf",
@@ -41,7 +65,10 @@ func _initialize() -> void:
 		])
 		bolt.finish(frame)
 		dart.finish(frame)
-	if bolt.save("bolt") != OK or dart.save("dart") != OK:
+	if (
+		bolt.save("bolt") != OK or dart.save("dart") != OK
+		or staff.save("staff_bolt") != OK or sling.save("sling_stone") != OK
+	):
 		push_error("Could not write projectile art")
 		quit(1)
 		return

@@ -73,6 +73,7 @@ func _update_aim_marker() -> void:
 	var marker := get_node_or_null("AimMarker") as Node2D
 	if marker == null:
 		return
+	marker.z_index = 1
 	marker.position = aim_direction * 34.0
 	marker.rotation = aim_direction.angle() + PI / 2.0
 
@@ -265,7 +266,7 @@ func _swing_melee(weapon: WeaponDefinition) -> void:
 	slash.add_to_group(TRANSIENT_COMBAT_GROUP)
 	slash.global_position = global_position
 	slash.rotation = aim_direction.angle()
-	slash.configure(weapon.attack_range, weapon.arc_degrees)
+	slash.configure(weapon.attack_range, weapon.arc_degrees, weapon.id)
 
 	var half_arc := deg_to_rad(weapon.arc_degrees / 2.0)
 	for enemy: Node2D in get_tree().get_nodes_in_group(&"enemies"):
@@ -291,7 +292,8 @@ func _fire_projectile(weapon: WeaponDefinition) -> void:
 		weapon.projectile_color,
 		weapon.interrupts,
 		weapon.splash_radius,
-		weapon.splash_fraction
+		weapon.splash_fraction,
+		weapon.id
 	)
 
 
@@ -322,6 +324,7 @@ func take_damage(amount: float) -> void:
 	health = maxf(health - amount, 0.0)
 	if sprite != null:
 		sprite.flash()
+		HitEffect.spawn(self, true)
 	invulnerability_time_left = damage_invulnerability
 	health_changed.emit(health, max_health)
 	if health <= 0.0:

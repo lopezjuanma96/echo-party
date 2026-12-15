@@ -15,6 +15,9 @@ static func attach(body: Polygon2D, art_id: String) -> CombatSprite:
 	sprite._body = body
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.scale = Vector2(2, 2)
+	# Ground fields from later enemies must pass under every actor and shot.
+	body.z_index = 1
+	sprite.z_index = body.z_index
 	body.add_sibling(sprite)
 	sprite.show_art(art_id)
 	return sprite

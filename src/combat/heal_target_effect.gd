@@ -42,19 +42,13 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var progress := 1.0 - maxf(time_left / LIFETIME, 0.0)
 	var fade := 1.0 - progress
-	draw_circle(Vector2.ZERO, FLASH_RADIUS, Color(flash_color, 0.35 * fade))
-	draw_arc(
-		Vector2.ZERO,
-		FLASH_RADIUS + RING_GROWTH * progress,
-		0.0,
-		TAU,
-		40,
-		Color(flash_color, fade),
-		3.0,
-		true
-	)
+	var radius := FLASH_RADIUS + RING_GROWTH * progress
+	PixelFX.ring(self, radius, 8.0, Color("174964", fade))
+	PixelFX.ring(self, radius, 4.0, Color(flash_color, fade))
+	for side in [-1, 1]:
+		PixelFX.cross(self, Vector2(side * radius, -16 * progress), flash_color, fade)
 	var font := ThemeDB.fallback_font
-	var text_position := TEXT_OFFSET + Vector2(0.0, -TEXT_RISE * progress)
+	var text_position := TEXT_OFFSET + Vector2(0.0, snappedf(-TEXT_RISE * progress, 2.0))
 	var text_alpha := minf(fade * 2.0, 1.0)
 	draw_string_outline(
 		font, text_position, amount_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, 5,

@@ -15,7 +15,6 @@ var splash_fraction := 0.6
 
 
 func _ready() -> void:
-	CombatSprite.attach(body, "bolt")
 	body_entered.connect(_on_body_entered)
 
 
@@ -36,7 +35,8 @@ func launch(
 	color: Color,
 	attack_interrupts: bool = false,
 	area_radius: float = 0.0,
-	area_fraction: float = 0.6
+	area_fraction: float = 0.6,
+	weapon_id: StringName = &"wand"
 ) -> void:
 	global_position = spawn_position
 	travel_direction = direction.normalized()
@@ -45,6 +45,15 @@ func launch(
 	move_speed = travel_speed
 	max_distance = travel_distance
 	body.color = color
+	match weapon_id:
+		&"staff":
+			body.polygon = PackedVector2Array([Vector2(-10, 0), Vector2(0, -10), Vector2(10, 0), Vector2(0, 10)])
+			CombatSprite.attach(body, "staff_bolt")
+		&"sling":
+			body.scale = Vector2(0.65, 0.65)
+			CombatSprite.attach(body, "sling_stone")
+		_:
+			CombatSprite.attach(body, "bolt")
 	interrupts = attack_interrupts
 	splash_radius = area_radius
 	splash_fraction = area_fraction
@@ -63,6 +72,7 @@ func _on_body_entered(other: Node2D) -> void:
 func _splash_damage(hit_enemy: Node2D) -> void:
 	if splash_radius <= 0.0:
 		return
+	HitEffect.spawn(hit_enemy, false, splash_radius)
 	for enemy_node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemy := enemy_node as Node2D
 		if (

@@ -55,8 +55,10 @@ The identity of the player must survive two echoes wearing the same helm.
 | Orchid | `#812567` `#D03991` `#FF87CD` |
 
 Keep red and orange for incoming fire, green and cyan for friendly effects,
-and pure white rings for interruptible casts. A friendly bolt is round with
-a cool tail. A hostile dart has a narrow, pointed ember head. Preserve the
+and pure white rings for interruptible casts. A Wand fires a round cyan comet.
+A Staff fires a larger amethyst prism with a cyan edge and a burst out to
+the splash radius on enemy hits. A Sling lobs a little brass pebble with a
+cool trail. A hostile dart has a narrow, pointed ember head. Preserve the
 Hexcaller's established magenta ground field and white break ring, the
 Brute's final dark crimson rim and the Slinger's red line and endpoint.
 Keep the [intent glyphs and colours](game-design.md#echo-intent-feedback)
@@ -75,3 +77,13 @@ can overlay any state. Projectiles use two `flight` frames at 12 fps in
 
 Use the [first-party art pipeline](../assets/art/README.md) for all sheets.
 Keep the original polygons available when art cannot load.
+
+## Combat effects
+
+Keep field edges fixed at the damage radius while an inner disc grows. Four
+inward teeth mark a slam and six lozenges mark a locked Hexcaller field.
+The Slinger's sights close when tracking stops. Draw fields below actors,
+with focus corners outside the white break ring and numbered by echo slot.
+A short sea-glass crescent marks a swing and a straight point marks a Lance
+thrust. Use crosses for Mend, plus a rising amount on the recipient. Sparks
+radiate from successful hits in the attacker's colours.
