@@ -130,8 +130,9 @@ var _loot_pickups: Array[LootPickup] = []
 var _loot_charm_label: Label
 var _loot_item_label: Label
 var _loot_callout: LootCallout
-## Level-ups wait in a queue until the player opens the panel. True makes the
-## panel open only while no enemy is alive (see `LevelUpPolicy`).
+## Level-ups wait in a queue until the player spends them on the character
+## sheets, which open any time. True makes spending wait until no enemy is alive
+## (see `LevelUpPolicy`); the sheets still open for viewing.
 var level_up_requires_clear := LevelUpPolicy.REQUIRE_CLEAR_DEFAULT
 var _level_up_hotkey: LevelUpHotkey
 ## Open-arena time this run and the extra enemies `ArenaPressure` has added to the
@@ -875,7 +876,7 @@ func _on_echo_defeated(slot_index: int = 0) -> void:
 	_update_run_hud()
 	if choice_modal.visible:
 		# A defeated echo keeps only the levels it already chose; its pending ones are dropped.
-		_present_next_choice()
+		_present_sheets()
 	_update_level_up_indicator()
 
 
@@ -959,36 +960,38 @@ func _enemies_alive() -> int:
 	return alive
 
 
-## True when `open_level_up()` would show the panel right now.
+## True when `open_level_up()` would show the sheets right now: whenever play is
+## live, with or without pending choices.
 func can_open_level_up() -> bool:
-	if (
-		_defeat_transition_pending
-		or resolution_screen.visible
-		or pause_menu.visible
-		or choice_modal.visible
-	):
-		return false
-	return LevelUpPolicy.can_open(
+	return LevelUpPolicy.can_open_sheets(
+		_defeat_transition_pending, resolution_screen.visible, pause_menu.visible, choice_modal.visible
+	)
+
+
+## True when a pending choice may be spent right now (the "only between fights"
+## rule, when on, needs a clear room).
+func can_spend_level_up() -> bool:
+	return LevelUpPolicy.can_choose(
 		_pending_choice_count(),
 		level_up_requires_clear,
 		_enemies_alive() if level_up_requires_clear else 0
 	)
 
 
-## Opens the choice panel on the first pending prompt (the hero's, then each
-## echo's) and pauses combat. Returns false when it cannot.
+## Opens the character sheets (focus on the first pending prompt, else the
+## player) and pauses combat. Returns false when it cannot.
 func open_level_up() -> bool:
 	if choice_modal.visible:
 		return true
 	if not can_open_level_up():
 		return false
 	player.suppress_combat_input_until_released()
-	_present_next_choice()
+	_present_sheets()
 	_update_level_up_indicator()
 	return choice_modal.visible
 
 
-## Closes the panel without choosing: everything stays pending and play resumes.
+## Closes the sheets without choosing: everything stays pending and play resumes.
 func close_level_up() -> void:
 	var was_open := choice_modal.visible
 	choice_modal.hide()
@@ -1042,18 +1045,21 @@ func _level_up_key_hint() -> String:
 
 
 ## Show the live party. Queue order supplies initial focus and the default for
-## callers without a selected sheet (including the deterministic matrices).
-func _present_next_choice() -> void:
+## callers without a selected sheet (including the deterministic matrices). With
+## nothing pending, an open sheet keeps focus on its own column.
+func _present_sheets() -> void:
 	var subjects := _pending_choice_subjects()
-	if subjects.is_empty():
-		close_level_up()
-		return
 	get_tree().paused = true
 	var needs := PartyNeeds.uncovered(
 		_party_job_ids(), EncounterCatalog.get_needs(encounter_director.encounter_id)
 	)
+	var focus_slot := -1
+	if not subjects.is_empty():
+		focus_slot = subjects[0]["slot"]
+	elif choice_modal.visible and choice_modal.active != null:
+		focus_slot = choice_modal.active.slot
 	choice_modal.present(player, progression, "Hero %d" % run_number, echoes,
-		needs, _pending_choice_count(), subjects[0]["slot"])
+		needs, _pending_choice_count(), focus_slot, can_spend_level_up())
 
 
 func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) -> void:
@@ -1062,7 +1068,7 @@ func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) ->
 		return
 	var subject := subjects[0]
 	if slot != QUEUE_HEAD:
-		if not choice_modal.visible:
+		if not choice_modal.visible or not can_spend_level_up():
 			return
 		# Check both the slot and the displayed level against the live queue.
 		for entry in subjects:
@@ -1102,7 +1108,7 @@ func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) ->
 	_update_run_hud()
 	_update_ability_hud()
 	if choice_modal.visible:
-		_present_next_choice()
+		_present_sheets()
 	_update_level_up_indicator()
 
 
@@ -1678,7 +1684,8 @@ func _mcp_state() -> Dictionary:
 		"choice_title_text": choice_modal.title.text,
 		"choice_modal_visible": choice_modal.visible,
 		"level_up_pending": _pending_choice_count(),
-		"level_up_openable": can_open_level_up(),
+		"sheets_openable": can_open_level_up(),
+		"level_up_spendable": can_spend_level_up(),
 		"level_up_requires_clear": level_up_requires_clear,
 		"arena_seconds": _arena_seconds,
 		"arena_extra_enemies": _arena_extra,

@@ -227,7 +227,8 @@ exclusive input. At the user's request that is replaced by P5–P8.
 - `ExperienceRules` (new, pure): `FADE_START`, `FADE_END`, `ECHO_XP_RATE`,
   `reward_for(base, level, is_echo) -> int` and `fade(level) -> float`.
 - `LevelUpPolicy` (new, pure): `REQUIRE_CLEAR_DEFAULT`,
-  `can_open(pending: int, require_clear: bool, enemies_alive: int) -> bool`.
+  `can_open(pending: int, require_clear: bool, enemies_alive: int) -> bool`
+  (superseded; see the character-sheets deviation under slice 2).
 - `ArenaPressure` (new, pure): `population(base, arena_seconds) -> int`.
 
 ### Main (`src/main/main.gd`)
@@ -331,6 +332,20 @@ theme's default light grey, so it reads at the pulse's low point. The Controls
 page row is left for the visual designer (the page has no spare height). Matrix
 tables are within a few hundredths of a second of slice 1: the old modal paused the
 bot for one frame, the queue does not.
+
+**Deviation (character sheets open any time, 2026-12-15).** The panel became
+party character sheets (stats, equipment, job), and at the user's request the
+"only while a choice waits" rule above no longer applies. `C` / `RB` opens the
+sheets whenever play is live (still not behind the pause menu, the roster screen
+or the defeat transition); the indicator still shows only while something waits.
+Spending is a separate gate: `LevelUpPolicy.can_open_sheets(...)` and
+`LevelUpPolicy.can_choose(pending, require_clear, enemies_alive)` replace
+`can_open`, `Main.can_spend_level_up()` joins `can_open_level_up()`, and with the
+require-clear rule on and an enemy alive the sheets open but their buttons are
+disabled ("clear the room first"). The last choice no longer closes the sheets;
+they refresh in place and stay open, up to date, until closed. `_mcp_state()`
+splits `level_up_openable` into `sheets_openable` and `level_up_spendable`. The
+matrices answer through the panel-less queue path, so they are unaffected.
 
 ### Slice 3: arena pressure and numbers
 

@@ -211,9 +211,10 @@ func _test_prompt_order_titles_and_stats() -> void:
 	_expect(
 		main.echo.max_health == echo_health_before + HeroProgression.VITALITY_HEALTH_BONUS
 		and main.echo.attack_damage == echo_attack_before
-		and not paused
-		and not main.choice_modal.visible,
-		"the echo's Vitality choice raises its max health and closes the modal"
+		and paused
+		and main.choice_modal.visible
+		and main._pending_choice_count() == 0,
+		"the echo's Vitality choice raises its max health and leaves the sheets open, up to date"
 	)
 	_expect(
 		extended != original
@@ -235,7 +236,7 @@ func _test_multi_level_jump_and_no_lost_xp() -> void:
 	main.open_level_up()
 	var titles: Array[String] = []
 	var guard := 0
-	while main.choice_modal.visible and guard < 20:
+	while not main._pending_choice_subjects().is_empty() and guard < 20:
 		titles.append(main.choice_modal.title.text)
 		main._apply_pending_choice(guard % 2)
 		guard += 1
@@ -252,7 +253,7 @@ func _test_multi_level_jump_and_no_lost_xp() -> void:
 	)
 	var record_progression: HeroProgression = main.roster.party[0].replay_progression()
 	_expect(
-		not paused
+		paused
 		and main.progression.experience == HeroProgression.xp_to_reach(7)
 		and main.echo.progression.experience == HeroProgression.xp_to_reach(7)
 		and record_progression.level == 7
@@ -283,8 +284,8 @@ func _test_defeated_echo_keeps_only_chosen_levels() -> void:
 	main.echo.take_damage(100000.0)
 	var recorded: HeroProgression = main.roster.party[0].replay_progression()
 	_expect(
-		not main.choice_modal.visible
-		and not paused
+		main.choice_modal.visible
+		and paused
 		and main.echo == null
 		and main._pending_choice_subjects().is_empty()
 		and recorded.level == 5
@@ -292,6 +293,7 @@ func _test_defeated_echo_keeps_only_chosen_levels() -> void:
 		and recorded.get_choices().size() == 4,
 		"an echo defeated with a pending level keeps only the level it chose and stops prompting"
 	)
+	main.close_level_up()
 	main.debug_grant_experience(HeroProgression.xp_to_reach(7) - HeroProgression.xp_to_reach(6))
 	main.open_level_up()
 	_expect(
@@ -397,7 +399,7 @@ func _test_two_echoes_prompt_by_slot() -> void:
 	main.open_level_up()
 	var order: Array[String] = []
 	var guard := 0
-	while main.choice_modal.visible and guard < 10:
+	while not main._pending_choice_subjects().is_empty() and guard < 10:
 		order.append(main.choice_modal.title.text)
 		main._apply_pending_choice(0 if order.size() != 3 else 1)
 		guard += 1

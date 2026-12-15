@@ -499,16 +499,20 @@ play) they are now deferred:
   with pulsing gold chevrons, a count of all waiting levels and the shortcut
   `[C / RB]`. A sea-glass diamond marks a pending echo extension.
 - The `level_up` action (`C`, or the controller's right shoulder button `RB`)
-  opens character sheets while choices are waiting and pauses combat. The hero
-  stays on the left. Up to two living echoes appear beside the hero, pending
+  opens character sheets and pauses combat. They are character sheets first
+  (stats, equipment, job, recorded history), so they open whenever play is live,
+  with or without choices waiting; the indicator above only shows while
+  something waits. The hero stays on the left. Up to two living echoes appear beside the hero, pending
   first in slot order. Larger parties page through pairs of echoes. The order
   stays fixed until the sheets close.
 - Each badge counts the character's waiting levels. Start on the first pending
   character in queue order (hero, then echoes by slot). Choose any character
   with a pending level. Its next choice applies immediately and in level order.
   At hero level 3 the three jobs replace the attribute buttons. A sheet with
-  no choice pending is read-only. The last choice closes the sheets.
-- Press the same key, `Esc`, controller Start or `B` to close early. Unspent
+  no choice pending is read-only. The last choice does not close the sheets:
+  they refresh in place, every badge reads "up to date" and they stay open until
+  the player closes them.
+- Press the same key, `Esc`, controller Start or `B` to close. Unspent
   choices stay pending and play resumes. The sheets cannot open behind the
   pause menu, roster screen or defeat transition.
 - A waiting choice does not stop the exit door and goes with the hero into the next
@@ -517,8 +521,10 @@ play) they are now deferred:
   before: dying with the job unchosen leaves no record to inherit, and an echo
   that falls loses its waiting levels.
 - **Optional rule, off by default: levels only between fights.** With it on the
-  panel opens only while no enemy is alive. A padlock and `clear the room first`
-  replace the pulse and key until then. The switch is
+  choices can only be spent while no enemy is alive. The sheets still open for
+  viewing; their `+` and job buttons are disabled and the header and each
+  waiting column say `clear the room first`. The indicator shows the same text
+  instead of the pulse and key until the room is clear. The switch is
   `LevelUpPolicy.REQUIRE_CLEAR_DEFAULT` / `Main.level_up_requires_clear`; there is
   no options menu or settings file yet, so nothing in the game sets it. When one
   exists it becomes a persisted difficulty setting (with this constant as its
@@ -563,7 +569,7 @@ Esc, Start or controller B returns from the guide or a quit confirmation.
 Quit to title and Quit game each warn that unsaved progress will be lost
 and focus Back until the player chooses to leave.
 
-While the level-up panel (see Level-Ups) or roster resolution is open, the
+While the character sheets (see Level-Ups) or roster resolution is open, the
 pause menu cannot open: `Esc` or controller Start/`B` closes the panel, and `Esc`
 still cancels a roster selection. The three-second Trial warning continues
 uninterrupted and cannot open the pause menu.
@@ -650,7 +656,7 @@ its XP once to the current active run, regardless of whether the active hero
 or echo made the kill, and is replaced after a short delay. Spawn choices use
 fixed seeds, stay inside the arena, avoid the active hero, and prefer
 separation from existing enemies. Because spawning follows paused simulation
-time, replacements cannot appear behind the open level-up panel.
+time, replacements cannot appear behind the open character sheets.
 
 It fills on arrival; a Skitter pack can take the first fill above seven.
 

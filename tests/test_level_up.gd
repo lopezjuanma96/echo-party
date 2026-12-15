@@ -1,7 +1,7 @@
 extends SceneTree
 ## Deferred level-ups: XP raises the level at once, nothing opens by itself, and
-## the choice panel opens from an indicator and a key. Echo extensions and the
-## job choice go through the same queue.
+## the character sheets open any time from a key (the indicator only nags while a
+## choice waits). Echo extensions and the job choice go through the same queue.
 
 const MainScene := preload("res://src/main/main.tscn")
 
@@ -26,10 +26,12 @@ func _run_tests() -> void:
 	_test_require_clear_rule()
 	_test_pause_menu_and_panel_do_not_overlap()
 	_test_mcp_state_fields()
+	_test_sheets_open_with_nothing_pending()
+	_test_rule_on_opens_for_viewing_but_not_choosing()
 	_test_sheet_navigation()
 	_test_sheet_pages()
 	if _failures.is_empty():
-		print("Deferred level-up tests passed (14 cases).")
+		print("Deferred level-up tests passed (16 cases).")
 		quit(0)
 	else:
 		for failure in _failures:
@@ -82,10 +84,15 @@ func _pad(code: JoyButton) -> void:
 
 func _test_policy() -> void:
 	_expect(not LevelUpPolicy.REQUIRE_CLEAR_DEFAULT, "the only-between-fights rule is off by default")
-	_expect(not LevelUpPolicy.can_open(0, false, 0), "nothing pending never opens")
-	_expect(LevelUpPolicy.can_open(2, false, 9), "with the rule off, enemies do not matter")
-	_expect(not LevelUpPolicy.can_open(2, true, 1), "with the rule on, one living enemy blocks it")
-	_expect(LevelUpPolicy.can_open(2, true, 0), "with the rule on, an empty room allows it")
+	_expect(LevelUpPolicy.can_open_sheets(false, false, false, false), "live play opens the sheets with nothing else said")
+	_expect(not LevelUpPolicy.can_open_sheets(true, false, false, false), "not during the defeat transition")
+	_expect(not LevelUpPolicy.can_open_sheets(false, true, false, false), "not over the resolution screen")
+	_expect(not LevelUpPolicy.can_open_sheets(false, false, true, false), "not behind the pause menu")
+	_expect(not LevelUpPolicy.can_open_sheets(false, false, false, true), "not when already open")
+	_expect(not LevelUpPolicy.can_choose(0, false, 0), "nothing pending cannot be spent")
+	_expect(LevelUpPolicy.can_choose(2, false, 9), "with the rule off, enemies do not matter")
+	_expect(not LevelUpPolicy.can_choose(2, true, 1), "with the rule on, one living enemy blocks spending")
+	_expect(LevelUpPolicy.can_choose(2, true, 0), "with the rule on, an empty room allows it")
 
 
 func _test_indicator_text() -> void:
@@ -171,11 +178,17 @@ func _test_open_close_and_queue_order() -> void:
 			_expect(not rect.intersects(sheet.buttons[i - 1].get_rect()), "Trial annotations fit each job")
 	main._apply_pending_choice(2)
 	_expect(
-		not paused and not main.choice_modal.visible and main._pending_choice_count() == 0
+		paused and main.choice_modal.visible and main._pending_choice_count() == 0
 		and not main.level_up_indicator.visible and main.progression.get_job_id() == HeroProgression.JOB_MENDER,
-		"answering the last one closes the panel and resumes play"
+		"answering the last one keeps the sheets open, up to date"
 	)
-	_expect(not main.open_level_up(), "nothing pending cannot open")
+	_expect(
+		main.choice_modal.active.slot == -1 and main.choice_modal.active.has_focus()
+		and main.choice_modal.title.text.ends_with("No choices pending"),
+		"focus stays on the player's column: %s" % main.choice_modal.title.text
+	)
+	main.close_level_up()
+	_expect(not paused and not main.choice_modal.visible, "closing them resumes play")
 	# Choices made with the panel closed (the matrices do this) leave it closed.
 	main.debug_grant_experience(HeroProgression.xp_to_next(3))
 	main._apply_pending_choice(0)
@@ -228,7 +241,7 @@ func _test_echo_choices_share_the_queue() -> void:
 	var titles: Array[String] = []
 	main.open_level_up()
 	var guard := 0
-	while main.choice_modal.visible and guard < 8:
+	while not main._pending_choice_subjects().is_empty() and guard < 8:
 		titles.append(main.choice_modal.title.text)
 		main._apply_pending_choice(0)
 		guard += 1
@@ -293,24 +306,86 @@ func _test_require_clear_rule() -> void:
 	var enemy := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor
 	enemy.position = Vector2(400.0, 0.0)
 	spawner.add_child(enemy)
-	_expect(not main.can_open_level_up() and not main.open_level_up() and not paused, "a living enemy blocks the panel with the rule on")
+	_expect(not main.can_spend_level_up(), "a living enemy blocks spending with the rule on")
 	main._update_level_up_indicator()
 	_expect(
 		main.level_up_indicator.visible and main.level_up_indicator.locked
 		and main.level_up_indicator.accessibility_name == "LEVEL UP · clear the room first",
 		"the indicator says why: %s" % main.level_up_indicator.accessibility_name
 	)
-	_key(KEY_C)
-	_expect(not paused and not main.choice_modal.visible, "the key does nothing while an enemy lives")
 	enemy.queue_free()
-	_expect(main.can_open_level_up() and main.open_level_up() and paused, "an empty room lets it open")
+	_expect(main.can_spend_level_up(), "an empty room allows spending")
 	main.level_up_requires_clear = false
-	main.close_level_up()
 	var other := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor
 	other.position = Vector2(400.0, 0.0)
 	spawner.add_child(other)
-	_expect(main.open_level_up(), "with the rule off an enemy does not matter")
+	_expect(main.can_spend_level_up(), "with the rule off an enemy does not matter")
 	other.queue_free()
+	_finish(main)
+
+
+func _test_sheets_open_with_nothing_pending() -> void:
+	var main := _main(1, [&"mender"] as Array[StringName])
+	_expect(main._pending_choice_count() == 0 and main.can_open_level_up(), "the sheets may open with nothing pending")
+	_key(KEY_C)
+	var panel: CharacterSheets = main.choice_modal
+	_expect(paused and panel.visible and not main.level_up_indicator.visible, "C opens the sheets and pauses play")
+	_expect(panel.sheets.size() == 2 and panel.active != null and panel.active.slot == -1, "the player and the echo are shown")
+	var disabled := true
+	for sheet in panel.sheets:
+		_expect(not sheet.choosable and sheet.level == 0, "slot %d has nothing to choose" % sheet.slot)
+		for button in sheet.buttons:
+			disabled = disabled and button.disabled
+	_expect(disabled, "every choice button is disabled")
+	_expect(panel.title.text.ends_with("No choices pending"), "the title says so: %s" % panel.title.text)
+	_expect(panel.get_node("Summary").text.contains("up to date"), "the summary says up to date")
+	# A stray number key spends nothing.
+	_key(KEY_1)
+	_expect(main.progression.get_attribute_points(HeroProgression.ATTRIBUTE_MIGHT) == 0, "a number key chooses nothing")
+	_key(KEY_C)
+	_expect(not paused and not panel.visible, "the same key closes them and unpauses")
+	_key(KEY_C)
+	_key(KEY_ESCAPE)
+	_expect(not paused and not panel.visible and not main.pause_menu.visible, "Esc closes them without the pause menu")
+	main._pause_run()
+	_expect(main.pause_menu.visible and not main.open_level_up(), "still not behind the pause menu")
+	main.pause_menu.hide()
+	paused = false
+	main._defeat_transition_pending = true
+	_expect(not main.open_level_up() and not main.can_open_level_up(), "nor during the defeat transition")
+	main._defeat_transition_pending = false
+	_finish(main)
+
+
+func _test_rule_on_opens_for_viewing_but_not_choosing() -> void:
+	var main := _main(1, [&"mender"] as Array[StringName])
+	main.debug_grant_experience(100)
+	main.level_up_requires_clear = true
+	var spawner := main.get_node("Enemies") as EnemySpawner
+	var enemy := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor
+	enemy.position = Vector2(400.0, 0.0)
+	spawner.add_child(enemy)
+	_key(KEY_C)
+	var panel: CharacterSheets = main.choice_modal
+	_expect(paused and panel.visible, "with the rule on and an enemy alive the sheets still open")
+	var any_enabled := false
+	for sheet in panel.sheets:
+		_expect(sheet.level > 0 and not sheet.choosable, "slot %d shows its pending level but cannot spend it" % sheet.slot)
+		for button in sheet.buttons:
+			any_enabled = any_enabled or not button.disabled
+	_expect(not any_enabled, "every choice button is disabled")
+	_expect(panel.get_node("Summary").text.contains("Clear the room first"), "the summary says to clear the room first")
+	_key(KEY_1)
+	_expect(main._pending_choice_count() == 2 and main.progression.get_pending_choice_levels().size() == 1, "number keys and presses spend nothing")
+	panel.sheets[0].buttons[0].pressed.emit()
+	main._apply_pending_choice(0, -1, 2)
+	_expect(main._pending_choice_count() == 2, "even a direct request is refused")
+	main.close_level_up()
+	enemy.queue_free()
+	_expect(main.open_level_up() and main.can_spend_level_up(), "with the room clear the same sheets let them be spent")
+	_expect(panel.sheets[0].choosable and not panel.sheets[0].buttons[0].disabled, "the buttons are live again")
+	main._apply_pending_choice(0, -1, 2)
+	_expect(main.progression.get_pending_choice_levels().is_empty() and panel.visible, "spending works and the sheets stay open")
 	_finish(main)
 
 
@@ -331,14 +406,14 @@ func _test_mcp_state_fields() -> void:
 	var main := _main()
 	var idle: Dictionary = main._mcp_state()
 	_expect(
-		idle["level_up_pending"] == 0 and not idle["level_up_openable"]
+		idle["level_up_pending"] == 0 and idle["sheets_openable"] and not idle["level_up_spendable"]
 		and not idle["level_up_indicator_visible"] and not idle["level_up_requires_clear"],
 		"the state reports an empty queue"
 	)
 	main.debug_grant_experience(100)
 	var state: Dictionary = main._mcp_state()
 	_expect(
-		state["level_up_pending"] == 1 and state["level_up_openable"]
+		state["level_up_pending"] == 1 and state["sheets_openable"] and state["level_up_spendable"]
 		and state["level_up_indicator_visible"] and state["level_up_indicator_text"] == "LEVEL UP · [C / RB]"
 		and not state["choice_modal_visible"],
 		"and then one waiting level with its indicator text"
@@ -378,7 +453,9 @@ func _test_sheet_navigation() -> void:
 		if count == 2:
 			_expect(panel.active.slot == 1 and panel.sheets[0].buttons[0].disabled, "focus moves to the remaining echo")
 			_key(KEY_1)
-		_expect(not paused and not panel.visible, "last choice resumes play")
+		_expect(paused and panel.visible and main._pending_choice_count() == 0, "the last choice leaves the sheets open")
+		_key(KEY_C)
+		_expect(not paused and not panel.visible, "closing them resumes play")
 		_finish(main)
 
 

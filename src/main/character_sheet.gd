@@ -25,6 +25,8 @@ const BONUSES := {
 var slot: int
 var level := 0
 var advancing := false
+## False when nothing is pending here, or the room rule holds the choices back.
+var choosable := false
 var title: String
 var buttons: Array[Button] = []
 var _accent: Color
@@ -34,7 +36,7 @@ var _keys: Array[Label] = []
 
 func present(
 	actor: HeroActor, build: HeroProgression, display_name: String,
-	index: int, pending: Array[int], needs: Array[StringName]
+	index: int, pending: Array[int], needs: Array[StringName], can_choose := true
 ) -> void:
 	size = Vector2(WIDTH, HEIGHT)
 	slot = index
@@ -44,11 +46,13 @@ func present(
 	var job := JobCatalog.get_display_name(build.get_job_id())
 	level = pending[0] if not pending.is_empty() else 0
 	advancing = slot < 0 and level == HeroProgression.ADVANCEMENT_LEVEL
+	choosable = level > 0 and can_choose
 	title = "LEVEL %d — CHOOSE %s" % [level, "A JOB" if advancing else "AN ATTRIBUTE"]
 	if echo:
 		title = "%s · %s (%s) · %s" % [role, display_name, job, title]
 	if level == 0:
 		title = "%s · %s · No choices pending" % [role, display_name]
+	if not choosable:
 		focus_mode = FOCUS_ALL
 		focus_entered.connect(selected.emit.bind(self))
 
@@ -128,6 +132,8 @@ func _attributes(build: HeroProgression) -> void:
 			note = "Extends this echo’s history." if level > 0 else "Replays recorded choices."
 		elif level == 0:
 			note = "No choices pending."
+		if level > 0 and not choosable:
+			note = "Clear the room first."
 		_label(Rect2(16, 496, 344, 30), note, 16, STEEL, HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -151,7 +157,7 @@ func _option(rect: Rect2, text: String, pixels := 0) -> Button:
 	if pixels > 0:
 		button.add_theme_font_size_override(&"font_size", pixels)
 	button.text = text
-	button.disabled = level == 0
+	button.disabled = not choosable
 	button.focus_mode = FOCUS_NONE if button.disabled else FOCUS_ALL
 	if not button.disabled:
 		button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -165,12 +171,12 @@ func _option(rect: Rect2, text: String, pixels := 0) -> Button:
 func set_active(active: bool) -> void:
 	_active = active
 	for label in _keys:
-		label.visible = active and level > 0
+		label.visible = active and choosable
 	queue_redraw()
 
 
 func focus_option(index := 0) -> void:
-	if level == 0:
+	if not choosable:
 		grab_focus()
 	else:
 		buttons[clampi(index, 0, buttons.size() - 1)].grab_focus()

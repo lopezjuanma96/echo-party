@@ -107,7 +107,7 @@ func _ready() -> void:
 		main.player.take_loot(item_id)
 	if bonus_experience > 0 and not start_at_resolution:
 		main.debug_grant_experience(bonus_experience)
-		# A tester lands on the prompt; real play only shows the indicator.
+		# A tester lands on the sheets; real play only shows the indicator.
 		if open_level_up_panel:
 			main.open_level_up()
 	if court_instant_clear and not start_at_resolution:

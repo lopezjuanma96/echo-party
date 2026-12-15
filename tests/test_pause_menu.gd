@@ -142,7 +142,9 @@ func _test_exclusive_modals() -> void:
 	_expect(main.choice_modal.title.text.begins_with("ECHO 1"), "extension fixture opens")
 	_expect_choice_blocked(main, "echo history extension")
 	main.choice_modal.active.buttons[1].pressed.emit()
-	_expect(not paused and not main.choice_modal.visible, "answering all choices resumes combat")
+	_expect(paused and main.choice_modal.visible and main._pending_choice_count() == 0, "answering all choices leaves the sheets open")
+	_key(KEY_ESCAPE)
+	_expect(not paused and not main.choice_modal.visible and not main.pause_menu.visible, "Esc then closes them and resumes combat")
 	main._on_player_defeated()
 	_key(KEY_ESCAPE)
 	_expect(not main.pause_menu.visible, "pause cannot interrupt the deferred defeat transition")
@@ -188,6 +190,7 @@ func _test_quit_to_title() -> void:
 	main.choice_modal.active.buttons[0].pressed.emit()
 	main.choice_modal.active.buttons[1].pressed.emit()
 	_expect(main.roster.party[0].replay_progression().level == 5, "run has an unsaved extension")
+	main.close_level_up()
 	_key(KEY_ESCAPE)
 	var menu: Control = main.pause_menu
 	menu.get_node("Menu/Title").pressed.emit()

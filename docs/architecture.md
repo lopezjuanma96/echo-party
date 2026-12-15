@@ -217,16 +217,19 @@ Choice flow: `_pending_choice_subjects()` orders the open choices (hero, then
 each living echo by slot, each with its next unchosen level) and
 `_pending_choice_count()` counts every unchosen level. XP never opens anything:
 `Main` refreshes a `LevelUpIndicator` (count, echo marker and shortcut or lock) and the
-player opens the panel with the `level_up` action, read by a `LevelUpHotkey`
-child that keeps working while the tree is paused (it also closes the panel with
+player opens the character sheets with the `level_up` action, whether or not a choice waits, read by a `LevelUpHotkey`
+child that keeps working while the tree is paused (it also closes the sheets with
 `Esc`, Start or `B`). `open_level_up()` / `close_level_up()` / `toggle_level_up()`
-gate on `LevelUpPolicy.can_open` (pure; optional "no enemies alive" rule, off by
-default, `Main.level_up_requires_clear`) and on the pause menu, roster screen and
-defeat transition. `_present_next_choice()` pauses the tree and presents the
+gate on `LevelUpPolicy.can_open_sheets` (pure: only the pause menu, roster screen,
+defeat transition or already being open block it). Spending is a separate gate,
+`LevelUpPolicy.can_choose` / `Main.can_spend_level_up()` (pending choice plus the optional
+"no enemies alive" rule, off by default, `Main.level_up_requires_clear`); when it
+is false the sheets still open but their buttons are disabled.
+`_present_sheets()` pauses the tree and presents the
 live party through `CharacterSheets`. Each `CharacterSheet` is a snapshot and
 requests an option by slot and displayed level. `_apply_pending_choice` validates
-that pair against the queue, applies one choice and refreshes the sheets or
-closes them when the queue empties. Calls with only an option use the queue
+that pair against the queue, applies one choice and refreshes the sheets in place (they stay
+open, up to date, when the queue empties). Calls with only an option use the queue
 head and never open the panel (the matrices use this path). The exit door and the pause menu ignore pending choices and
 only an open panel blocks them; the Trial trigger still requires none pending. An echo choice goes through `_apply_echo_extension`, which
 calls `EchoActor.apply_extension_choice`, then `Roster.replace_record` with the
