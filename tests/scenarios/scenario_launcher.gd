@@ -54,6 +54,7 @@ const CAPTURE_DIR := "user://playtest_captures"
 @export var clear_room := false
 ## Run loot to give the active hero after setup.
 @export var charm_id: StringName
+@export var item_id: StringName
 
 
 var _capture_count := 0
@@ -98,6 +99,8 @@ func _ready() -> void:
 		main.party_commander.focus(main.echoes, first_enemy)
 	if not charm_id.is_empty() and not start_at_resolution:
 		main.player.take_loot(charm_id)
+	if not item_id.is_empty() and not start_at_resolution:
+		main.player.take_loot(item_id)
 	if bonus_experience > 0 and not start_at_resolution:
 		main._on_enemy_defeated(bonus_experience)
 	if court_instant_clear and not start_at_resolution:
@@ -125,6 +128,7 @@ func _has_scenario_overrides() -> bool:
 		or not room_id.is_empty()
 		or clear_room
 		or not charm_id.is_empty()
+		or not item_id.is_empty()
 	)
 
 

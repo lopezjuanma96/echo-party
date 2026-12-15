@@ -84,10 +84,13 @@ applies charm effects in its attack paths, and reports them with `charm_fired`:
 `charm_after_attack` once per attack with the enemies hit directly. `Bolt`
 carries its firing hero so ranged hits reach the same rules. Salve targets are
 the other `friendly_actors`, chosen by health fraction then node name. Echoes run
-that code with an empty loadout. `Main` alone gives the hero loot: it creates a
+that code with an empty loadout. `HeroActor.use_item` applies a consumable,
+spends it only if it had an effect, and reports `item_used` or `item_refused`.
+`Player` alone calls it, from the `use_item` action defined in `project.godot`,
+under the same combat-input suppression as attacks. `Main` alone gives the hero loot: it creates a
 `LootPickup` per offered item when `room_cleared` fires for a combat room,
 frees them on room change, death, new run, and scenario setup, and shows the
-held charm. A pickup only measures distance and time, so it needs no physics
+held charm and item. A pickup only measures distance and time, so it needs no physics
 body and freezes with the tree. `PartyNeeds` knows nothing of loot: `Main`
 only appends the held charm's name to an uncovered chip whose need matches its
 `assists_need`. `SaveDocument` never sees loot, and
@@ -157,8 +160,8 @@ They set up jobs, levels, starting health, enemy population, debug enemy
 spawns, starting echo levels, and bonus XP that opens the level-up and
 extension modals at once, and they register a scenario-only frame-capture action.
 `room_id` picks the starting room and `clear_room` empties it and opens its
-door; `charm_id` gives the hero a charm; a fixture that overrides anything without naming a room starts in the
-open arena.
+door; `charm_id` and `item_id` give the hero loot; a fixture that overrides
+anything without naming a room starts in the open arena.
 They use memory-only storage unless `save_slot` selects
 `user://playtest_saves/<slot>.json`; `reset_save` removes that slot before
 `Main` loads it. They are not part of the shipped game flow.

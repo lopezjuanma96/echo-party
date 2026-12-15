@@ -64,6 +64,7 @@ func _build_guide() -> void:
 		["WASD / Arrows", "Move"], ["Space", "Dodge roll"],
 		["Mouse", "Aim"], ["Left click", "Basic attack"],
 		["1 / 2", "Select weapon slot"], ["E", "Job ability (Mend)"],
+		["F / LB", "Use held item"],
 		["Esc / Start", "Pause or resume"],
 	])
 	_section(left, "Level up", [["1 / 2 / 3", "Choose attribute or job"], ["Left click", "Select a choice or roster action"]])

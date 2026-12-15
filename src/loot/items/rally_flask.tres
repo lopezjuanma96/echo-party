@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/loot/item_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"rally_flask"
+display_name = "Rally Flask"
+short_name = "Flask"
+kind = 1
+summary = "One use: restores 40% health to you and nearby echoes."
+radius = 240.0
+fraction = 0.4

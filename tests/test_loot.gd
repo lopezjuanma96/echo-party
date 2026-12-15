@@ -33,6 +33,13 @@ func _run_tests() -> void:
 		_test_salve_knot,
 		_test_splinter_bead,
 		_test_trial_panel_assist,
+		_test_consumable_offers,
+		_test_room_three_takes_one,
+		_test_rally_flask,
+		_test_hush_powder,
+		_test_use_item_input,
+		_test_item_carries_until_used,
+		_test_weapon_panel_clears_the_report,
 		_test_echoes_and_records,
 	]:
 		_cases += 1
@@ -54,6 +61,14 @@ func _test_catalog_and_slots() -> void:
 			item != null and item.id == item_id and item.kind == ItemDefinition.Kind.CHARM
 			and not item.display_name.is_empty() and not item.summary.is_empty(),
 			"%s resolves to a named charm" % item_id
+		)
+	for item_id: StringName in LootTable.CONSUMABLE_POOL:
+		var item := ItemCatalog.get_item(item_id)
+		_expect(
+			item != null and item.id == item_id and item.kind == ItemDefinition.Kind.CONSUMABLE
+			and not item.display_name.is_empty() and not item.summary.is_empty()
+			and item.assists_need.is_empty(),
+			"%s resolves to a named consumable" % item_id
 		)
 	var loadout := RunLoadout.new()
 	_expect(not loadout.take(&"no_such_item") and loadout.charm_id.is_empty(), "unknown IDs are refused")
@@ -83,7 +98,7 @@ func _test_offers_use_their_own_stream() -> void:
 	for hero_number in range(1, 30):
 		var run_seed := 1000 + hero_number * 7919
 		var offered := LootTable.offer(run_seed, 0)
-		offered.append_array(LootTable.offer(run_seed, 2))
+		offered.append(LootTable.offer(run_seed, 2)[0])
 		orders[str(offered)] = true
 		var distinct := {}
 		for item_id in offered:
@@ -93,7 +108,7 @@ func _test_offers_use_their_own_stream() -> void:
 			"rooms 1 and 3 offer each charm once: %s" % [offered]
 		)
 	_expect(orders.size() == 6, "seeds reach every order: %s" % [orders.keys()])
-	for tier: int in [-1, 1, 3, 4]:
+	for tier: int in [-1, 3, 4]:
 		_expect(LootTable.offer(8919, tier).is_empty(), "tier %d offers nothing yet" % tier)
 
 
@@ -120,7 +135,10 @@ func _test_pickups_per_room() -> void:
 			main.encounter_director.try_trigger(5, false, [&"vanguard"])
 			main.debug_clear_encounter()
 			main.room_runner.step()
-		var expected: int = {&"gate_yard": 2, &"bell_vestry": 1, &"brute_yard": 1}.get(room_id, 0)
+		var expected: int = {
+			&"gate_yard": 2, &"slinger_walk": 1, &"skitter_pens": 1,
+			&"bell_vestry": 2, &"brute_yard": 2,
+		}.get(room_id, 0)
 		_expect(_pickups().size() == expected, "%s drops %d pickups" % [room_id, expected])
 		_expect(
 			main._mcp_state()["loot"]["pickups"].size() == expected,
@@ -388,8 +406,12 @@ func _test_echoes_and_records() -> void:
 		)
 		if with_loot:
 			main.player.take_loot(&"clapper_charm")
+			main.player.take_loot(&"hush_powder")
 			var echo: EchoActor = main.echo
-			_expect(echo.run_loadout.charm_id.is_empty(), "echoes hold nothing")
+			_expect(
+				echo.run_loadout.charm_id.is_empty() and echo.run_loadout.item_id.is_empty(),
+				"echoes hold nothing"
+			)
 			var caster := _casting_hexcaller(main, echo.global_position + Vector2(50.0, 0.0))
 			echo.set_aim_direction(Vector2.RIGHT)
 			echo._swing_melee(WeaponCatalog.get_weapon(&"mace"))
@@ -416,7 +438,8 @@ func _test_echoes_and_records() -> void:
 		_free_main(main)
 	_expect(records[0] == records[1], "the captured record is the same with and without loot")
 	_expect(
-		documents[0] == documents[1] and not documents[1].contains("charm"),
+		documents[0] == documents[1] and not documents[1].contains("charm")
+		and not documents[1].contains("hush"),
 		"the saved document is the same with and without loot"
 	)
 
@@ -611,6 +634,259 @@ func _test_trial_panel_assist() -> void:
 	_free_main(main)
 
 
+func _test_consumable_offers() -> void:
+	var seen := {}
+	for hero_number in range(1, 30):
+		var run_seed := 1000 + hero_number * 7919
+		var second := LootTable.offer(run_seed, 1)
+		var third := LootTable.offer(run_seed, 2)
+		_expect(
+			second.size() == 1 and third.size() == 2
+			and second[0] in LootTable.CONSUMABLE_POOL and third[1] in LootTable.CONSUMABLE_POOL
+			and third[0] in LootTable.CHARM_POOL and second[0] != third[1],
+			"room 2 offers a consumable, room 3 the last charm or the other one: %s %s" % [second, third]
+		)
+		seen[second[0]] = true
+	_expect(seen.size() == 2, "either consumable can come first")
+
+
+func _test_room_three_takes_one() -> void:
+	for taken_index in 2:
+		var main := _make_main(&"bell_vestry")
+		var run_seed: int = main.room_runner.run_seed
+		var held := LootTable.offer(run_seed, 1)[0]
+		main.player.take_loot(held)
+		main.room_runner.debug_clear_room()
+		var pickups := _pickups()
+		var item_pickup := pickups[1]
+		_expect(
+			pickups[0].get_kind_label() == "CHARM" and item_pickup.get_kind_label() == "ITEM"
+			and item_pickup.get_panel_text().contains("Replaces %s" % ItemCatalog.get_display_name(held))
+			and not pickups[0].get_panel_text().contains("Replaces"),
+			"a charm and an item, and the full item slot warns: %s" % item_pickup.get_panel_text()
+		)
+		var chosen := pickups[taken_index]
+		var chosen_item := chosen.item
+		chosen.step(PHYSICS_STEP)
+		main.player.position = chosen.position
+		_step(chosen, 0.8)
+		var charm_taken := chosen_item.kind == ItemDefinition.Kind.CHARM
+		_expect(
+			_pickups().is_empty()
+			and main.player.run_loadout.charm_id == (chosen_item.id if charm_taken else &"")
+			and main.player.run_loadout.item_id == (held if charm_taken else chosen_item.id),
+			"only one of the two can be taken"
+		)
+		_free_main(main)
+
+
+func _test_rally_flask() -> void:
+	var main := _echo_party(&"arcanist", [&"vanguard", &"mender"])
+	var hero: HeroActor = main.player
+	var near: EchoActor = main.echoes[0]
+	var far: EchoActor = main.echoes[1]
+	hero.set_physics_process(false)
+	for echo: EchoActor in main.echoes:
+		echo.set_physics_process(false)
+	hero.position = Vector2.ZERO
+	near.position = Vector2(-239.0, 0.0)
+	far.position = Vector2(-241.0, 0.0)
+	var used: Array[StringName] = []
+	var refusals: Array[String] = []
+	hero.item_used.connect(func(item_id: StringName) -> void: used.append(item_id))
+	hero.item_refused.connect(func(message: String) -> void: refusals.append(message))
+
+	_expect(main._loot_item_label.text == "Item — none", "the empty item slot is shown")
+	_expect(not hero.use_item() and refusals.is_empty(), "an empty slot does nothing")
+	hero.take_loot(&"rally_flask")
+	main._update_loot_hud()
+	_expect(
+		main._loot_item_label.text == "[F] Rally Flask"
+		and main._mcp_state()["loot"]["item_hud_text"] == "[F] Rally Flask",
+		"the HUD names the item and its key: %s" % main._loot_item_label.text
+	)
+	far.health = 1.0
+	_expect(
+		not hero.use_item() and hero.run_loadout.item_id == &"rally_flask" and far.health == 1.0
+		and refusals == ["No one needs healing"] and _callouts(main) == ["No one needs healing"],
+		"with only an out-of-range echo hurt it is kept, and says so: %s" % [_callouts(main)]
+	)
+
+	hero.health = 10.0
+	near.health = near.max_health - 5.0
+	var expected := hero.max_health * 0.4 + 5.0
+	_expect(hero.use_item(), "it is used when someone in range is hurt")
+	_expect(
+		is_equal_approx(hero.health, 10.0 + hero.max_health * 0.4) and near.health == near.max_health
+		and far.health == 1.0 and is_equal_approx(hero.total_healing_done, expected),
+		"40%% of maximum to everyone in range, counted as healing: %s %s" % [hero.health, hero.total_healing_done]
+	)
+	_expect(
+		used == [&"rally_flask"] and hero.run_loadout.item_id.is_empty()
+		and main._loot_item_label.text == "Item — none" and _callouts(main) == ["Rally Flask!"],
+		"it is spent and named where it was used: %s" % [_callouts(main)]
+	)
+	hero.health = 10.0
+	_expect(not hero.use_item() and hero.health == 10.0, "it works once")
+
+	# An echo in range is enough on its own.
+	hero.health = hero.max_health
+	near.health = near.max_health * 0.5
+	hero.take_loot(&"rally_flask")
+	_expect(
+		hero.use_item() and is_equal_approx(near.health, near.max_health * 0.9),
+		"a hurt echo alone is enough"
+	)
+	_free_main(main)
+
+
+func _test_hush_powder() -> void:
+	var main := _make_main(&"gate_yard", &"mender")
+	var hero: HeroActor = main.player
+	hero.set_physics_process(false)
+	hero.position = Vector2.ZERO
+	var refusals: Array[String] = []
+	hero.item_refused.connect(func(message: String) -> void: refusals.append(message))
+	hero.take_loot(&"clapper_charm")
+	hero.take_loot(&"hush_powder")
+	var first := _casting_hexcaller(main, Vector2(319.0, 0.0))
+	var second := _hexcaller(main, Vector2(0.0, -200.0))
+	var distant := _hexcaller(main, Vector2(-321.0, 0.0))
+	var idle := _hexcaller(main, Vector2(100.0, 100.0))
+	idle.state = &"kite"
+
+	first.state = &"kite"
+	second.state = &"kite"
+	_expect(
+		not hero.use_item() and hero.run_loadout.item_id == &"hush_powder"
+		and refusals == ["Nothing to interrupt"] and distant.is_casting(),
+		"with no cast in range it is kept, and says so"
+	)
+	_recast(first, hero)
+	_recast(second, hero)
+	second.spawn_grace = 1.0
+	_expect(hero.use_item(), "it is used on a cast in range")
+	_expect(
+		not first.is_casting() and is_equal_approx(first.health, first.max_health - 1.0)
+		and second.is_casting() and distant.is_casting()
+		and idle.health == idle.max_health and hero.charm_cooldown_left == 0.0
+		and hero.run_loadout.item_id.is_empty(),
+		"1 interrupting damage to casters in range only, and the charm keeps its charge"
+	)
+
+	second.spawn_grace = 0.0
+	_recast(first, hero)
+	hero.take_loot(&"hush_powder")
+	_expect(
+		hero.use_item() and not first.is_casting() and not second.is_casting() and distant.is_casting(),
+		"every cast in range breaks at once"
+	)
+	_free_main(main)
+
+
+func _test_use_item_input() -> void:
+	var keys := 0
+	var pads := 0
+	for event in InputMap.action_get_events(&"use_item"):
+		if event is InputEventKey and event.physical_keycode == KEY_F:
+			keys += 1
+		elif event is InputEventJoypadButton and event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			pads += 1
+	_expect(keys == 1 and pads == 1, "use_item is F and LB")
+
+	var main := _make_main(&"gate_yard")
+	for action in InputMap.get_actions():
+		if action == &"use_item":
+			continue
+		for event in InputMap.action_get_events(action):
+			_expect(
+				not (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_LEFT_SHOULDER)
+				and not (
+					event is InputEventKey and event.physical_keycode == KEY_F
+					and not event.ctrl_pressed
+				),
+				"%s does not share the binding" % action
+			)
+	(main.get_node("Enemies") as EnemySpawner).clear_enemies()
+	var hero: HeroActor = main.player
+	hero.take_loot(&"rally_flask")
+	hero.health = 10.0
+	await _physics_frames(2)
+
+	paused = true
+	Input.action_press(&"use_item")
+	await _physics_frames(3)
+	_expect(hero.health == 10.0, "F does nothing while paused")
+	# Resuming with F still held must not spend it.
+	main.player.suppress_combat_input_until_released()
+	paused = false
+	await _physics_frames(3)
+	_expect(
+		hero.health == 10.0 and hero.run_loadout.item_id == &"rally_flask",
+		"F held through a modal does nothing"
+	)
+	Input.action_release(&"use_item")
+	await _physics_frames(2)
+	Input.action_press(&"use_item")
+	await _physics_frames(2)
+	_expect(
+		is_equal_approx(hero.health, 10.0 + hero.max_health * 0.4) and hero.run_loadout.item_id.is_empty(),
+		"a fresh press uses it: %s" % hero.health
+	)
+	Input.action_release(&"use_item")
+	_free_main(main)
+
+
+func _test_item_carries_until_used() -> void:
+	var main := _make_main(&"gate_yard")
+	main.player.take_loot(&"rally_flask")
+	while main.room_runner.room_id != RoomCatalog.TRIAL_ROOM_ID:
+		main.room_runner.debug_clear_room()
+		main.player.position = RoomCatalog.get_exit(main.room_runner.room_id).get_center()
+		main._on_room_exit_reached()
+	_expect(main.player.run_loadout.item_id == &"rally_flask", "the item reaches the Trial")
+	main.encounter_director.try_trigger(5, false, [&"vanguard"])
+	main.debug_clear_encounter()
+	main.room_runner.step()
+	main.player.position = RoomCatalog.get_exit(main.room_runner.room_id).get_center()
+	main._on_room_exit_reached()
+	_expect(
+		RoomCatalog.get_kind(main.room_runner.room_id) == RoomCatalog.KIND_ARENA
+		and main.player.run_loadout.item_id == &"rally_flask",
+		"and the open arena"
+	)
+	main.player.take_damage(10000.0)
+	main.player.invulnerability_time_left = 0.0
+	main.player.take_damage(10000.0)
+	await process_frame
+	_expect(
+		main.player.run_loadout.item_id.is_empty() and main._loot_item_label.text == "Item — none",
+		"death empties the item slot"
+	)
+	_free_main(main)
+
+
+## The fullest weapon panel (ability, charm, and item) ends above the report.
+func _test_weapon_panel_clears_the_report() -> void:
+	var main := _make_main(&"gate_yard", &"mender")
+	main.player.take_loot(&"splinter_bead")
+	main.player.take_loot(&"hush_powder")
+	for _frame in 3:
+		await process_frame
+	var panel: Control = main.get_node("HUD/Weapon")
+	var report: Control = main.get_node("HUD/TrialReport")
+	_expect(
+		panel.get_global_rect().end.y <= report.get_global_rect().position.y,
+		"weapon panel %s stays above the Trial report %s" % [panel.get_global_rect(), report.get_global_rect()]
+	)
+	_free_main(main)
+
+
+func _physics_frames(count: int) -> void:
+	for _frame in count:
+		await physics_frame
+
+
 func _echo_party(hero_job: StringName, echo_jobs: Array[StringName]) -> Node:
 	var main := MainScene.instantiate()
 	main.party_slots = echo_jobs.size()
@@ -687,10 +963,13 @@ func _step(pickup: LootPickup, seconds: float) -> void:
 
 ## A stationary Hexcaller mid-cast on the hero, with the room's enemies removed.
 func _casting_hexcaller(main: Node, position: Vector2) -> EnemyActor:
-	var spawner := main.get_node("Enemies") as EnemySpawner
-	spawner.clear_enemies()
+	(main.get_node("Enemies") as EnemySpawner).clear_enemies()
+	return _hexcaller(main, position)
+
+
+func _hexcaller(main: Node, position: Vector2) -> EnemyActor:
 	var caster: EnemyActor = HexcallerScene.instantiate()
-	spawner.add_child(caster)
+	main.get_node("Enemies").add_child(caster)
 	caster.set_physics_process(false)
 	caster.global_position = position
 	_recast(caster, main.player)

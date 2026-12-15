@@ -136,6 +136,7 @@ var run_seed_override := -1
 var _arena_population := -1
 var _loot_pickups: Array[LootPickup] = []
 var _loot_charm_label: Label
+var _loot_item_label: Label
 var _loot_callout: LootCallout
 
 
@@ -624,13 +625,22 @@ func _apply_entry_heal(fraction: float) -> void:
 func _setup_loot() -> void:
 	room_runner.room_cleared.connect(_on_room_cleared)
 	(player as HeroActor).charm_fired.connect(_on_charm_fired)
-	_loot_charm_label = Label.new()
-	_loot_charm_label.name = "Charm"
-	_loot_charm_label.theme_type_variation = &"GuideText"
-	_loot_charm_label.add_theme_font_size_override(&"font_size", 14)
-	_loot_charm_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$HUD/Weapon/Content.add_child(_loot_charm_label)
+	(player as HeroActor).item_used.connect(_on_item_used)
+	(player as HeroActor).item_refused.connect(_on_item_refused)
+	_loot_charm_label = _add_loot_line("Charm")
+	_loot_item_label = _add_loot_line("Item")
 	_update_loot_hud()
+
+
+## One line per loot slot at the foot of the weapon panel.
+func _add_loot_line(line_name: String) -> Label:
+	var label := Label.new()
+	label.name = line_name
+	label.theme_type_variation = &"GuideText"
+	label.add_theme_font_size_override(&"font_size", 14)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$HUD/Weapon/Content.add_child(label)
+	return label
 
 
 func _on_room_cleared(room_id: StringName, index: int) -> void:
@@ -673,6 +683,22 @@ func _on_charm_fired(item_id: StringName, target: Node2D) -> void:
 	_show_loot_callout(ItemCatalog.get_display_name(item_id) + "!", target.global_position)
 
 
+## The player asked for it, so it takes the place of any charm callout.
+func _on_item_used(item_id: StringName) -> void:
+	_replace_loot_callout(ItemCatalog.get_display_name(item_id) + "!", player.global_position)
+	_update_loot_hud()
+
+
+func _on_item_refused(message: String) -> void:
+	_replace_loot_callout(message, player.global_position)
+
+
+func _replace_loot_callout(text: String, at: Vector2) -> void:
+	if is_instance_valid(_loot_callout):
+		_loot_callout.queue_free()
+	_show_loot_callout(text, at)
+
+
 func _show_loot_callout(text: String, at: Vector2) -> void:
 	_loot_callout = LootCallout.new(text)
 	_loot_callout.position = at + Vector2(0.0, 36.0)
@@ -686,6 +712,8 @@ func _update_loot_hud() -> void:
 		charm.display_name,
 		HeroActor.format_cooldown(player.charm_cooldown_left),
 	]
+	var item := (player as HeroActor).get_held_item()
+	_loot_item_label.text = "Item — none" if item == null else "[F] %s" % item.display_name
 
 
 ## The Trial chip note for an uncovered need the held charm helps with. It
@@ -717,6 +745,7 @@ func _loot_state() -> Dictionary:
 		"charm_cooldown_left": player.charm_cooldown_left,
 		"item_id": String(player.run_loadout.item_id),
 		"hud_text": _loot_charm_label.text,
+		"item_hud_text": _loot_item_label.text,
 		"pickups": pickups,
 	}
 

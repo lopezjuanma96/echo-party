@@ -396,3 +396,20 @@ reset on death.
   Splinter in room 1 and Salve Knot in room 3 (heroes 3 and 4 the same charms).
   Offers are even over many heroes. Slice 4 expects two consecutive heroes to
   see different choices; that needs another stride or wording.
+
+### Slice 3
+
+- `use_item` also has a gamepad button, the left shoulder (`JOY_BUTTON` 9),
+  which no project or built-in action uses (`Y` is Godot's `ui_select`). This
+  replaces the controller note in section I. Both events are in `project.godot`,
+  so `main.gd`'s default binding table is unchanged.
+- The Controls guide row (`F / LB`) shipped here instead of waiting for the
+  visual designer. The page now exactly fills its height.
+- The item line made the weapon panel taller again, so the Trial report moved
+  down another 20 px.
+- Consumables have no `assists_need`: the Trial panel names charms only.
+- Consumables are shuffled after the charms, so charm offers are as in slice 2.
+  Heroes 1 and 2 are offered different consumables first (Rally, then Hush).
+- Not stated by the plan: an empty slot ignores the key, the key does nothing
+  during a dodge roll (like Mend), an item callout replaces a charm callout, and
+  Hush Powder's 1 damage can finish off a caster.

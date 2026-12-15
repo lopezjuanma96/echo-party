@@ -138,26 +138,31 @@ although Trials are meant to need a party. The Trials are unchanged.
 
 Loot lasts for one run and belongs to the active hero only. The hero has a
 **charm** slot (a passive that gives a weak version of a party role) and an
-**item** slot (one single-use effect). Both start every run empty. Consumables
-are not implemented yet, so the item slot stays empty.
+**item** slot (one single-use effect). Both start every run empty.
 
-| Stable ID | Name | Effect |
+| Stable ID | Name | Charm effect |
 | --- | --- | --- |
 | `clapper_charm` | Clapper Charm | A basic hit on a casting enemy interrupts it, then the charm recharges for 8 s. |
 | `salve_knot` | Salve Knot | A basic hit heals the most wounded living echo within 240 px by 6, at most every 2 s. Never heals the hero. |
 | `splinter_bead` | Splinter Bead | Once per attack, the nearest enemy hit also deals 50% of that hit to other enemies within 72 px. No effect on the Staff. |
 
+| Stable ID | Name | Item effect (one use) |
+| --- | --- | --- |
+| `rally_flask` | Rally Flask | Restores 40% of maximum health to the hero and to each living echo within 240 px. |
+| `hush_powder` | Hush Powder | Interrupts every casting enemy within 320 px, dealing 1 damage to each. |
+
 | Cleared room | Offer (take at most one) |
 | --- | --- |
 | 1, Gate Yard | two charms |
-| 2, either room | nothing yet (a consumable is planned) |
-| 3, either room | the third charm |
+| 2, either room | one consumable |
+| 3, either room | the third charm, or the other consumable |
 | Trial Hall, open arena | nothing |
 
-- Each run shuffles the charm pool once from the run seed, and offers follow
-  that order. They never depend on what was picked, so a hero number always
-  offers the same items and room 3 never repeats a room 1 charm. Nothing drops
-  if the hero is dying.
+- Each run shuffles the charm pool and then the consumable pool once from the
+  run seed, and offers follow that order. They never depend on what was picked,
+  so a hero number always offers the same items, room 3 never repeats a room 1
+  charm, and its consumable is never the one room 2 offered. Nothing drops if
+  the hero is dying.
 - **Stand on a pickup for 0.75 s to take it.** Leaving the 36 px circle resets
   the meter, and a pickup that appears under the hero waits until they step off.
   There is no key and no inventory. Taking into a full slot destroys the old
@@ -175,12 +180,21 @@ are not implemented yet, so the item slot stays empty.
 - Recharges carry between rooms, and a newly taken charm arrives ready. The
   charm's name marks where it fired, and the weapon panel shows it as ready or
   recharging.
+- **`use_item` (`F`, or controller left shoulder) spends the held consumable**,
+  and only when it has an effect: with nobody wounded in range (Rally Flask) or
+  nobody casting in range (Hush Powder) it stays held and says so. It does
+  nothing with an empty slot, during a dodge roll, while paused, or while combat
+  input is held back after a modal. The item carries through rooms, the Trial,
+  and the open arena until used. The Flask's healing counts as the hero's in the
+  Trial report. Hush skips enemies still in spawn grace and does not spend a
+  charm. The weapon panel shows the held item and its key, or `Item — none`.
 - Loot never changes a build. Echoes hold none and pick up nothing, the hero's
   record and the save are the same with or without it, and it is lost on death.
 - Items do not count as covering a Trial need and do not change the job-choice
   star. The Trial panel keeps an uncovered need marked missing and names the
   held charm that helps: `✗ INTERRUPT` / `Missing · Clapper helps`. Clapper
-  helps interrupt, Salve sustain, and Splinter area.
+  helps interrupt, Salve sustain, and Splinter area. Consumables are not named
+  on the panel.
 
 ## Echo Rules
 
@@ -378,6 +392,9 @@ Combat is real-time and movement is directly controlled with a keyboard or
 controller. The initial keyboard scheme uses `WASD` or arrow keys for movement
 and `Space` for a directional dodge roll. Click-to-move remains a possible
 alternative control scheme rather than the default.
+
+`use_item` spends the held consumable (see [Run Loot](#run-loot)): `F`, or the
+controller's left shoulder button.
 
 Skills use remappable action slots. A skill may execute immediately around the
 caster, use the actor's facing direction, wait for a ground coordinate, or

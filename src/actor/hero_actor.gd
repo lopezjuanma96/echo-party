@@ -7,6 +7,8 @@ signal defeated
 signal weapon_changed(weapon_id: StringName)
 signal ability_feedback(message: String)
 signal charm_fired(item_id: StringName, target: Node2D)
+signal item_used(item_id: StringName)
+signal item_refused(message: String)
 
 const BOLT_SCENE := preload("res://src/combat/bolt.tscn")
 const SLASH_EFFECT := preload("res://src/combat/slash_effect.gd")
@@ -357,7 +359,7 @@ func reset_actor(spawn_position: Vector2, use_spawn_invulnerability: bool = true
 	health_changed.emit(health, max_health)
 
 
-# --- Run loot: slots and charm effects ---
+# --- Run loot: slots, charm effects, and consumables ---
 
 
 func take_loot(item_id: StringName) -> bool:
@@ -375,6 +377,70 @@ func clear_loot() -> void:
 
 func get_charm() -> ItemDefinition:
 	return ItemCatalog.get_item(run_loadout.charm_id)
+
+
+func get_held_item() -> ItemDefinition:
+	return ItemCatalog.get_item(run_loadout.item_id)
+
+
+## Spends the held consumable, but only when it has an effect.
+func use_item() -> bool:
+	var item := get_held_item()
+	if item == null or is_defeated:
+		return false
+	match item.id:
+		&"rally_flask":
+			if not _drink_rally_flask(item):
+				item_refused.emit("No one needs healing")
+				return false
+		&"hush_powder":
+			if not _throw_hush_powder(item):
+				item_refused.emit("Nothing to interrupt")
+				return false
+		_:
+			return false
+	run_loadout.spend_item()
+	item_used.emit(item.id)
+	return true
+
+
+## Heals this hero and each living echo in range by a share of their maximum.
+func _drink_rally_flask(item: ItemDefinition) -> bool:
+	var healed := false
+	for node in get_tree().get_nodes_in_group(&"friendly_actors"):
+		var actor := node as HeroActor
+		if (
+			actor == null
+			or actor.is_queued_for_deletion()
+			or global_position.distance_to(actor.global_position) > item.radius
+		):
+			continue
+		var applied := actor.heal(actor.max_health * item.fraction)
+		if applied <= 0.0:
+			continue
+		healed = true
+		total_healing_done += applied
+		var effect := HEAL_TARGET_EFFECT.new()
+		get_tree().current_scene.add_child(effect)
+		effect.add_to_group(TRANSIENT_COMBAT_GROUP)
+		effect.configure(actor, applied, PixelFX.SEA)
+	return healed
+
+
+## Breaks every cast in range with a scratch of interrupting damage.
+func _throw_hush_powder(item: ItemDefinition) -> bool:
+	var hushed := false
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as EnemyActor
+		if (
+			enemy == null
+			or not _is_live_caster(enemy)
+			or global_position.distance_to(enemy.global_position) > item.radius
+		):
+			continue
+		enemy.take_damage(item.amount, true)
+		hushed = true
+	return hushed
 
 
 ## Whether a direct basic hit interrupts. Call once per enemy hit, before its

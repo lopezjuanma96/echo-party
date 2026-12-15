@@ -7,8 +7,10 @@ extends RefCounted
 
 const LOOT_SEED_STRIDE := 15485863
 const CHARM_POOL: Array[StringName] = [&"clapper_charm", &"salve_knot", &"splinter_bead"]
-## Per tier, the places in the shuffled charm pool that the clear offers.
+const CONSUMABLE_POOL: Array[StringName] = [&"rally_flask", &"hush_powder"]
+## Per tier, the places in the shuffled pools that the clear offers.
 const CHARM_OFFERS := {0: [0, 1], 2: [2]}
+const CONSUMABLE_OFFERS := {1: [0], 2: [1]}
 ## World positions in the offered order, off the line from the entry to the door.
 const PICKUP_POSITIONS: Array[Vector2] = [Vector2(520.0, -200.0), Vector2(520.0, 200.0)]
 
@@ -17,11 +19,18 @@ static func offer(run_seed: int, tier: int) -> Array[StringName]:
 	var random := RandomNumberGenerator.new()
 	random.seed = run_seed + LOOT_SEED_STRIDE
 	var charms := _shuffled(CHARM_POOL, random)
+	# Shuffled second, so adding consumables moved no charm offer.
+	var consumables := _shuffled(CONSUMABLE_POOL, random)
 	var offered: Array[StringName] = []
-	for place: int in CHARM_OFFERS.get(tier, []):
-		if place < charms.size():
-			offered.append(charms[place])
+	_append_places(offered, charms, CHARM_OFFERS.get(tier, []))
+	_append_places(offered, consumables, CONSUMABLE_OFFERS.get(tier, []))
 	return offered
+
+
+static func _append_places(offered: Array[StringName], pool: Array[StringName], places: Array) -> void:
+	for place: int in places:
+		if place < pool.size():
+			offered.append(pool[place])
 
 
 ## `Array.shuffle` draws from the global generator, so shuffle by hand.
