@@ -185,10 +185,10 @@ combat room the next wave arrives only when the last is dead:
 
 Rooms 2 and 3 have solid pillars that stop movement, bolts, and darts.
 
-A cleared room opens a door on the east wall: a solid bar when closed, a lit
-doorway with chevrons when open, and `Exit east ▶` on the run line beside the
-room number. Walk into it to move on. Echoes arrive with you, their focus and
-hold orders cleared. Cooldowns and health carry over, and arriving heals the
+Clearing a room raises the barred gate on the east wall. Look for `Exit east ▶`
+on the run line and gold chevrons at the screen edge. Walk into the lit
+doorway to move on. Echoes arrive with you and drop their focus and hold
+orders. Cooldowns and health carry over, and arriving heals the
 party by 25% of maximum health in rooms 2 and 3 and fully in the Trial Hall.
 The Trial Hall's door leads to the open arena (`Beyond the Trial`), where the
 run continues until you die.

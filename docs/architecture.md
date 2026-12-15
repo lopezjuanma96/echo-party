@@ -49,9 +49,10 @@ obstacle rects, waves) and the ordered tiers; `build_sequence(seed)` picks one
 room per tier with a local seeded generator. `get_obstacles(room_id)` is the
 single source of pillar geometry: the arena node builds one layer-1
 `StaticBody2D` from it (rebuilt on every room change), exposes the same rects
-as `pillar_rects`, and draws placeholders that a tile renderer can replace. `RoomRunner` is a child of `Main`, created in
-code, that owns the current room: it empties the spawner, hands the arena node
-its geometry, and then either spawns authored waves or fills the open arena.
+as `pillar_rects`, and draws the pillar art inside them below ground telegraphs.
+`Main` creates a child `RoomRunner` to manage the current room. It empties the
+spawner, hands the arena node its geometry, and then either spawns authored
+waves or fills the open arena.
 Each step it spawns due waves, marks a cleared combat room (or the Trial room
 once the director is cleared), and emits `exit_reached` while the hero stands
 in the open door. `allows_trial()` is true only for the `trial` kind and, for
