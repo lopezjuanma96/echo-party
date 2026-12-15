@@ -1,0 +1,165 @@
+class_name CharacterSheets
+extends Control
+## Slot -1 is the player. Keep each actor in place until the panel closes so a
+## second click cannot land on a different echo after spending its last point.
+
+signal chosen(option: int, slot: int, level: int)
+signal close_requested
+
+const PER_PAGE := 2
+const STEP := CharacterSheet.WIDTH + 16
+
+@onready var title: Label = $Title
+@onready var pages: HBoxContainer = $Pages
+
+var sheets: Array[CharacterSheet] = []
+var active: CharacterSheet
+var page := 0
+var _page_count := 1
+
+
+func _ready() -> void:
+	$Close.pressed.connect(close_requested.emit)
+	$Pages/Previous.pressed.connect(turn_page.bind(-1))
+	$Pages/Next.pressed.connect(turn_page.bind(1))
+
+
+func present(
+	player: HeroActor, build: HeroProgression, hero_name: String, echoes: Array[EchoActor],
+	needs: Array[StringName], total: int, next_slot: int
+) -> void:
+	var order: Array[int] = []
+	var preferred := next_slot
+	var row := 0
+	if visible and active != null:
+		for sheet in sheets:
+			if sheet.slot >= 0:
+				order.append(sheet.slot)
+		preferred = active.slot
+		row = _focused_row()
+	else:
+		page = 0
+		var replaying: Array[int] = []
+		for i in echoes.size():
+			if not is_instance_valid(echoes[i]) or echoes[i].is_defeated:
+				continue
+			if echoes[i].get_pending_extension_levels().is_empty():
+				replaying.append(i)
+			else:
+				order.append(i)
+		order.append_array(replaying)
+	for sheet in sheets:
+		sheet.hide()
+		sheet.queue_free()
+	sheets.clear()
+	active = null
+	_add_sheet().present(player, build, hero_name, -1, build.get_pending_choice_levels(), needs)
+	for slot in order:
+		var echo := echoes[slot]
+		if is_instance_valid(echo) and not echo.is_defeated:
+			_add_sheet().present(echo, echo.progression, echo.hero_record.display_name,
+				slot, echo.get_pending_extension_levels(), needs)
+	_page_count = maxi(1, ceili(float(sheets.size() - 1) / PER_PAGE))
+	pages.visible = _page_count > 1
+	$Summary.text = "Paused   ·   %d %s left" % [total, "choice" if total == 1 else "choices"]
+	$Hint.text = "Arrows / D-pad   Move      ·      Enter / A   Choose      ·      Esc / B   Close"
+	if pages.visible:
+		$Hint.text += "      ·      PgUp / PgDn / LB   Echo pages"
+	var target := 0
+	for i in sheets.size():
+		if sheets[i].slot == next_slot:
+			target = i
+		if sheets[i].slot == preferred and sheets[i].level > 0:
+			target = i
+			break
+	if target > 0:
+		page = floori(float(target - 1) / PER_PAGE)
+	show()
+	_layout()
+	sheets[target].focus_option(row if sheets[target].slot == preferred else 0)
+
+
+func _add_sheet() -> CharacterSheet:
+	var sheet := CharacterSheet.new()
+	$Columns.add_child(sheet)
+	sheet.chosen.connect(chosen.emit)
+	sheet.selected.connect(_select)
+	sheets.append(sheet)
+	return sheet
+
+
+func _layout() -> void:
+	page = clampi(page, 0, _page_count - 1)
+	$Pages/Page.text = "Echoes  %d / %d" % [page + 1, _page_count]
+	var start := (size.x - CharacterSheet.WIDTH - STEP * mini(PER_PAGE, sheets.size() - 1)) * 0.5
+	for i in sheets.size():
+		var column := i - page * PER_PAGE
+		sheets[i].visible = i == 0 or (column > 0 and column <= PER_PAGE)
+		sheets[i].position.x = start + (0 if i == 0 else STEP * column)
+
+
+func turn_page(direction: int) -> void:
+	if _page_count < 2:
+		return
+	page = posmod(page + direction, _page_count)
+	_layout()
+	sheets[page * PER_PAGE + 1].focus_option()
+
+
+func _select(sheet: CharacterSheet) -> void:
+	active = sheet
+	title.text = active.title
+	for other in sheets:
+		other.set_active(other == sheet)
+
+
+func _focused_row() -> int:
+	var button := get_viewport().gui_get_focus_owner() as Button
+	return active.buttons.find(button) if button else -1
+
+
+func _move_column(direction: int) -> void:
+	var index := sheets.find(active)
+	var first := page * PER_PAGE + 1
+	var last := mini(first + PER_PAGE - 1, sheets.size() - 1)
+	var row := _focused_row()
+	if direction > 0 and index == last and page + 1 < _page_count:
+		turn_page(1)
+	elif direction < 0 and index == first and page > 0:
+		turn_page(-1)
+	elif index == 0:
+		sheets[first if direction > 0 and last > 0 else last].focus_option(row)
+	else:
+		var next := index + direction
+		sheets[next if next >= first and next <= last else 0].focus_option(row)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not active or not event.is_pressed() or event.is_echo():
+		return
+	var key := event as InputEventKey
+	var pad := event as InputEventJoypadButton
+	var code := key.physical_keycode if key else KEY_NONE
+	if key and code == KEY_NONE:
+		code = key.keycode
+	var joy := pad.button_index if pad else JOY_BUTTON_INVALID
+	var row := _focused_row()
+	if code == KEY_PAGEUP:
+		turn_page(-1)
+	elif code == KEY_PAGEDOWN or joy == JOY_BUTTON_LEFT_SHOULDER:
+		turn_page(1)
+	elif event.is_action_pressed(&"ui_left") or joy == JOY_BUTTON_DPAD_LEFT:
+		_move_column(-1)
+	elif event.is_action_pressed(&"ui_right") or joy == JOY_BUTTON_DPAD_RIGHT:
+		_move_column(1)
+	elif event.is_action_pressed(&"ui_up") or joy == JOY_BUTTON_DPAD_UP:
+		active.focus_option(posmod(row - 1, active.buttons.size()))
+	elif event.is_action_pressed(&"ui_down") or joy == JOY_BUTTON_DPAD_DOWN:
+		active.focus_option(posmod(row + 1, active.buttons.size()))
+	elif joy == JOY_BUTTON_A or (code >= KEY_1 and code <= KEY_9):
+		var option := row if pad else code - KEY_1
+		if active.level > 0 and option >= 0 and option < active.buttons.size():
+			active.buttons[option].pressed.emit()
+	else:
+		return
+	get_viewport().set_input_as_handled()

@@ -357,14 +357,16 @@ func _test_third_job_choice() -> void:
 	main.progression.grant_experience(200)
 	main.progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
 	main.open_level_up()
-	var shortcut_event := main.choice_three_button.shortcut.events[0] as InputEventKey
 	_expect(
-		main.choice_three_button.visible
-		and shortcut_event != null
-		and shortcut_event.physical_keycode == KEY_3,
-		"advancement shows the third job button with shortcut 3"
+		main.choice_modal.active.advancing and main.choice_modal.active.buttons.size() == 3,
+		"advancement shows all three job buttons"
 	)
-	main._on_choice_three_pressed()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_3
+	key.pressed = true
+	root.push_input(key)
+	key.pressed = false
+	root.push_input(key)
 	_expect(
 		main.progression.get_job_id() == HeroProgression.JOB_MENDER
 		and main.player.get_weapon_loadout() == [&"mace", &"sling"]

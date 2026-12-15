@@ -171,6 +171,28 @@ cancelling a selection. Main should consume menu input and unpause only when
 closing a pause it owns and no other modal is pending. Restore an unpaused tree
 before changing scenes.
 
+## Character sheets
+
+Centre up to three 376 × 544 sheets at 1280 × 720 with 16 px between them.
+Keep the player on the left in gold. Use sea glass and the original slot
+number for each living echo. On opening, put pending echoes first in slot
+order. Hold those positions until close so repeated clicks stay on one actor.
+Page only the echoes, two at a time.
+
+Read down each column from the pending badge and live portrait to XP, weapons,
+run loot or recorded build, HP and base attack. The player's empty slots say
+Empty. An echo shows the job and level it is replaying alongside its live
+stats. Light the focused border and put the numeric shortcuts beside its
+actions. At level 3 the three job buttons use the attribute area, keeping
+the Trial stars. The two tall attribute rows can compact to seven short rows.
+
+Reserve the lower part of a future **expanded character view** for a scrolling
+spell list above a fixed hotkey bar. Selecting one sheet could open that view
+and return to the same page and focus. Three spell lists would compete for
+height with seven attributes and make controller scrolling ambiguous. Keep
+the party view for comparison and spending points. Show spell controls once
+there are spells to assign.
+
 ## Level-up indicator needs
 
 Level-ups no longer open a screen by themselves (see
@@ -193,8 +215,6 @@ between full and 55% opacity once a second. What it should become:
 - The Controls and pause guides need a `C / RB · Level-up choices` row. The Controls
   page exactly fills its height now, so this needs a layout change in
   `court_menu.gd`.
-- The choice panel itself is unchanged and still pauses; it could show a
-  `C / Esc to close` hint and how many choices remain (`1 of 3`).
 
 ## Loot presentation needs
 

@@ -7,7 +7,7 @@
 [ext_resource type="Script" path="res://src/encounter/encounter_director.gd" id="5_director"]
 [ext_resource type="PackedScene" path="res://src/main/resolution_screen.tscn" id="6_resolution"]
 [ext_resource type="Theme" path="res://assets/ui/echo_party_theme.tres" id="7_theme"]
-[ext_resource type="Script" path="res://src/main/roster_backdrop.gd" id="9_sky"]
+[ext_resource type="PackedScene" path="res://src/main/character_sheets.tscn" id="9_sheets"]
 [ext_resource type="Script" path="res://src/main/court_icon.gd" id="8_icon"]
 [ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="10_pause"]
 [ext_resource type="Script" path="res://src/main/level_up_indicator.gd" id="11_level_up"]
@@ -607,139 +607,7 @@ theme_override_colors/font_color = Color(1, 0.890196, 0.462745, 1)
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 1
 
-[node name="ChoiceModal" type="Control" parent="HUD"]
-process_mode = 3
-theme = ExtResource("7_theme")
-visible = false
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 0
-
-[node name="Backdrop" type="ColorRect" parent="HUD/ChoiceModal"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.035, 0.04, 0.11, 0.82)
-script = ExtResource("9_sky")
-
-[node name="Center" type="CenterContainer" parent="HUD/ChoiceModal"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="Panel" type="PanelContainer" parent="HUD/ChoiceModal/Center"]
-custom_minimum_size = Vector2(820, 0)
-layout_mode = 2
-
-[node name="Margin" type="MarginContainer" parent="HUD/ChoiceModal/Center/Panel"]
-layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 22
-
-[node name="Content" type="VBoxContainer" parent="HUD/ChoiceModal/Center/Panel/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Header" type="HBoxContainer" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
-layout_mode = 2
-alignment = 1
-theme_override_constants/separation = 12
-
-[node name="Subject" type="Control" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/Header"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(64, 64)
-size_flags_vertical = 4
-mouse_filter = 2
-script = ExtResource("8_icon")
-
-[node name="Description" type="VBoxContainer" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/Header"]
-layout_mode = 2
-alignment = 1
-theme_override_constants/separation = 3
-
-[node name="Title" type="Label" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description"]
-layout_mode = 2
-theme_type_variation = &"Heading"
-theme_override_font_sizes/font_size = 21
-horizontal_alignment = 0
-
-[node name="Prompt" type="Label" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description"]
-layout_mode = 2
-theme_type_variation = &"Caption"
-theme_override_font_sizes/font_size = 16
-horizontal_alignment = 0
-
-[node name="ChoiceOne" type="Button" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 102)
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"ChoiceCard"
-alignment = 0
-
-[node name="Emblem" type="Control" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceOne"]
-layout_mode = 1
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 24.0
-offset_top = -32.0
-offset_right = 88.0
-offset_bottom = 32.0
-mouse_filter = 2
-script = ExtResource("8_icon")
-
-[node name="ChoiceTwo" type="Button" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 102)
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"ChoiceCard"
-alignment = 0
-
-[node name="Emblem" type="Control" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceTwo"]
-layout_mode = 1
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 24.0
-offset_top = -32.0
-offset_right = 88.0
-offset_bottom = 32.0
-mouse_filter = 2
-script = ExtResource("8_icon")
-
-[node name="ChoiceThree" type="Button" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
-layout_mode = 2
-visible = false
-custom_minimum_size = Vector2(0, 102)
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_type_variation = &"ChoiceCard"
-alignment = 0
-
-[node name="Emblem" type="Control" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceThree"]
-layout_mode = 1
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 24.0
-offset_top = -32.0
-offset_right = 88.0
-offset_bottom = 32.0
-mouse_filter = 2
-script = ExtResource("8_icon")
+[node name="ChoiceModal" parent="HUD" instance=ExtResource("9_sheets")]
 
 [node name="PauseMenu" parent="HUD" instance=ExtResource("10_pause")]
 
@@ -752,6 +620,3 @@ script = ExtResource("8_icon")
 [connection signal="enemy_defeated" from="Enemies" to="." method="_on_enemy_defeated"]
 [connection signal="enemy_defeated" from="EncounterDirector" to="." method="_on_enemy_defeated"]
 [connection signal="report_ready" from="EncounterDirector" to="." method="_on_trial_report_ready"]
-[connection signal="pressed" from="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceOne" to="." method="_on_choice_one_pressed"]
-[connection signal="pressed" from="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceTwo" to="." method="_on_choice_two_pressed"]
-[connection signal="pressed" from="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceThree" to="." method="_on_choice_three_pressed"]

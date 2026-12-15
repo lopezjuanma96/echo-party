@@ -144,7 +144,7 @@ Ownership is split deliberately:
   encounter, frees its enemies, restores spawning, and re-arms.
 
 `Main` asks the director to trigger, supplies the party's job IDs in slot order,
-and renders the Trial panel, banner, level-3 modal annotations, and report from
+and renders the Trial panel, banner, level-3 sheet annotations, and report from
 director state and `report_ready`. `EncounterCatalog.trial_for_hero(n)` selects
 `bell_court` for odd persisted hero numbers and `slinger_gallery` for even ones.
 `Main` applies this after loading progress and after incrementing the hero number
@@ -160,7 +160,7 @@ remain keyed by Trial ID, with their sum driving capacity unlocks.
 Scenario scenes under `tests/scenarios/` are deterministic playtest fixtures.
 They set up jobs, levels, starting health, enemy population, debug enemy
 spawns, starting echo levels, and bonus XP that opens the level-up and
-extension modals at once, and they register a scenario-only frame-capture action.
+extension choices at once, and they register a scenario-only frame-capture action.
 `room_id` picks the starting room and `clear_room` empties it and opens its
 door; `charm_id` and `item_id` give the hero loot; a fixture that overrides
 anything without naming a room starts in the open arena.
@@ -222,10 +222,12 @@ child that keeps working while the tree is paused (it also closes the panel with
 `Esc`, Start or `B`). `open_level_up()` / `close_level_up()` / `toggle_level_up()`
 gate on `LevelUpPolicy.can_open` (pure; optional "no enemies alive" rule, off by
 default, `Main.level_up_requires_clear`) and on the pause menu, roster screen and
-defeat transition. `_present_next_choice()` shows the first through the shared
-panel, pausing the tree, and `_apply_pending_choice` keeps presenting the next
-until the queue empties; choices answered with the panel closed (the matrices do
-this) never open it. The exit door and the pause menu ignore pending choices and
+defeat transition. `_present_next_choice()` pauses the tree and presents the
+live party through `CharacterSheets`. Each `CharacterSheet` is a snapshot and
+requests an option by slot and displayed level. `_apply_pending_choice` validates
+that pair against the queue, applies one choice and refreshes the sheets or
+closes them when the queue empties. Calls with only an option use the queue
+head and never open the panel (the matrices use this path). The exit door and the pause menu ignore pending choices and
 only an open panel blocks them; the Trial trigger still requires none pending. An echo choice goes through `_apply_echo_extension`, which
 calls `EchoActor.apply_extension_choice`, then `Roster.replace_record` with the
 new record and refreshes `EchoActor.hero_record`; the roster changes in memory
