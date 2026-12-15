@@ -7,6 +7,12 @@ extends SceneTree
 ##
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --no-evade
+##   godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --loot=seeded
+##
+## `--loot=none` (the default) takes nothing. `--loot=seeded` walks to the first
+## offered pickup of each room and takes it. `--loot=<item id>` gives that item
+## when room 1 clears. Both add the Trial's casts landed/broken and healing done,
+## the Trial charm and how often it fired there, and where the item was used.
 ##
 ## The bot is court_matrix.gd's PlayerBot plus what a run needs: it refreshes its
 ## loadout after the job choice, walks to the open door, gets around pillars,
@@ -36,9 +42,14 @@ const COMBAT_ROOM_SECONDS := 90.0
 ## Active Trial seconds allowed after the 3 s warning, as in court_matrix.gd.
 const TRIAL_SECONDS := 64.0
 const PHYSICS_STEP := 1.0 / 60.0
-const COLUMN_WIDTHS := [28, 4, 34, 34, 34, 30, 8]
+const COLUMN_WIDTHS := [28, 4, 34, 34, 34, 30, 8, 9, 8, 14, 20]
+const LOOT_NONE := &"none"
+const LOOT_SEEDED := &"seeded"
+## Seconds allowed to leave a cleared room before the row is given up.
+const CLEARED_ROOM_SECONDS := 30.0
 
 var _evade := true
+var _loot := LOOT_NONE
 
 
 class RunBot:
@@ -50,6 +61,7 @@ class RunBot:
 	const BOLT_HALF_SIZE := 9.0
 
 	var evade := true
+	var take_pickups := false
 	var runner: RoomRunner
 	var _sidestep := Vector2.ZERO
 	var _sidestep_left := 0.0
@@ -61,17 +73,24 @@ class RunBot:
 		policy.job_id = player.job_id
 		policy.weapon_loadout = player.weapon_loadout
 		if runner.is_exit_open():
-			_walk_to_exit()
+			_leave_room()
 		else:
 			step()
 			_adjust()
 		_move(delta)
 
 
-	func _walk_to_exit() -> void:
+	func _leave_room() -> void:
 		player.velocity = Vector2.ZERO
 		if player.can_use_ability() and player.get_ability_target(CourtMatrix.MEND_THRESHOLD) != null:
 			player.use_ability()
+		var pickups := player.get_tree().get_nodes_in_group(&"loot")
+		if take_pickups and not pickups.is_empty():
+			# Stand on the first offered pickup until it is taken.
+			var pickup := pickups[0] as LootPickup
+			if player.position.distance_to(pickup.position) > LootPickup.TAKE_RADIUS * 0.5:
+				player.velocity = player.position.direction_to(pickup.position) * _speed()
+			return
 		var door := RoomCatalog.get_exit(runner.room_id).get_center()
 		player.velocity = player.position.direction_to(door) * _speed()
 
@@ -81,7 +100,7 @@ class RunBot:
 		if not escape.is_zero_approx():
 			player.velocity = escape * _speed()
 			return
-		var target := policy.choose_target(player.get_tree().get_nodes_in_group(&"enemies"))
+		var target := choose_target()
 		if target == null:
 			# Beyond the echo leash the policy sees nothing; a player would go there.
 			var nearest := _nearest_enemy()
@@ -184,11 +203,22 @@ func _init() -> void:
 
 func _run_matrix() -> void:
 	_evade = not OS.get_cmdline_user_args().has("--no-evade")
-	print("Run matrix (deterministic player bot, %s)" % (
-		"walks out of slams and circles" if _evade else "never avoids a telegraph"
-	))
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--loot="):
+			_loot = StringName(arg.trim_prefix("--loot="))
+	if _loot != LOOT_NONE and _loot != LOOT_SEEDED and ItemCatalog.get_item(_loot) == null:
+		printerr("--loot requires none, seeded, or an item ID")
+		quit(2)
+		return
+	print("Run matrix (deterministic player bot, %s%s)" % [
+		"walks out of slams and circles" if _evade else "never avoids a telegraph",
+		"" if _loot == LOOT_NONE else ", loot %s" % _loot,
+	])
 	print("Combat cells: room, clear time, hero HP at entry>at clear, echo HP at clear.")
-	print(_format_row(["party (hero+echoes)", "no.", "room 1", "room 2", "room 3", "Trial", "fight"]))
+	var header := ["party (hero+echoes)", "no.", "room 1", "room 2", "room 3", "Trial", "fight"]
+	if _loot != LOOT_NONE:
+		header.append_array(["casts L/B", "healing", "Trial charm", "item used"])
+	print(_format_row(header))
 	var failures: Array[String] = []
 	for party: Array in PARTIES:
 		for hero_number: int in HERO_NUMBERS:
@@ -234,6 +264,24 @@ func _play(party: Array, hero_number: int) -> Dictionary:
 	var bot := RunBot.new(player, main)
 	bot.runner = runner
 	bot.evade = _evade
+	bot.take_pickups = _loot == LOOT_SEEDED
+	var trial_charm_fires: Array[StringName] = []
+	var item_uses: Array[String] = []
+	var trial_charm := &""
+	player.charm_fired.connect(
+		func(item_id: StringName, _target: Node2D) -> void:
+			if runner.index == 3:
+				trial_charm_fires.append(item_id)
+	)
+	player.item_used.connect(
+		func(item_id: StringName) -> void:
+			item_uses.append("%s@%s" % [
+				ItemCatalog.get_item(item_id).short_name,
+				"Trial" if runner.index == 3 else "room %d" % (runner.index + 1),
+			])
+	)
+	var granted := false
+	var cleared_frames := 0
 
 	var cells: Array = ["+".join(PackedStringArray(party)), "%d" % hero_number, "-", "-", "-", "-", "-"]
 	var result := {"cells": cells, "reached_trial": false, "timed_out": false}
@@ -257,6 +305,8 @@ func _play(party: Array, hero_number: int) -> Dictionary:
 			entry_health = player.health
 			if room_index == 3:
 				result["reached_trial"] = true
+				trial_charm = player.run_loadout.charm_id
+			cleared_frames = 0
 		health = player.health
 		echo_health = _echo_health(main)
 		var in_trial := room_index == 3
@@ -273,12 +323,36 @@ func _play(party: Array, hero_number: int) -> Dictionary:
 			fight_seconds += room_frames * PHYSICS_STEP
 			break
 		if not paused:
-			if runner.state == RoomRunner.STATE_CLEARED and _cell_is_empty(cells, room_index):
-				_record(cells, room_index, "", room_frames, entry_health, health, echo_health)
-				fight_seconds += room_frames * PHYSICS_STEP
+			if runner.state == RoomRunner.STATE_CLEARED:
+				if _cell_is_empty(cells, room_index):
+					_record(cells, room_index, "", room_frames, entry_health, health, echo_health)
+					fight_seconds += room_frames * PHYSICS_STEP
+				if not granted and _loot != LOOT_NONE and _loot != LOOT_SEEDED:
+					granted = player.take_loot(_loot)
+				cleared_frames += 1
+				if cleared_frames * PHYSICS_STEP > CLEARED_ROOM_SECONDS:
+					_record(cells, room_index, "STUCK", room_frames, entry_health, health, echo_health)
+					result["timed_out"] = true
+					break
 			bot.drive(PHYSICS_STEP)
 
 	cells[6] = "%.0fs" % fight_seconds
+	if _loot != LOOT_NONE:
+		var report: Dictionary = director.last_report
+		if report.is_empty():
+			report = {
+				"casts_landed": director.casts_landed,
+				"casts_broken": director.casts_broken,
+				"healing_done": director.healing_done,
+			}
+		var reached: bool = result["reached_trial"]
+		cells.append("%d/%d" % [report["casts_landed"], report["casts_broken"]] if reached else "-")
+		cells.append("%d" % roundi(report["healing_done"]) if reached else "-")
+		cells.append(
+			"-" if trial_charm.is_empty()
+			else "%s x%d" % [ItemCatalog.get_item(trial_charm).short_name, trial_charm_fires.size()]
+		)
+		cells.append("-" if item_uses.is_empty() else " ".join(PackedStringArray(item_uses)))
 	main.free()
 	current_scene = null
 	paused = false

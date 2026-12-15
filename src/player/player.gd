@@ -59,6 +59,8 @@ func _physics_process(delta: float) -> void:
 			attack_selected_weapon()
 		if Input.is_action_just_pressed(&"ability_1"):
 			use_ability()
+		if Input.is_action_just_pressed(&"use_item"):
+			use_item()
 
 
 func _start_dodge(input_direction: Vector2) -> void:
@@ -87,6 +89,7 @@ func _is_combat_input_pressed() -> bool:
 	return (
 		Input.is_action_pressed(&"basic_attack")
 		or Input.is_action_pressed(&"ability_1")
+		or Input.is_action_pressed(&"use_item")
 		or Input.is_action_pressed(&"weapon_slot_1")
 		or Input.is_action_pressed(&"weapon_slot_2")
 		or Input.is_action_pressed(&"weapon_previous")

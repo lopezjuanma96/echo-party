@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/loot/item_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"splinter_bead"
+display_name = "Splinter Bead"
+short_name = "Splinter"
+kind = 0
+summary = "Your hit also deals half damage to enemies beside it. Not with the Staff."
+assists_need = &"area"
+radius = 72.0
+fraction = 0.5

@@ -126,8 +126,8 @@ func _test_wave_gating_and_door() -> void:
 	main._defeat_transition_pending = false
 	main._update_run_hud()
 	_expect(
-		main.run_value.text == "Run 1 · Room 1/4 · Exit east ▶",
-		"the run line points at the open door: %s" % main.run_value.text
+		main.run_value.text == "Run 1 · Room 1/4 · Loot on floor · Exit east ▶",
+		"the run line points at the loot and the open door: %s" % main.run_value.text
 	)
 	var state: Dictionary = main._mcp_state()["room"]
 	_expect(

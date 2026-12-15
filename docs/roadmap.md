@@ -78,7 +78,10 @@ condition is not yet established.
 Exit condition: a new player can understand, play, fail, inherit a hero, and
 recognize why the next party is more capable.
 
-Status (2026-12-14): the room sequence is implemented: four tiers, two rooms in
+Status (2026-12-15): run loot is done: the combat rooms offer three charms
+and two consumables, used with `F`, and both matrices measure them
+([results](game-design.md#loot-results)). See the
+[loot plan](plans/m4-run-loot.md); the items still need human playtests. The room sequence is implemented: four tiers, two rooms in
 each of the middle two, pillars, and a whole-run harness whose
 [results](game-design.md#run-matrix) reach the Trial with every job; see the
 [slice plan](plans/m4-dungeon-slice.md). Human playtests of the rooms are still

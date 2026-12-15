@@ -6,6 +6,9 @@ signal health_changed(current_health: float, maximum_health: float)
 signal defeated
 signal weapon_changed(weapon_id: StringName)
 signal ability_feedback(message: String)
+signal charm_fired(item_id: StringName, target: Node2D)
+signal item_used(item_id: StringName)
+signal item_refused(message: String)
 
 const BOLT_SCENE := preload("res://src/combat/bolt.tscn")
 const SLASH_EFFECT := preload("res://src/combat/slash_effect.gd")
@@ -30,6 +33,9 @@ var ability_cooldown_left := 0.0
 var total_healing_done := 0.0
 var is_defeated := false
 var sprite: CombatSprite
+## Run-only loot. Only the active hero is ever given any.
+var run_loadout := RunLoadout.new()
+var charm_cooldown_left := 0.0
 
 
 func _ready() -> void:
@@ -58,6 +64,7 @@ func _process(_delta: float) -> void:
 func tick_combat(delta: float) -> void:
 	invulnerability_time_left = maxf(invulnerability_time_left - delta, 0.0)
 	ability_cooldown_left = maxf(ability_cooldown_left - delta, 0.0)
+	charm_cooldown_left = maxf(charm_cooldown_left - delta, 0.0)
 	for weapon_id: StringName in attack_cooldowns:
 		attack_cooldowns[weapon_id] = maxf(float(attack_cooldowns[weapon_id]) - delta, 0.0)
 
@@ -269,6 +276,8 @@ func _swing_melee(weapon: WeaponDefinition) -> void:
 	slash.configure(weapon.attack_range, weapon.arc_degrees, weapon.id)
 
 	var half_arc := deg_to_rad(weapon.arc_degrees / 2.0)
+	var damage := attack_damage * weapon.damage_multiplier
+	var direct_hits: Array[Node2D] = []
 	for enemy: Node2D in get_tree().get_nodes_in_group(&"enemies"):
 		var to_enemy := enemy.global_position - global_position
 		if (
@@ -276,7 +285,10 @@ func _swing_melee(weapon: WeaponDefinition) -> void:
 			and not to_enemy.is_zero_approx()
 			and absf(aim_direction.angle_to(to_enemy.normalized())) <= half_arc
 		):
-			enemy.take_damage(attack_damage * weapon.damage_multiplier, weapon.interrupts)
+			if can_charm_hit(enemy):
+				direct_hits.append(enemy)
+			enemy.take_damage(damage, charm_hit_interrupts(enemy, weapon.interrupts))
+	charm_after_attack(direct_hits, damage, weapon.splash_radius > 0.0)
 
 
 func _fire_projectile(weapon: WeaponDefinition) -> void:
@@ -293,7 +305,8 @@ func _fire_projectile(weapon: WeaponDefinition) -> void:
 		weapon.interrupts,
 		weapon.splash_radius,
 		weapon.splash_fraction,
-		weapon.id
+		weapon.id,
+		self
 	)
 
 
@@ -342,4 +355,201 @@ func reset_actor(spawn_position: Vector2, use_spawn_invulnerability: bool = true
 	total_healing_done = 0.0
 	for weapon_id: StringName in attack_cooldowns:
 		attack_cooldowns[weapon_id] = 0.0
+	clear_loot()
 	health_changed.emit(health, max_health)
+
+
+# --- Run loot: slots, charm effects, and consumables ---
+
+
+func take_loot(item_id: StringName) -> bool:
+	if not run_loadout.take(item_id):
+		return false
+	if run_loadout.charm_id == item_id:
+		charm_cooldown_left = 0.0
+	return true
+
+
+func clear_loot() -> void:
+	run_loadout.clear()
+	charm_cooldown_left = 0.0
+
+
+func get_charm() -> ItemDefinition:
+	return ItemCatalog.get_item(run_loadout.charm_id)
+
+
+func get_held_item() -> ItemDefinition:
+	return ItemCatalog.get_item(run_loadout.item_id)
+
+
+## Spends the held consumable, but only when it has an effect.
+func use_item() -> bool:
+	var item := get_held_item()
+	if item == null or is_defeated:
+		return false
+	match item.id:
+		&"rally_flask":
+			if not _drink_rally_flask(item):
+				item_refused.emit("No one needs healing")
+				return false
+		&"hush_powder":
+			if not _throw_hush_powder(item):
+				item_refused.emit("Nothing to interrupt")
+				return false
+		_:
+			return false
+	run_loadout.spend_item()
+	item_used.emit(item.id)
+	return true
+
+
+## Heals this hero and each living echo in range by a share of their maximum.
+func _drink_rally_flask(item: ItemDefinition) -> bool:
+	var healed := false
+	for node in get_tree().get_nodes_in_group(&"friendly_actors"):
+		var actor := node as HeroActor
+		if (
+			actor == null
+			or actor.is_queued_for_deletion()
+			or global_position.distance_to(actor.global_position) > item.radius
+		):
+			continue
+		var applied := actor.heal(actor.max_health * item.fraction)
+		if applied <= 0.0:
+			continue
+		healed = true
+		total_healing_done += applied
+		var effect := HEAL_TARGET_EFFECT.new()
+		get_tree().current_scene.add_child(effect)
+		effect.add_to_group(TRANSIENT_COMBAT_GROUP)
+		effect.configure(actor, applied, PixelFX.SEA)
+	return healed
+
+
+## Breaks every cast in range with a scratch of interrupting damage.
+func _throw_hush_powder(item: ItemDefinition) -> bool:
+	var hushed := false
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as EnemyActor
+		if (
+			enemy == null
+			or not _is_live_caster(enemy)
+			or global_position.distance_to(enemy.global_position) > item.radius
+		):
+			continue
+		enemy.take_damage(item.amount, true)
+		hushed = true
+	return hushed
+
+
+## Whether a direct basic hit interrupts. Call once per enemy hit, before its
+## damage: a ready Clapper Charm is spent on a casting enemy.
+func charm_hit_interrupts(enemy: Node2D, weapon_interrupts: bool) -> bool:
+	if (
+		weapon_interrupts
+		or is_defeated
+		or run_loadout.charm_id != &"clapper_charm"
+		or charm_cooldown_left > 0.0
+		or not _is_live_caster(enemy)
+	):
+		return weapon_interrupts
+	charm_cooldown_left = get_charm().cooldown
+	charm_fired.emit(run_loadout.charm_id, enemy)
+	return true
+
+
+## Whether a hit on this enemy would land, so it may trigger a charm.
+func can_charm_hit(enemy: Node2D) -> bool:
+	var actor := enemy as EnemyActor
+	return (
+		actor != null
+		and not actor.is_defeated
+		and not actor.is_queued_for_deletion()
+		and actor.spawn_grace <= 0.0
+	)
+
+
+func _is_live_caster(enemy: Node2D) -> bool:
+	return can_charm_hit(enemy) and (enemy as EnemyActor).is_casting()
+
+
+## On-hit charms. Call once per attack, after its direct damage, with the
+## enemies it hit directly (never splash victims).
+func charm_after_attack(
+	direct_hits: Array[Node2D], hit_damage: float, weapon_splashes: bool
+) -> void:
+	if direct_hits.is_empty() or is_defeated:
+		return
+	match run_loadout.charm_id:
+		&"salve_knot":
+			_salve_echo(get_charm())
+		&"splinter_bead":
+			if not weapon_splashes:
+				_splinter(get_charm(), direct_hits, hit_damage)
+
+
+## Heals the most wounded echo in range, never this hero.
+func _salve_echo(charm: ItemDefinition) -> void:
+	if charm_cooldown_left > 0.0:
+		return
+	var target: HeroActor
+	var lowest := 1.0
+	for node in get_tree().get_nodes_in_group(&"friendly_actors"):
+		var actor := node as HeroActor
+		if (
+			actor == null
+			or actor == self
+			or actor.is_queued_for_deletion()
+			or actor.is_defeated
+			or actor.health >= actor.max_health
+			or global_position.distance_to(actor.global_position) > charm.radius
+		):
+			continue
+		var fraction := actor.health / actor.max_health
+		if (
+			target == null
+			or fraction < lowest
+			or (is_equal_approx(fraction, lowest) and actor.name.naturalnocasecmp_to(target.name) < 0)
+		):
+			target = actor
+			lowest = fraction
+	if target == null:
+		return
+	var applied := target.heal(charm.amount)
+	total_healing_done += applied
+	charm_cooldown_left = charm.cooldown
+	var effect := HEAL_TARGET_EFFECT.new()
+	get_tree().current_scene.add_child(effect)
+	effect.add_to_group(TRANSIENT_COMBAT_GROUP)
+	effect.configure(target, applied, PixelFX.SEA)
+	charm_fired.emit(charm.id, target)
+
+
+## Splashes part of the nearest direct hit onto the enemies around it.
+func _splinter(charm: ItemDefinition, direct_hits: Array[Node2D], hit_damage: float) -> void:
+	var nearest: Node2D
+	var nearest_distance := INF
+	for enemy in direct_hits:
+		var distance := global_position.distance_squared_to(enemy.global_position)
+		if (
+			distance < nearest_distance
+			or (is_equal_approx(distance, nearest_distance) and enemy.name.naturalnocasecmp_to(nearest.name) < 0)
+		):
+			nearest = enemy
+			nearest_distance = distance
+	var splashed := false
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as EnemyActor
+		if (
+			enemy == null
+			or enemy == nearest
+			or not can_charm_hit(enemy)
+			or nearest.global_position.distance_to(enemy.global_position) > charm.radius
+		):
+			continue
+		enemy.take_damage(hit_damage * charm.fraction)
+		splashed = true
+	if splashed:
+		HitEffect.spawn(nearest, false, charm.radius)
+		charm_fired.emit(charm.id, nearest)

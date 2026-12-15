@@ -151,3 +151,27 @@ their existing pause behaviour. Ignore pause requests during these modals,
 including Esc while cancelling a roster selection. Main should consume menu
 input and unpause only when closing a pause it owns and no other modal is
 pending. Restore an unpaused tree before changing scenes.
+
+## Loot presentation needs
+
+Run loot ships with plain placeholders, drawn from the shared theme and simple
+shapes, for the visual pass to replace. The rules
+([Run Loot](game-design.md#run-loot)) do not depend on any of them.
+
+| What | Where |
+| --- | --- |
+| Floor marker: an inked gold diamond for a charm, a square for an item | `LootPickup._draw()` in [loot_pickup.gd](../src/loot/loot_pickup.gd) |
+| Pickup panel: name, `CHARM` kind, one-line effect, `Replaces <name>`, take meter. It opens toward the room's centre line (below the upper pickup) so the HUD does not cover it | `LootPickup._build_panel()` |
+| Floating charm name where a charm fired, one at a time | [loot_callout.gd](../src/loot/loot_callout.gd) |
+| Salve Knot heal and Splinter burst, which reuse the Mend `+N` effect and the Staff splash sparks and could use their own | `HeroActor._salve_echo()` and `_splinter()` |
+| `Missing · <charm> helps` on a Trial chip | `Main._loot_assist_suffix()` |
+| `Charm — …` line under Dodge and Mend in the weapon panel | `Main._setup_loot()` and `_update_loot_hud()` in [main.gd](../src/main/main.gd) |
+| `[F] <item>` or `Item — none` line under the charm line. With it the panel reaches y=140, so the Trial report starts at y=148 | the same two functions, and `HUD/TrialReport` in `main.tscn` |
+| `<item name>!`, `No one needs healing`, or `Nothing to interrupt` at the hero, replacing any charm callout | `Main._on_item_used()` and `_on_item_refused()` |
+| Rally Flask `+N` on each healed actor, reusing the Mend effect. Hush Powder has no area effect of its own: only the callout and each caster's `INTERRUPTED` | `HeroActor._drink_rally_flask()` and `_throw_hush_powder()` |
+| `F / LB · Use held item` row on the Controls page, which now exactly fills its height, so another row needs a layout change | `court_menu.gd` `_build_guide()` |
+| `Loot on floor` in the run line | `Main._room_line_suffix()` |
+
+A pickup must read as loot, never as an enemy or a telegraph: no red or orange
+damage cue and no white ring. Kind must not rely on colour alone. Pickups sit
+above the floor and below every actor.
