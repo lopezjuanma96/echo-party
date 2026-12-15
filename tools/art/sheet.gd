@@ -14,6 +14,7 @@ const PALETTE := {
 }
 
 var remap: Dictionary = {}
+var offset := Vector2i.ZERO
 var _cell: Image
 var _strip: Image
 
@@ -24,7 +25,7 @@ func _init(frames: int, size: int = 32) -> void:
 
 
 func paint(x: int, y: int, rows: Array) -> void:
-	var origin := _cell.get_size() / 2 + Vector2i(x, y)
+	var origin := _cell.get_size() / 2 + Vector2i(x, y) + offset
 	for row in rows.size():
 		var line: String = rows[row]
 		for col in line.length():
@@ -34,10 +35,46 @@ func paint(x: int, y: int, rows: Array) -> void:
 				_cell.set_pixelv(origin + Vector2i(col, row), ink)
 
 
+func turn(quarters: int) -> void:
+	for i in quarters:
+		_cell.rotate_90(CLOCKWISE)
+
+
+## Break the idle silhouette into small chips. Keep the first 6 cells unchanged
+## so a portrait can still sample the sheet at the origin.
+func shatter(light: String, mid: String, spacing := 3) -> void:
+	var start := _strip.get_width() / 32 - 4
+	for stage in 4:
+		for y in range(2, 30, spacing):
+			for x in range(2, 30, spacing):
+				var pixel := _strip.get_pixel(x, y)
+				if pixel.a < 1.0 or pixel == Color(PALETTE["#"]):
+					continue
+				var seed := (x * 17 + y * 31 + x * y * 5) % 23
+				if seed < [4, 10, 15, 19][stage]:
+					continue
+				var dx := signi(x - 16) * (stage + 1) * (1 + seed % 2)
+				var dy := -stage * (1 + seed % 3) + signi(y - 16) * stage
+				var chip := Vector2i(x + dx, y + dy)
+				if not Rect2i(1, 1, 28, 28).has_point(chip):
+					continue
+				var color := Color(PALETTE[light if seed % 3 == 0 else mid])
+				_cell.set_pixelv(chip, color)
+				if stage < 3:
+					_cell.set_pixelv(chip + Vector2i.DOWN, pixel)
+				if stage < 2:
+					_cell.set_pixelv(chip + Vector2i.RIGHT, color)
+		# A small shell may have very few surviving chips. Keep two bright
+		# flecks on opposite paths until the last frame.
+		paint(-4 - stage * 2, -2 - stage * 3, [light])
+		paint(3 + stage * 2, 2 - stage, [mid])
+		finish(start + stage)
+
+
 func finish(frame: int, shadow_width: int = 0, baseline: int = 12) -> void:
 	var size := _cell.get_size()
-	var offset := Vector2i(frame * size.x, 0)
-	var centre := offset + size / 2
+	var dest := Vector2i(frame * size.x, 0)
+	var centre := dest + size / 2
 	if shadow_width > 0:
 		for row in range(-2, 2):
 			var inset := 2 if row == -2 or row == 1 else 0
@@ -52,8 +89,8 @@ func finish(frame: int, shadow_width: int = 0, baseline: int = 12) -> void:
 				continue
 			assert(x > 0 and y > 0 and x < size.x - 1 and y < size.y - 1)
 			for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-				_strip.set_pixelv(offset + pixel + side, edge)
-	_strip.blit_rect_mask(_cell, _cell, Rect2i(Vector2i.ZERO, size), offset)
+				_strip.set_pixelv(dest + pixel + side, edge)
+	_strip.blit_rect_mask(_cell, _cell, Rect2i(Vector2i.ZERO, size), dest)
 	_cell.fill(Color.TRANSPARENT)
 
 

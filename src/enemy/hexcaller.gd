@@ -45,7 +45,9 @@ func _ready() -> void:
 func _sprite_pose() -> int:
 	if is_casting():
 		return 6 if get_cast_progress() < 0.5 else 7
-	return 8 if state == &"stunned" else -1
+	if state == &"stunned":
+		return 8
+	return CombatSprite.release_pose(CAST_COOLDOWN - cast_cooldown_left, 9)
 
 
 func _physics_process(delta: float) -> void:

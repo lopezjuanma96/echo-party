@@ -46,6 +46,7 @@ func _ready() -> void:
 	if polygon != null:
 		sprite = CombatSprite.attach(polygon, _art_id())
 		weapon_changed.connect(_refresh_art)
+		defeated.connect(sprite.shatter.bind(not self is EchoActor))
 
 
 func _art_id() -> String:
@@ -222,6 +223,8 @@ func use_ability() -> bool:
 	var applied := target.heal(amount)
 	total_healing_done += applied
 	ability_cooldown_left = ability.cooldown
+	if sprite != null:
+		sprite.strike(&"mend", global_position.direction_to(target.global_position))
 
 	var pulse := HEAL_PULSE_EFFECT.new()
 	var effect_parent := get_tree().current_scene
@@ -264,6 +267,8 @@ func attack_selected_weapon() -> bool:
 	else:
 		_fire_projectile(weapon)
 	attack_cooldowns[selected_weapon_id] = weapon.cooldown
+	if sprite != null:
+		sprite.strike(weapon.id, aim_direction)
 	return true
 
 

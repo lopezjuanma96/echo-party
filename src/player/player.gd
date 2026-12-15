@@ -18,6 +18,8 @@ var suppress_combat_input := false
 func _process(delta: float) -> void:
 	super(delta)
 	if sprite != null and sprite.visible:
+		if dodge_time_left > 0.0:
+			sprite.roll(dodge_direction, 1.0 - dodge_time_left / dodge_duration)
 		sprite.modulate = Color(1.25, 1.55, 1.8, 0.8) if dodge_time_left > 0.0 else Color.WHITE
 		facing_marker.position = facing * 22.0
 		facing_marker.rotation = facing.angle() + PI / 2.0

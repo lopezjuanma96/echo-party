@@ -69,11 +69,27 @@ independent of clothing. Never replace the shape cue with a colour change.
 Use horizontal strips. Actor frames 0–1 form `idle` at 2 fps, 2–5 form `move`
 at 10 fps with opposite strides and two passing poses. Lift the head or shell
 by one pixel, keeping the shadow planted. Mirror left and right on horizontal
-movement or aim. The aim marker still gives the exact angle. Reserve frames
-6–7 for `windup` on the Brute and `cast` on the Hexcaller, driven by their
-existing progress. Frame 8 is a held recovery or stun pose. A brief hit tint
-can overlay any state. Projectiles use two `flight` frames at 12 fps in
-12×12 cells about (6, 6), pointing right before travel rotation.
+movement or aim. The aim marker still gives the exact angle. Projectiles use two
+`flight` frames at 12 fps in 12×12 cells about (6, 6), pointing right before
+travel rotation.
+
+Show contact on the existing attack or release, then recover in place. The
+two poses together last 0.15 s. Keep the attack facing through both poses,
+even while backing away. Sweep the blade or mace down, drive the Lance
+straight out, raise the prism for Wand and Staff, and let the Sling loop fall
+slack. Mend raises both hands. Only a rolling player tucks the boots and turns
+through four quarters, in step with the dodge timer.
+
+Lift the Brute's fists and the Hexcaller's hands in two stages. Close the
+Slinger's fins when its sights lock. Drop the fists at the slam and blink the
+caster's eye on a completed cast. An interrupted caster goes straight to stun.
+The Skitter crouches on approach and lunges on contact. The Drifter swings
+its clapper on contact. Neither contact enemy has a timed wind-up.
+
+Flash only the struck sprite for 0.12 s so warnings and intent remain legible.
+On defeat, break the silhouette into four frames of rising chips over 0.20 s.
+The chips play independently of actor removal. Keep the fallen player's chips
+at their last screen position across the camera reset or roster pause.
 
 Use the [first-party art pipeline](../assets/art/README.md) for all sheets.
 Keep the original polygons available when art cannot load.

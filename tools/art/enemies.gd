@@ -8,22 +8,33 @@ const DULL := {
 
 
 static func draw(id: String) -> Error:
-	var count := 9 if id in ["brute", "hexcaller"] else 6
-	var sheet := Sheet.new(count)
+	var count: int = {"drifter": 8, "skitter": 9, "slinger": 10}.get(id, 11)
+	var sheet := Sheet.new(count + 4)
 	for frame in count:
-		var lift: int = [0, -1, -1, 0, -1, 0, 0, -1, 1][frame]
-		var stride: int = [0, 0, 1, 0, -1, 0, 0, 0, 0][frame]
-		if frame == 8:
-			sheet.remap = DULL
+		var lift: int = [0, -1, -1, 0, -1, 0, 0, -1, 1, 2, 1][frame]
+		var stride: int = [0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0][frame]
+		sheet.remap = DULL if (frame == 8 and id == "hexcaller") or (id == "brute" and frame >= 8) else {}
 		match id:
 			"drifter":
-				_drifter(sheet, lift, stride)
+				if frame == 6:
+					sheet.offset.x = 2
+					_drifter(sheet, 1, -2)
+					sheet.paint(-4, 0, ["oOyyyyyOo", ".yyiiiyy", "..OyyyO"])
+					sheet.offset.x = 0
+				else:
+					_drifter(sheet, lift, 2 if frame == 7 else stride)
 				sheet.finish(frame, 16, 9)
 			"skitter":
-				_skitter(sheet, lift, stride)
+				if frame == 8:
+					_skitter(sheet, 1, -1)
+					sheet.paint(-7, 1, ["oo.........oo", ".ro.......or", "..r.......r"])
+				elif frame == 6:
+					_lunge(sheet)
+				else:
+					_skitter(sheet, 1 if frame == 7 else lift, stride)
 				sheet.finish(frame, 10, 5)
 			"slinger":
-				_slinger(sheet, lift, stride)
+				_slinger(sheet, lift, stride, frame)
 				sheet.finish(frame, 10, 7)
 			"brute":
 				_brute(sheet, lift, stride, frame)
@@ -31,6 +42,8 @@ static func draw(id: String) -> Error:
 			"hexcaller":
 				_hexcaller(sheet, lift, stride, frame)
 				sheet.finish(frame, 14, 11)
+	sheet.remap = {}
+	sheet.shatter("y", "P" if id == "hexcaller" else "O", 2 if id in ["skitter", "slinger"] else 3)
 	return sheet.save(id)
 
 
@@ -78,7 +91,30 @@ static func _skitter(sheet: Sheet, lift: int, stride: int) -> void:
 	])
 
 
-static func _slinger(sheet: Sheet, lift: int, stride: int) -> void:
+static func _lunge(sheet: Sheet) -> void:
+	sheet.paint(-7, -4, [
+		".........O",
+		".......OyO",
+		"...ooOOyyOoo",
+		".oooOoo###oOo",
+		"oo.RRr#Oiy#roo",
+		"...RrRr###R",
+		"..or....Ro",
+		".rr......rr",
+	])
+
+
+static func _slinger(sheet: Sheet, lift: int, stride: int, frame: int) -> void:
+	if frame == 6 or frame == 7:
+		# Fins unfold on tracking, clamp at the same instant as the sights.
+		var y := -6 if frame == 6 else -3
+		sheet.paint(-9, y, ["c", "Tc", "tTc", ".tTTc", "..ttT"])
+		sheet.paint(4, y, ["....c", "...cT", "..cTt", "cTTt", "Ttt"])
+	elif frame == 8:
+		sheet.offset.x = -2
+		lift = 0
+		stride = -2
+
 	sheet.paint(-6, lift - 2 - stride, ["..T", ".Tt", "Tt#", ".Tt"])
 	sheet.paint(3, lift - 2 + stride, ["T", "tT", "#tT", "tT"])
 	sheet.paint(-4, lift - 6, [
@@ -95,6 +131,13 @@ static func _slinger(sheet: Sheet, lift: int, stride: int) -> void:
 		"....T",
 		"....t",
 	])
+	if frame == 6:
+		sheet.paint(-2, -1, ["fOOOf", "oOyyO", ".fff"])
+	elif frame == 7:
+		sheet.paint(-3, -2, [".foOof", "oOyyyOo", "fOyiyOf", ".foOof"])
+	elif frame == 8:
+		sheet.paint(-2, -1, ["#####", "rfffR", ".###"])
+		sheet.offset.x = 0
 
 
 static func _brute(sheet: Sheet, lift: int, stride: int, frame: int) -> void:
@@ -136,8 +179,12 @@ static func _brute(sheet: Sheet, lift: int, stride: int, frame: int) -> void:
 		fists_y = -5
 	elif frame == 7:
 		fists_y = -10
-	elif frame == 8:
+	elif frame == 9:
+		fists_y = 6
+	elif frame in [8, 10]:
 		fists_y = 4
+		if frame == 10:
+			stride = 1
 	for side: int in [-1, 1]:
 		var x := -14 if side < 0 else 7
 		sheet.paint(x, fists_y - side * stride, [
@@ -187,6 +234,9 @@ static func _hexcaller(sheet: Sheet, lift: int, stride: int, frame: int) -> void
 		sheet.paint(-3, -4, ["..PPP", ".PyyyP", "PyiiiyP", ".PyyyP", "..PPP"])
 	elif frame == 8:
 		hand_y = 4
+	elif frame >= 9:
+		hand_y = 6 if frame == 9 else 3
+		sheet.paint(-3, -1 + lift, ["#######", "mPPPPPm", ".#####"])
 	for side: int in [-1, 1]:
 		var x := -11 if side < 0 else 8
 		sheet.paint(x, hand_y - side * stride, ["P.P", "MpM", "mMm", ".v"])
