@@ -78,6 +78,11 @@ condition is not yet established.
 Exit condition: a new player can understand, play, fail, inherit a hero, and
 recognize why the next party is more capable.
 
+Status (2026-12-14): the room sequence has its four tiers, two rooms in each of
+the middle two, and pillars; see the
+[slice plan](plans/m4-dungeon-slice.md). Human playtests of the rooms are
+still open.
+
 Order: the visual pass, including the title and pause menus, starts first and
 runs alongside the room sequence. It replaces the placeholder shapes early so
 human playtests start from a game worth playing. It runs on its own branch

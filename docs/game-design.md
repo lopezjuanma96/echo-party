@@ -76,18 +76,27 @@ victory ending yet.
 - Each run's room choices and enemy seeds come from the persisted hero number
   (`1000 + number × 7919`), so relaunching mid-run repeats them.
 
-| # | Room | Entry | Waves | Exit XP |
-| --- | --- | --- | --- | --- |
-| 1 | Gate Yard | (-360, 0) | Drifters at (60, ±180), then at (220, ±60) | 200 (level 3, job choice) |
-| 2 | Slinger Walk | (-360, 0) | Slinger at (220, -120), then a Skitter pack at (180, 140) | 290 |
-| 3 | Bell Vestry | (-360, 0) | Hexcaller at (140, -20), then a Brute at (140, 40) | 440 (level 5) |
-| 4 | Trial Hall | (0, 0) | this run's Trial | plus Trial XP |
+| # | Room | Entry | Waves | Pillars | Exit XP |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Gate Yard | (-360, 0) | Drifters at (60, ±180), then at (220, ±60) | none | 200 (level 3, job choice) |
+| 2 | Slinger Walk | (-360, 0) | Slinger at (220, -120), then a Skitter pack at (180, 140) | two, left of centre | 290 |
+| 2 | Skitter Pens | (-360, 0) | Skitter pack at (220, 100), then a Slinger at (240, -80) | three, centre and east | 290 |
+| 3 | Bell Vestry | (-360, 0) | Hexcaller at (140, -20), then a Brute at (140, 40) | four, around the spawns | 440 (level 5) |
+| 3 | Brute Yard | (-360, 0) | Brute at (200, -160), then a Hexcaller at (220, 160) | one large block in the centre | 440 (level 5) |
+| 4 | Trial Hall | (0, 0) | this run's Trial | none | plus Trial XP |
 
-Every enemy in a combat room must die, so the hero enters each room with the
-same XP in every run.
+The run seed picks one room from each of tiers 2 and 3. Both rooms of a tier
+grant the same XP, and every enemy in a combat room must die, so the hero
+enters each tier with the same XP in every run.
 
-Every room uses the same 1800×1100 outer walls. Spawn centres are at least 320
-pixels from the room's entry.
+Every room uses the same 1800×1100 outer walls; rooms differ by entry point and
+pillars. Pillars are small squares (64 px, or one 96 px block) that block
+actors, bolts, and darts. Melee reaches past them, and no one has
+line-of-sight checks or pathfinding, so a shot can be spent on a pillar. Room
+enemies and echoes slide along a pillar face at any angle instead of stopping.
+Spawn centres are at least 320 pixels from the room's entry. Pillars are at
+least 80 pixels from every spawn centre, entry, echo anchor, and exit, and 160
+pixels from the walls; the Trial Hall and the open arena have none.
 
 ## Echo Rules
 

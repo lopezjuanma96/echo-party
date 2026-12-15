@@ -45,8 +45,11 @@ the active hero's level and consumes its one-shot XP signal, but does not own
 enemy lifecycle or random placement.
 
 `RoomCatalog` holds static room data keyed by stable ID (kind, entry, exit,
-waves) and the ordered tiers; `build_sequence(seed)` picks one room per tier
-with a local seeded generator. `RoomRunner` is a child of `Main`, created in
+obstacle rects, waves) and the ordered tiers; `build_sequence(seed)` picks one
+room per tier with a local seeded generator. `get_obstacles(room_id)` is the
+single source of pillar geometry: the arena node builds one layer-1
+`StaticBody2D` from it (rebuilt on every room change), exposes the same rects
+as `pillar_rects`, and draws placeholders that a tile renderer can replace. `RoomRunner` is a child of `Main`, created in
 code, that owns the current room: it empties the spawner, hands the arena node
 its geometry, and then either spawns authored waves or fills the open arena.
 Each step it spawns due waves, marks a cleared combat room (or the Trial room
@@ -55,7 +58,10 @@ in the open door. `allows_trial()` is true only for the `trial` kind and, for
 fixtures, the `arena` kind, and `Main` asks the director to trigger only then.
 Room enemies go through `EnemySpawner.spawn_authored`, so naming, XP, and focus
 work as in the arena, but their seeds come from the runner's generator
-(`run_seed + index × 104729`) and the spawner's streams are not consumed. The
+(`run_seed + index × 104729`) and the spawner's streams are not consumed.
+`RoomRunner.slide_around_pillars` puts room enemies and echoes in Godot's
+floating motion mode with no minimum slide angle; the default mode stops a body
+that meets a face within 15 degrees of head-on. The
 spawner's target population is zero outside the open arena; `Main` zeroes it
 before the spawner enters the tree.
 

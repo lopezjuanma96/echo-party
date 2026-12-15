@@ -146,7 +146,18 @@ func _spawn_wave(wave: Dictionary) -> void:
 				var angle := random.randf_range(0.0, TAU)
 				var distance := sqrt(random.randf()) * PACK_JITTER_RADIUS
 				spawn_position += Vector2.RIGHT.rotated(angle) * distance
-			spawner.spawn_authored(spawn["enemy_id"], spawn_position, random.randi(), ENEMY_SPAWN_GRACE)
+			var enemy := spawner.spawn_authored(
+				spawn["enemy_id"], spawn_position, random.randi(), ENEMY_SPAWN_GRACE
+			)
+			slide_around_pillars(enemy)
+
+
+## Godot's default motion mode stops a body that meets a face within 15 degrees
+## of head-on, which would park a chaser or an echo against a pillar. Floating
+## with no minimum angle keeps any sideways part of its movement.
+static func slide_around_pillars(body: CharacterBody2D) -> void:
+	body.motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	body.wall_min_slide_angle = 0.0
 
 
 func _mark_cleared() -> void:
