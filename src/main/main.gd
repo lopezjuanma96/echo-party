@@ -15,8 +15,6 @@ const DEFAULT_SAVE_PATH := "user://echo_party_save.json"
 ## Rooms are seeded from the persisted hero number, so a run can be replayed.
 const RUN_SEED_BASE := 1000
 const RUN_SEED_STEP := 7919
-const TRIAL_CHIP_COVERED_TEXT := Color(0.72, 0.95, 0.8, 1.0)
-const TRIAL_CHIP_UNCOVERED_TEXT := Color(1.0, 0.72, 0.72, 1.0)
 const DEFAULT_KEY_BINDINGS := {
 	&"move_left": [KEY_A, KEY_LEFT],
 	&"move_right": [KEY_D, KEY_RIGHT],
@@ -38,31 +36,37 @@ const DEFAULT_MOUSE_BINDINGS := {
 	&"echo_focus": [MOUSE_BUTTON_RIGHT],
 }
 
+@onready var _hud_panels: Array[Control] = [
+	$HUD/Health, $HUD/RunStatus, $HUD/Weapon, $HUD/Trial, $HUD/TrialReport, $HUD/RunNotice,
+]
+@onready var _echo_rows: Array[Control] = [$HUD/RunStatus/Content/Echo, $HUD/RunStatus/Content/Echo2]
+@onready var _echo_icons: Array[CourtIcon] = [%EchoPortrait, %Echo2Portrait]
+@onready var _intent_glyphs: Array[Control] = [%EchoGlyph, %Echo2Glyph]
 @onready var player: CharacterBody2D = $Player
-@onready var health_bar: ProgressBar = $HUD/Health/Content/HealthBar
-@onready var health_value: Label = $HUD/Health/Content/HealthValue
-@onready var weapon_value: Label = $HUD/Weapon/Content/WeaponValue
-@onready var weapon_cooldown_value: Label = $HUD/Weapon/Content/WeaponCooldownValue
-@onready var weapon_cooldown_bar: ProgressBar = $HUD/Weapon/Content/WeaponCooldownBar
-@onready var ability_value: Label = $HUD/Weapon/Content/AbilityValue
-@onready var dodge_value: Label = $HUD/Weapon/Content/DodgeValue
-@onready var level_value: Label = $HUD/Progression/Content/LevelValue
-@onready var job_value: Label = $HUD/Progression/Content/JobValue
-@onready var experience_value: Label = $HUD/Progression/Content/ExperienceValue
+@onready var health_bar: ProgressBar = %HealthBar
+@onready var health_value: Label = %HealthValue
+@onready var weapon_value: Label = %WeaponValue
+@onready var weapon_cooldown_value: Label = %WeaponCooldownValue
+@onready var weapon_cooldown_bar: ProgressBar = %WeaponCooldownBar
+@onready var ability_value: Label = %AbilityValue
+@onready var dodge_value: Label = %DodgeValue
+@onready var level_value: Label = %LevelValue
+@onready var job_value: Label = %JobValue
+@onready var experience_value: Label = %ExperienceValue
 @onready var run_value: Label = $HUD/RunStatus/Content/RunValue
-@onready var echo_value: Label = $HUD/RunStatus/Content/EchoValue
-@onready var echo_command_value: Label = $HUD/RunStatus/Content/EchoCommandValue
-@onready var echo_intent_value: Label = $HUD/RunStatus/Content/EchoIntentValue
-@onready var echo_cooldowns_value: Label = $HUD/RunStatus/Content/EchoCooldownsValue
-@onready var echo_2_value: Label = $HUD/RunStatus/Content/Echo2Value
-@onready var echo_2_command_value: Label = $HUD/RunStatus/Content/Echo2CommandValue
-@onready var echo_2_intent_value: Label = $HUD/RunStatus/Content/Echo2IntentValue
-@onready var echo_2_cooldowns_value: Label = $HUD/RunStatus/Content/Echo2CooldownsValue
+@onready var echo_value: Label = %EchoValue
+@onready var echo_command_value: Label = %EchoCommandValue
+@onready var echo_intent_value: Label = %EchoIntentValue
+@onready var echo_cooldowns_value: Label = %EchoCooldownsValue
+@onready var echo_2_value: Label = %Echo2Value
+@onready var echo_2_command_value: Label = %Echo2CommandValue
+@onready var echo_2_intent_value: Label = %Echo2IntentValue
+@onready var echo_2_cooldowns_value: Label = %Echo2CooldownsValue
 @onready var encounter_director: EncounterDirector = $EncounterDirector
 @onready var trial_panel: Control = $HUD/Trial
-@onready var trial_title: Label = $HUD/Trial/Margin/Content/Title
-@onready var trial_chips: HBoxContainer = $HUD/Trial/Margin/Content/Chips
-@onready var trial_status: Label = $HUD/Trial/Margin/Content/Status
+@onready var trial_title: Label = $HUD/Trial/Content/Header/Title
+@onready var trial_chips: HBoxContainer = $HUD/Trial/Content/Chips
+@onready var trial_status: Label = $HUD/Trial/Content/Header/Status
 @onready var trial_banner: Control = $HUD/TrialBanner
 @onready var trial_banner_title: Label = $HUD/TrialBanner/Margin/Content/Title
 @onready var trial_banner_needs: Label = $HUD/TrialBanner/Margin/Content/Needs
@@ -74,8 +78,8 @@ const DEFAULT_MOUSE_BINDINGS := {
 @onready var run_notice_text: Label = $HUD/RunNotice/Margin/Text
 @onready var resolution_screen: ResolutionScreen = $HUD/ResolutionScreen
 @onready var choice_modal: Control = $HUD/ChoiceModal
-@onready var choice_title: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Title
-@onready var choice_prompt: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Prompt
+@onready var choice_title: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description/Title
+@onready var choice_prompt: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description/Prompt
 @onready var choice_one_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceOne
 @onready var choice_two_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceTwo
 @onready var choice_three_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceThree
@@ -146,8 +150,17 @@ func _ready() -> void:
 	_weapon_ready_fill.bg_color = WEAPON_READY_FILL_COLOR
 	_setup_default_bindings()
 	_setup_choice_shortcuts()
-	_trial_chip_covered_style = _make_trial_chip_style(Color(0.1, 0.28, 0.18, 0.9), Color(0.36, 0.85, 0.54, 1.0))
-	_trial_chip_uncovered_style = _make_trial_chip_style(Color(0.3, 0.1, 0.12, 0.9), Color(0.9, 0.35, 0.35, 1.0))
+	for panel in _hud_panels:
+		panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	# Top-level containers grow to fit, but need to shrink again after a
+	# defeat removes echo details or a new Novice loses Mend.
+	for panel: Control in [$HUD/RunStatus, $HUD/Weapon]:
+		panel.custom_minimum_size.x = panel.size.x
+		panel.minimum_size_changed.connect(panel.reset_size)
+	for slot in _intent_glyphs.size():
+		_intent_glyphs[slot].draw.connect(_draw_hud_intent.bind(slot))
+	_trial_chip_covered_style = _make_trial_chip_style(Color("153347"), Color("188c9b"))
+	_trial_chip_uncovered_style = _make_trial_chip_style(Color("391e38"), Color("a12543"))
 	resolution_screen.resolved.connect(_on_resolution_resolved)
 	_load_progress()
 	_apply_trial_rotation()
@@ -239,6 +252,7 @@ func _process(delta: float) -> void:
 	_update_run_hud()
 	_update_encounter(delta)
 	_update_run_notice(delta)
+	_update_hud_opacity(delta)
 	for slot in focus_markers.size():
 		var marker := focus_markers[slot]
 		var current_echo := echoes[slot] if slot < echoes.size() else null
@@ -294,6 +308,33 @@ func command_echo_focus_at(world_position: Vector2) -> int:
 	return accepted
 
 
+## Keep the arena readable when the camera stops at a wall or an enemy
+## moves under a panel. Canvas transforms include camera smoothing.
+func _update_hud_opacity(delta: float) -> void:
+	var actors := get_tree().get_nodes_in_group(&"enemies")
+	actors.append_array(get_tree().get_nodes_in_group(&"friendly_actors"))
+	var positions := PackedVector2Array()
+	for actor: Node2D in actors:
+		positions.append(actor.get_global_transform_with_canvas().origin)
+	for panel in _hud_panels:
+		if not panel.visible:
+			continue
+		var bounds := panel.get_global_rect().grow(24.0)
+		var alpha := 1.0
+		for point in positions:
+			if bounds.has_point(point):
+				alpha = 0.24
+				break
+		panel.modulate.a = move_toward(panel.modulate.a, alpha, delta * 8.0)
+
+
+func _draw_hud_intent(slot: int) -> void:
+	if slot >= echoes.size() or not is_instance_valid(echoes[slot]):
+		return
+	var glyph := _intent_glyphs[slot]
+	EchoStatusOverlay.draw_glyph(glyph, glyph.size * 0.5, echoes[slot].get_display_intent(), Vector2.RIGHT)
+
+
 func _update_weapon_cooldown_hud() -> void:
 	var cooldown := float(player.attack_cooldowns.get(player.selected_weapon_id, 0.0))
 	weapon_cooldown_value.text = "Ready" if cooldown <= 0.0 else "Cooldown %.1fs" % cooldown
@@ -305,12 +346,15 @@ func _update_weapon_cooldown_hud() -> void:
 			&"fill",
 			_weapon_ready_fill if weapon_ready else _weapon_cooling_fill
 		)
+	%DodgeBar.value = 1.0 - player.dodge_cooldown_left / maxf(player.dodge_cooldown, 0.001)
 	dodge_value.text = "[Space] Dodge — %s" % HeroActor.format_cooldown(player.dodge_cooldown_left)
 
 
 func _update_ability_hud() -> void:
 	var ability := AbilityCatalog.get_ability(player.ability_id) as AbilityDefinition
+	$HUD/Weapon/Content/Ability.visible = ability != null
 	ability_value.visible = ability != null
+	%AbilityBar.value = 1.0 - player.get_ability_cooldown_fraction()
 	if ability == null or _ability_feedback_time_left > 0.0:
 		return
 	var status := "Ready"
@@ -351,7 +395,7 @@ func _setup_default_bindings() -> void:
 func _on_player_health_changed(current_health: float, maximum_health: float) -> void:
 	health_bar.max_value = maximum_health
 	health_bar.value = current_health
-	health_value.text = "%d / %d" % [current_health, maximum_health]
+	health_value.text = "%d / %d HP" % [current_health, maximum_health]
 
 
 func _on_player_defeated() -> void:
@@ -611,6 +655,7 @@ func _clear_transient_combat() -> void:
 
 
 func _on_player_weapon_changed(weapon_id: StringName) -> void:
+	%WeaponIcon.present(weapon_id)
 	weapon_value.text = WeaponCatalog.get_display_name(weapon_id)
 
 
@@ -697,6 +742,14 @@ func _show_next_choice_if_needed() -> void:
 			choice_title.text = "%s · %s" % [_echo_choice_subject_text(int(_choice_subject["slot"])), choice_title.text]
 		choice_one_button.text = "[1] MIGHT\n+5 attack damage"
 		choice_two_button.text = "[2] VITALITY\n+20 max health and current health"
+	var subject_job := progression.get_job_id()
+	if is_echo_choice:
+		subject_job = echoes[int(_choice_subject["slot"])].job_id
+	%Subject.present(subject_job, is_echo_choice)
+	var ids := HeroProgression.JOB_IDS if choice_three_button.visible else HeroProgression.ATTRIBUTE_IDS
+	var buttons := [choice_one_button, choice_two_button, choice_three_button]
+	for i in ids.size():
+		buttons[i].get_node("Emblem").present(ids[i])
 	choice_modal.show()
 	get_tree().paused = true
 
@@ -777,6 +830,9 @@ func _apply_echo_extension(slot: int, choice_level: int, attribute_id: StringNam
 
 func _update_progression_hud() -> void:
 	(get_node("Enemies") as EnemySpawner).threat_level = progression.level
+	%Portrait.present(progression.get_job_id())
+	%ExperienceBar.max_value = HeroProgression.XP_PER_LEVEL
+	%ExperienceBar.value = progression.get_experience_into_level()
 	level_value.text = "Level %d" % progression.level
 	job_value.text = _job_display_name(progression.get_job_id())
 	experience_value.text = "XP %d / %d" % [
@@ -799,16 +855,21 @@ func _update_echo_slot(
 	cooldowns_label: Label
 ) -> void:
 	var unlocked := slot < party_slots
+	_echo_rows[slot].visible = unlocked
 	value_label.visible = unlocked
-	command_label.visible = unlocked
-	intent_label.visible = unlocked
-	cooldowns_label.visible = unlocked
+	var live := unlocked and slot < echoes.size() and is_instance_valid(echoes[slot])
+	command_label.visible = live
+	intent_label.get_parent().visible = live
+	intent_label.visible = live
+	cooldowns_label.visible = live
+	_echo_icons[slot].visible = live
 	if not unlocked:
 		return
 	var prefix := "▶ " if party_commander.address == slot else ""
-	command_label.text = "Command: —"
-	intent_label.text = "Intent: —"
-	cooldowns_label.text = "Cooldowns: —"
+	if not live:
+		command_label.text = "Command: —"
+		intent_label.text = "Intent: —"
+		cooldowns_label.text = "Cooldowns: —"
 	if slot >= roster.party.size():
 		value_label.text = "%sEcho %d: empty slot" % [prefix, slot + 1]
 		return
@@ -819,6 +880,8 @@ func _update_echo_slot(
 		value_label.text = "%sEcho %d: Unavailable" % [prefix, slot + 1]
 		return
 	var current_echo := echoes[slot]
+	_echo_icons[slot].present(current_echo.job_id, true)
+	_intent_glyphs[slot].queue_redraw()
 	value_label.text = "%sEcho %d: %s · Level %d · %d/%d HP" % [
 		prefix,
 		slot + 1,
@@ -874,10 +937,10 @@ func _make_trial_chip_style(background: Color, border: Color) -> StyleBoxFlat:
 	style.bg_color = background
 	style.border_color = border
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
+	style.border_width_bottom = 3
 	style.content_margin_left = 6.0
 	style.content_margin_right = 6.0
-	style.content_margin_top = 3.0
+	style.content_margin_top = 1.0
 	style.content_margin_bottom = 3.0
 	return style
 
@@ -888,7 +951,7 @@ func _ensure_trial_chips(count: int) -> void:
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var label := Label.new()
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override(&"font_size", 13)
+		label.add_theme_font_size_override(&"font_size", 14)
 		chip.add_child(label)
 		trial_chips.add_child(chip)
 		_trial_chip_panels.append(chip)
@@ -922,10 +985,7 @@ func _update_trial_hud() -> void:
 		if label.text == chip_text:
 			continue
 		label.text = chip_text
-		label.add_theme_color_override(
-			&"font_color",
-			TRIAL_CHIP_COVERED_TEXT if is_covered else TRIAL_CHIP_UNCOVERED_TEXT
-		)
+		label.theme_type_variation = &"Covered" if is_covered else &"Missing"
 		_trial_chip_panels[index].add_theme_stylebox_override(
 			&"panel",
 			_trial_chip_covered_style if is_covered else _trial_chip_uncovered_style
