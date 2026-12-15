@@ -1,0 +1,109 @@
+# Art direction
+
+## The Bell Court
+
+A little procession of lantern keepers crosses a court of broken bells. Give
+every hero a pair of bright eyes under a deep hood or visor and a gold clasp.
+Repeat the bell's flared skirt on coats and hats. The things hunting them have
+a single hot eye behind a cracked shell. These are visual motifs only.
+
+Draw hard-edged pixel clusters, with one light plane above, a broad midtone
+and a cool shadow below. Keep the face clear even at the smallest size. Use a
+one-pixel ink contour on exposed edges, a darker local colour for seams, and
+a short stepped contact shadow under grounded figures. Avoid gradients and
+outlining every interior highlight. Let the floor stay quieter than the cast.
+
+## Scale and staging
+
+Keep the existing 1280×720 viewport, `canvas_items` stretch and nearest-neighbour
+filtering. At design resolution one art pixel covers 2×2 world pixels. One
+32×32 tile fills a 64×64 arena square. Use transparent 32×32 actor cells with
+the pivot at (16, 16). Draw the hero's boots down to row 27, leaving room for
+the shadow above the health track at world y +30. Centre each enemy on its
+own collider. Padding, trim and shadows never set combat dimensions.
+
+| Actor | Physics footprint in world pixels | Read at a glance |
+| --- | --- | --- |
+| Novice | 36×48 | Round blue hood, long loose gold scarf and small boots |
+| Vanguard | 36×48 | Swept crest, barred helm, broad armoured shoulders and large shield |
+| Arcanist | 36×48 | Bent cone, wide brim, flared violet robe and prism |
+| Mender | 36×48 | Twin leaf tips, ivory cowl, green mantle with a cross |
+| Drifter | 38×38 | Square red bell shell with a hanging clapper |
+| Skitter | diameter 22 | Orange triangular carapace on splayed legs |
+| Slinger | diameter 26 | Dark teal diamond with side fins and a hot central aperture |
+| Brute | diameter 58 | Heavy octagonal red shell, horns and two block fists |
+| Hexcaller | diameter 44 | Floating magenta hexagon, split crown and detached hands |
+
+The active hero alone keeps warm gold trim and planted boots. Echoes inherit
+the **live** job's headgear and equipment, including the Novice phase of a
+replay. Replace their warm accents with luminous sea glass, use a deep teal
+contour, and dissolve the boots into drifting wisps. Keep the numbered world
+labels, focus digits and status tracks visible over the floor and spell fields.
+The identity of the player must survive two echoes wearing the same helm.
+
+## Sprite palette
+
+| Use | Dark to light |
+| --- | --- |
+| Ink, shadow, steel, ivory | `#17172D` `#343451` `#667694` `#ADC7DC` `#FFF4D6` |
+| Cobalt | `#243D89` `#3467D6` `#71B9FF` |
+| Brass | `#AD592F` `#F4AA37` `#FFE376` |
+| Sea glass | `#174964` `#188C9B` `#4CE2DC` `#C0FFEF` |
+| Amethyst | `#4A3381` `#8056CD` `#C9A1FF` |
+| Lacquer | `#551D38` `#A12543` `#E64345` `#FF8471` |
+| Ember | `#EE641F` `#FFB436` |
+| Orchid | `#812567` `#D03991` `#FF87CD` |
+
+Keep red and orange for incoming fire, green and cyan for friendly effects,
+and pure white rings for interruptible casts. A Wand fires a round cyan comet.
+A Staff fires a larger amethyst prism with a cyan edge and a burst out to
+the splash radius on enemy hits. A Sling lobs a little brass pebble with a
+cool trail. A hostile dart has a narrow, pointed ember head. Preserve the
+Hexcaller's established magenta ground field and white break ring, the
+Brute's final dark crimson rim and the Slinger's red line and endpoint.
+Keep the [intent glyphs and colours](game-design.md#echo-intent-feedback)
+independent of clothing. Never replace the shape cue with a colour change.
+
+## Motion
+
+Use horizontal strips. Actor frames 0–1 form `idle` at 2 fps, 2–5 form `move`
+at 10 fps with opposite strides and two passing poses. Lift the head or shell
+by one pixel, keeping the shadow planted. Mirror left and right on horizontal
+movement or aim. The aim marker still gives the exact angle. Reserve frames
+6–7 for `windup` on the Brute and `cast` on the Hexcaller, driven by their
+existing progress. Frame 8 is a held recovery or stun pose. A brief hit tint
+can overlay any state. Projectiles use two `flight` frames at 12 fps in
+12×12 cells about (6, 6), pointing right before travel rotation.
+
+Use the [first-party art pipeline](../assets/art/README.md) for all sheets.
+Keep the original polygons available when art cannot load.
+
+## Combat effects
+
+Keep field edges fixed at the damage radius while an inner disc grows. Four
+inward teeth mark a slam and six lozenges mark a locked Hexcaller field.
+The Slinger's sights close when tracking stops. Draw fields below actors,
+with focus corners outside the white break ring and numbered by echo slot.
+A short sea-glass crescent marks a swing and a straight point marks a Lance
+thrust. Use crosses for Mend, plus a rising amount on the recipient. Sparks
+radiate from successful hits in the attacker's colours.
+
+## Title screen
+
+Frame the moonlit court in broken masonry and hang a cracked bell above the
+procession. The Novice leads two sea-glass echoes. The scene draws the sky,
+architecture and lettering directly, so the menu still works without sprite
+sheets. Use a gold edge and inward chevrons to mark keyboard or pad focus.
+
+## Pause menu spec
+
+Let Main open an always-processing HUD panel during live play only. Dim the
+court, focus **Resume**, then offer **Controls** and **Return to title** in the
+title menu style. Going back from Controls restores the paused menu. Confirm
+returning to the title with a warning about losing unsaved run progress.
+
+Level-up, echo extension and roster resolution each keep exclusive focus and
+their existing pause behaviour. Ignore pause requests during these modals,
+including Esc while cancelling a roster selection. Main should consume menu
+input and unpause only when closing a pause it owns and no other modal is
+pending. Restore an unpaused tree before changing scenes.

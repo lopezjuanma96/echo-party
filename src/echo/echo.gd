@@ -59,6 +59,16 @@ var _pending_heal_fraction := 0.0
 var _display_age := DISPLAY_INTENT_DWELL
 
 
+func _ready() -> void:
+	super()
+	if sprite != null:
+		sprite.modulate.a = 0.9
+
+
+func _art_id() -> String:
+	return "echo_" + String(job_id)
+
+
 func configure(record: HeroRecord, new_active_hero: Node2D) -> bool:
 	if record == null or new_active_hero == null:
 		return false

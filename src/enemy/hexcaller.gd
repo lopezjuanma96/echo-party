@@ -42,6 +42,12 @@ func _ready() -> void:
 	interrupt_label.visible = false
 
 
+func _sprite_pose() -> int:
+	if is_casting():
+		return 6 if get_cast_progress() < 0.5 else 7
+	return 8 if state == &"stunned" else -1
+
+
 func _physics_process(delta: float) -> void:
 	if _advance_spawn_grace(delta):
 		velocity = Vector2.ZERO
@@ -88,7 +94,7 @@ func _start_cast() -> void:
 	velocity = Vector2.ZERO
 	circle_center = target.global_position
 	telegraph.global_position = circle_center
-	telegraph.show_area(CIRCLE_RADIUS, CIRCLE_COLOR)
+	telegraph.show_area(CIRCLE_RADIUS, CIRCLE_COLOR, true)
 	queue_redraw()
 
 
@@ -160,7 +166,7 @@ func _tick_interrupt_label(delta: float) -> void:
 	_interrupt_label_time_left = maxf(_interrupt_label_time_left - delta, 0.0)
 	var remaining := _interrupt_label_time_left / INTERRUPT_LABEL_DURATION
 	interrupt_label.modulate.a = remaining
-	interrupt_label.position.y = -86.0 - (1.0 - remaining) * 14.0
+	interrupt_label.position.y = -86.0 - snappedf((1.0 - remaining) * 14.0, 2.0)
 	if _interrupt_label_time_left <= 0.0:
 		interrupt_label.visible = false
 
@@ -174,12 +180,11 @@ func get_cast_progress() -> float:
 func _draw() -> void:
 	if state != &"cast":
 		return
-	draw_arc(Vector2.ZERO, BREAK_RING_RADIUS, 0.0, TAU, 48, Color.WHITE, 2.0, true)
-	draw_rect(Rect2(CAST_BAR_OFFSET, CAST_BAR_SIZE), Color(0.0, 0.0, 0.0, 0.6))
-	draw_rect(
-		Rect2(CAST_BAR_OFFSET, Vector2(CAST_BAR_SIZE.x * get_cast_progress(), CAST_BAR_SIZE.y)),
-		CIRCLE_COLOR.lightened(0.3)
-	)
+	PixelFX.ring(self, BREAK_RING_RADIUS, 8.0, PixelFX.INK)
+	PixelFX.ring(self, BREAK_RING_RADIUS, 4.0, Color.WHITE)
+	draw_rect(Rect2(CAST_BAR_OFFSET, CAST_BAR_SIZE).grow(2.0), PixelFX.INK)
+	var fill := snappedf(CAST_BAR_SIZE.x * get_cast_progress(), 2.0)
+	draw_rect(Rect2(CAST_BAR_OFFSET, Vector2(fill, CAST_BAR_SIZE.y)), Color("ff87cd"))
 
 
 func _mcp_state() -> Dictionary:

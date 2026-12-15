@@ -15,8 +15,13 @@ var dodge_cooldown_left := 0.0
 var suppress_combat_input := false
 
 
-func _ready() -> void:
-	super()
+func _process(delta: float) -> void:
+	super(delta)
+	if sprite != null and sprite.visible:
+		sprite.modulate = Color(1.25, 1.55, 1.8, 0.8) if dodge_time_left > 0.0 else Color.WHITE
+		facing_marker.position = facing * 22.0
+		facing_marker.rotation = facing.angle() + PI / 2.0
+		facing_marker.color = Color("3467d6")
 
 
 func _physics_process(delta: float) -> void:

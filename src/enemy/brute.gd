@@ -15,6 +15,12 @@ var state_time_left := 0.0
 var target: Node2D
 
 
+func _sprite_pose() -> int:
+	if state == &"windup":
+		return 6 if state_time_left > WINDUP_DURATION * 0.5 else 7
+	return 8 if state == &"recover" else -1
+
+
 func _physics_process(delta: float) -> void:
 	if _advance_spawn_grace(delta):
 		velocity = Vector2.ZERO

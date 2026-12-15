@@ -27,6 +27,9 @@ Pre-production. The current combat prototype includes:
 - history extension: an echo that outlevels its record asks you to author its next attribute; and
 - persistent numbered heroes, Trial-clear slot unlocks, and one Echo Anchor per clear.
 
+Original pixel art follows the [art direction](docs/art-direction.md) and
+[reproducible sprite pipeline](assets/art/README.md).
+
 See [Game Design](docs/game-design.md), [Roadmap](docs/roadmap.md), and
 [Architecture](docs/architecture.md) for the current plan.
 
@@ -119,6 +122,12 @@ original idle-player comparison. The bot is a tuning proxy, not a substitute
 for human playtesting.
 
 ### Current controls
+
+The title menu accepts mouse clicks, arrow keys and Enter or Space, or a
+controller D-pad and A. Esc or B returns from Controls. **Start** becomes
+**Continue** when a save file exists. Both enter the normal game flow, which
+restores a pending roster decision or starts a run with your saved party.
+Mid-run positions, health and level are not saved.
 
 - Move: `WASD` or arrow keys
 - Dodge roll: `Space`
@@ -278,7 +287,7 @@ level after advancement continues to add an attribute choice.
 ## Licensing
 
 Project source code is available under the [MIT License](LICENSE).
-Third-party assets are not automatically covered by that license. Every asset
+Third-party assets are not automatically covered by that license. Every third-party asset
 added to the repository must be recorded in
 [THIRD_PARTY_ASSETS.md](assets/third_party/THIRD_PARTY_ASSETS.md) with its
 source and license.

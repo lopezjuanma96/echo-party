@@ -13,7 +13,7 @@ const SHOT_SPEED := 420.0
 const SHOT_DAMAGE := 14.0
 const SHOT_MAX_DISTANCE := 640.0
 const SHOT_SPAWN_OFFSET := 22.0
-const AIM_LINE_COLOR := Color(0.9, 0.12, 0.12, 0.75)
+const AIM_LINE_COLOR := Color("e64345")
 const AIM_MARKER_RADIUS := 18.0
 
 @export var shot_damage := SHOT_DAMAGE
@@ -27,6 +27,10 @@ var aim_direction := Vector2.RIGHT
 ## Distance to the target when the aim last tracked it; the line stops there.
 var aim_length := TARGET_RANGE
 var target: Node2D
+
+
+func _sprite_direction() -> Vector2:
+	return aim_direction if state == &"windup" else super()
 
 
 func _physics_process(delta: float) -> void:
@@ -125,8 +129,16 @@ func _draw() -> void:
 	if state != &"windup":
 		return
 	var aim_end := aim_direction * aim_length
+	var locked := WINDUP_DURATION - state_time_left > AIM_TRACK_DURATION
+	draw_line(Vector2.ZERO, aim_end, Color("551d38"), 4.0)
 	draw_line(Vector2.ZERO, aim_end, AIM_LINE_COLOR, 2.0)
-	draw_arc(aim_end, AIM_MARKER_RADIUS, 0.0, TAU, 24, AIM_LINE_COLOR, 2.0, true)
+	PixelFX.ring(self, AIM_MARKER_RADIUS, 4.0, AIM_LINE_COLOR, aim_end)
+	# The four sights close on the endpoint once tracking stops.
+	for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		var start := aim_end + side * (AIM_MARKER_RADIUS if locked else 24.0)
+		var end := start + side * 12.0
+		draw_line(start, end, Color("551d38"), 8.0)
+		draw_line(start, end, Color("ffb436") if locked else AIM_LINE_COLOR, 4.0)
 
 
 func _mcp_state() -> Dictionary:

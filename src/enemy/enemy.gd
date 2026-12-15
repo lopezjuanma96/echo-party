@@ -29,6 +29,7 @@ var simulation_seed := 1
 var stable_spawn_order := 0
 var health := max_health
 var is_defeated := false
+var sprite: CombatSprite
 var _base_body_color := Color.WHITE
 var _spawn_grace_elapsed := 0.0
 
@@ -36,8 +37,22 @@ var _spawn_grace_elapsed := 0.0
 func _ready() -> void:
 	health = max_health
 	_base_body_color = body.color
+	sprite = CombatSprite.attach(body, String(enemy_id))
 	random.seed = simulation_seed
 	_choose_direction()
+
+
+func _process(_delta: float) -> void:
+	sprite.modulate.a = body.color.a
+	sprite.animate(velocity, _sprite_direction(), _sprite_pose())
+
+
+func _sprite_direction() -> Vector2:
+	return velocity.normalized()
+
+
+func _sprite_pose() -> int:
+	return -1
 
 
 func set_simulation_seed(value: int) -> void:
@@ -126,6 +141,7 @@ func take_damage(amount: float, interrupts: bool = false) -> void:
 	if is_defeated or spawn_grace > 0.0:
 		return
 	health = maxf(health - amount, 0.0)
+	HitEffect.spawn(self, false)
 	if health <= 0.0:
 		is_defeated = true
 		defeated.emit(experience_reward)
@@ -135,6 +151,7 @@ func take_damage(amount: float, interrupts: bool = false) -> void:
 
 
 func _on_damaged(_amount: float, _interrupts: bool) -> void:
+	sprite.flash()
 	body.color = Color("78e6a3")
 	var hit_tween := create_tween()
 	hit_tween.tween_property(body, "color", _base_body_color, 0.12)
