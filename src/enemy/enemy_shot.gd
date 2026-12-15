@@ -15,6 +15,7 @@ var distance_traveled := 0.0
 
 
 func _ready() -> void:
+	CombatSprite.attach($Body, "dart")
 	body_entered.connect(_on_body_entered)
 
 

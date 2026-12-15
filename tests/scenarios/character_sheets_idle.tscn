@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/character_sheets.gd" id="1"]
+
+[node name="CharacterSheetsIdleScenario" type="Node"]
+script = ExtResource("1")
+grant_pending_levels = false

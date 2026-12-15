@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/loot/item_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hush_powder"
+display_name = "Hush Powder"
+short_name = "Hush"
+kind = 1
+summary = "One use: interrupts every cast nearby."
+radius = 320.0
+amount = 1.0

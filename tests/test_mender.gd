@@ -141,6 +141,8 @@ func _test_mender_damage_multiplier() -> void:
 	main.player.set_aim_direction(Vector2.RIGHT)
 	var enemy := main.get_node("Enemies").get_child(0)
 	enemy.set_physics_process(false)
+	# The first room's enemies arrive with spawn grace, which ignores damage.
+	enemy.spawn_grace = 0.0
 	enemy.position = main.player.position + Vector2(50.0, 0.0)
 	main.player._swing_melee(WeaponCatalog.get_weapon(&"mace"))
 	_expect(enemy.health == 30.0, "25 base damage becomes 20 with Mace")

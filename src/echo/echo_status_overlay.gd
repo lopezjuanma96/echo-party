@@ -109,9 +109,14 @@ func _draw_intent_line() -> void:
 	var end := to_local(target.global_position)
 	if end.length() < 24.0:
 		return
+	# Keep the centreline clear for the aim marker and incoming Slinger fire.
+	var axis := end.normalized()
+	var offset := axis.orthogonal() * 6.0
+	var start := axis * minf(16.0, end.length() * 0.25) + offset
+	end += offset - axis * minf(10.0, end.length() * 0.25)
 	var color: Color = INTENT_STYLES[intent]["color"]
-	draw_line(Vector2.ZERO, end, Color(BACKING_COLOR, 0.4), LINE_WIDTH + 2.0)
-	draw_line(Vector2.ZERO, end, Color(color, 0.9), LINE_WIDTH)
+	draw_line(start, end, Color(BACKING_COLOR, 0.4), LINE_WIDTH + 2.0)
+	draw_line(start, end, Color(color, 0.9), LINE_WIDTH)
 	draw_circle(end, 4.0, Color(color, 0.9))
 
 
@@ -119,45 +124,50 @@ func _draw_intent_glyph() -> void:
 	var intent := echo.get_display_intent()
 	if not INTENT_STYLES.has(intent):
 		return
-	var style: Dictionary = INTENT_STYLES[intent]
-	var color: Color = style["color"]
-	var center := GLYPH_CENTER
-	draw_circle(center, 8.0, BACKING_COLOR)
+	draw_circle(GLYPH_CENTER, 8.0, BACKING_COLOR)
 	var toward := Vector2.RIGHT
 	var target := echo.get_display_target()
 	if target != null:
 		toward = (target.global_position - echo.global_position).normalized()
 	elif not echo.aim_direction.is_zero_approx():
 		toward = echo.aim_direction
+	draw_glyph(self, GLYPH_CENTER, intent, toward)
+
+
+static func draw_glyph(canvas: CanvasItem, center: Vector2, intent: StringName, toward: Vector2) -> void:
+	if not INTENT_STYLES.has(intent):
+		return
+	var style: Dictionary = INTENT_STYLES[intent]
+	var color: Color = style["color"]
 	match style["glyph"]:
 		&"cross":
-			draw_line(center + Vector2(-4, -4), center + Vector2(4, 4), color, 2.0)
-			draw_line(center + Vector2(-4, 4), center + Vector2(4, -4), color, 2.0)
+			canvas.draw_line(center + Vector2(-4, -4), center + Vector2(4, 4), color, 2.0)
+			canvas.draw_line(center + Vector2(-4, 4), center + Vector2(4, -4), color, 2.0)
 		&"chevron_toward":
-			_draw_chevron(center, toward, color)
+			_draw_chevron(canvas, center, toward, color)
 		&"chevron_away":
-			_draw_chevron(center, -toward, color)
+			_draw_chevron(canvas, center, -toward, color)
 		&"bars":
-			draw_line(center + Vector2(-2.5, -4), center + Vector2(-2.5, 4), color, 2.0)
-			draw_line(center + Vector2(2.5, -4), center + Vector2(2.5, 4), color, 2.0)
+			canvas.draw_line(center + Vector2(-2.5, -4), center + Vector2(-2.5, 4), color, 2.0)
+			canvas.draw_line(center + Vector2(2.5, -4), center + Vector2(2.5, 4), color, 2.0)
 		&"dots":
 			for x in [-4.0, 0.0, 4.0]:
-				draw_circle(center + Vector2(x, 0), 1.3, color)
+				canvas.draw_circle(center + Vector2(x, 0), 1.3, color)
 		&"ring_dot":
-			draw_arc(center, 4.5, 0.0, TAU, 16, color, 1.5)
-			draw_circle(center, 1.3, color)
+			canvas.draw_arc(center, 4.5, 0.0, TAU, 16, color, 1.5)
+			canvas.draw_circle(center, 1.3, color)
 		&"plus":
-			draw_line(center + Vector2(-4, 0), center + Vector2(4, 0), color, 2.0)
-			draw_line(center + Vector2(0, -4), center + Vector2(0, 4), color, 2.0)
+			canvas.draw_line(center + Vector2(-4, 0), center + Vector2(4, 0), color, 2.0)
+			canvas.draw_line(center + Vector2(0, -4), center + Vector2(0, 4), color, 2.0)
 		&"zigzag":
 			var zigzag := PackedVector2Array([
 				center + Vector2(-5, 3), center + Vector2(-2, -3), center + Vector2(1, 3),
 				center + Vector2(5, -3),
 			])
-			draw_polyline(zigzag, color, 2.0)
+			canvas.draw_polyline(zigzag, color, 2.0)
 
 
-func _draw_chevron(center: Vector2, direction: Vector2, color: Color) -> void:
+static func _draw_chevron(canvas: CanvasItem, center: Vector2, direction: Vector2, color: Color) -> void:
 	var side := direction.orthogonal()
 	var tip := center + direction * 4.0
 	var points := PackedVector2Array([
@@ -165,4 +175,4 @@ func _draw_chevron(center: Vector2, direction: Vector2, color: Color) -> void:
 		tip,
 		center - direction * 3.0 - side * 4.0,
 	])
-	draw_polyline(points, color, 2.0)
+	canvas.draw_polyline(points, color, 2.0)

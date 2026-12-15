@@ -9,6 +9,7 @@ extends Node2D
 const FINAL_OUTLINE_COLOR := Color("40040c")
 const FINAL_OUTLINE_WIDTH := 4.0
 
+var hex_field := false
 var radius := 88.0
 var fill_color := Color("db1a21")
 var progress := 0.0
@@ -21,7 +22,8 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-func show_area(area_radius: float, color: Color) -> void:
+func show_area(area_radius: float, color: Color, is_hex := false) -> void:
+	hex_field = is_hex
 	radius = area_radius
 	fill_color = color
 	progress = 0.0
@@ -47,7 +49,29 @@ func clear() -> void:
 func _draw() -> void:
 	if not active:
 		return
-	var alpha := lerpf(0.15, 0.55, progress)
-	draw_circle(Vector2.ZERO, radius, Color(fill_color, alpha))
+	# The outer edge never moves. An inner front grows from the locked centre.
+	PixelFX.ring(self, radius * 0.5, radius, Color(fill_color, 0.14))
+	var front := snappedf(radius * progress, 2.0)
+	PixelFX.ring(self, front * 0.5, front, Color(fill_color, 0.28))
+	var edge := Color("812567") if hex_field else Color("a12543")
+	var accent := Color("ff87cd") if hex_field else Color("ff8471")
+	PixelFX.ring(self, radius - 2, 4.0, edge)
+	PixelFX.ring(self, radius - 5, 2.0, accent)
+	var count := 6 if hex_field else 4
+	for i in count:
+		var axis := Vector2.from_angle(i * TAU / count)
+		var point := (axis * (radius - 8)).snapped(Vector2(2, 2))
+		if hex_field:
+			# Six floating lozenges echo the caster's shell.
+			for y in range(-6, 7, 2):
+				var half := 8 - absi(y)
+				draw_rect(Rect2(point + Vector2(-half, y), Vector2(half * 2, 2)), edge)
+			draw_rect(Rect2(point - Vector2(2, 2), Vector2(4, 6)), accent)
+		else:
+			# Four blunt teeth point inward around a slam.
+			for j in range(4):
+				var tip := point - axis * (j * 2)
+				var span := axis.orthogonal() * (10 - 2 * j)
+				draw_line(tip - span, tip + span, edge, 2.0)
 	if outline_active:
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, FINAL_OUTLINE_COLOR, FINAL_OUTLINE_WIDTH, true)
+		PixelFX.ring(self, radius, FINAL_OUTLINE_WIDTH, FINAL_OUTLINE_COLOR)

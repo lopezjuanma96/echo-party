@@ -42,7 +42,61 @@ spawn selection, per-enemy seeds, and the level-gated variant table. Variant
 choice draws from a separate seeded type stream, so the position stream does
 not change when types are added. `Main` sets the spawner's `threat_level` from
 the active hero's level and consumes its one-shot XP signal, but does not own
-enemy lifecycle or random placement.
+enemy lifecycle or random placement. The one thing it adds is the open arena's
+growth: `ArenaPressure` (pure) turns arena time into extra population, and
+`Main._update_arena_pressure` raises the spawner's target by that much while no
+Trial is warning or active.
+
+`RoomCatalog` holds static room data keyed by stable ID (kind, entry, exit,
+obstacle rects, waves) and the ordered tiers; `build_sequence(seed)` picks one
+room per tier with a local seeded generator. `get_obstacles(room_id)` is the
+single source of pillar geometry: the arena node builds one layer-1
+`StaticBody2D` from it (rebuilt on every room change), exposes the same rects
+as `pillar_rects`, and draws the pillar art inside them below ground telegraphs.
+`Main` creates a child `RoomRunner` to manage the current room. It empties the
+spawner, hands the arena node its geometry, and then either spawns authored
+waves or fills the open arena.
+Each step it spawns due waves, marks a cleared combat room (or the Trial room
+once the director is cleared), and emits `exit_reached` while the hero stands
+in the open door. `allows_trial()` is true only for the `trial` kind and, for
+fixtures, the `arena` kind, and `Main` asks the director to trigger only then.
+Room enemies go through `EnemySpawner.spawn_authored`, so naming, XP, and focus
+work as in the arena, but their seeds come from the runner's generator
+(`run_seed + index × 104729`) and the spawner's streams are not consumed.
+`RoomRunner.slide_around_pillars` puts room enemies and echoes in Godot's
+floating motion mode with no minimum slide angle; the default mode stops a body
+that meets a face within 15 degrees of head-on. The
+spawner's target population is zero outside the open arena; `Main` zeroes it
+before the spawner enters the tree.
+
+`Main` owns the transition. It handles `exit_reached` deferred, ignores it
+while paused, while a choice is open, or during a defeat transition, then
+frees transient combat nodes, places the hero at the entry, enters the next
+room, calls `PartyCommander.arrive`, applies the room's entry heal, and runs
+the Trial trigger so the warning starts on arrival. A death resets the runner, and
+`_begin_run` enters the first room with the new hero number's seed. A restored
+pending resolution enters no room until Start. Nothing about rooms is saved.
+
+Run loot keeps data, rules, and presentation apart. `ItemDefinition` resources
+under `src/loot/items/` hold each item's stable ID and numbers, resolved by
+`ItemCatalog`. `LootTable.offer(run_seed, tier)` rotates each pool by the run
+seed and draws no random numbers, so it moves no room, enemy, or Trial roll. `RunLoadout` (domain) is the pure two-slot state. `HeroActor` owns one,
+applies charm effects in its attack paths, and reports them with `charm_fired`:
+`charm_hit_interrupts` runs before each direct hit's damage and
+`charm_after_attack` once per attack with the enemies hit directly. `Bolt`
+carries its firing hero so ranged hits reach the same rules. Salve targets are
+the other `friendly_actors`, chosen by health fraction then node name. Echoes run
+that code with an empty loadout. `HeroActor.use_item` applies a consumable,
+spends it only if it had an effect, and reports `item_used` or `item_refused`.
+`Player` alone calls it, from the `use_item` action defined in `project.godot`,
+under the same combat-input suppression as attacks. `Main` alone gives the hero loot: it creates a
+`LootPickup` per offered item when `room_cleared` fires for a combat room,
+frees them on room change, death, new run, and scenario setup, and shows the
+held charm and item. A pickup only measures distance and time, so it needs no physics
+body and freezes with the tree. `PartyNeeds` knows nothing of loot: `Main`
+only appends the held charm's name to an uncovered chip whose need matches its
+`assists_need`, and leaves out the echo-only Salve Knot when no echo lives. `SaveDocument` never sees loot, and
+`_mcp_state()["loot"]` exposes the slots and pickups.
 
 Enemy variants extend `EnemyActor`. `EnemyCatalog` maps stable enemy IDs to
 scenes. `EnemyTargeting` provides deterministic friendly-target queries over
@@ -90,22 +144,26 @@ Ownership is split deliberately:
   encounter, frees its enemies, restores spawning, and re-arms.
 
 `Main` asks the director to trigger, supplies the party's job IDs in slot order,
-and renders the Trial panel, banner, level-3 modal annotations, and report from
+and renders the Trial panel, banner, level-3 sheet annotations, and report from
 director state and `report_ready`. `EncounterCatalog.trial_for_hero(n)` selects
 `bell_court` for odd persisted hero numbers and `slinger_gallery` for even ones.
 `Main` applies this after loading progress and after incrementing the hero number
 on death, before opening or restoring resolution, so the roster's Next Trial and
 coverage describe the next run. The panel behind resolution excludes the fallen
-hero's job. Failed reports retain the old encounter ID. Both Trials trigger at
-the active hero's level 5 once choices are answered; echo levels do not trigger
-them. An explicit scenario `encounter_id` overrides rotation; an empty one shows
-the rotated Trial for planning but disarms automatic triggering. Clear counts
+hero's job. Failed reports retain the old encounter ID. Both Trials trigger in
+the Trial room at the active hero's level 5 once choices are answered; echo
+levels do not trigger them. An explicit scenario `encounter_id` overrides
+rotation; an empty one shows the rotated Trial for planning and, in an
+open-arena fixture, disarms automatic triggering. Clear counts
 remain keyed by Trial ID, with their sum driving capacity unlocks.
 
 Scenario scenes under `tests/scenarios/` are deterministic playtest fixtures.
 They set up jobs, levels, starting health, enemy population, debug enemy
 spawns, starting echo levels, and bonus XP that opens the level-up and
-extension modals at once, and they register a scenario-only frame-capture action.
+extension choices at once, and they register a scenario-only frame-capture action.
+`room_id` picks the starting room and `clear_room` empties it and opens its
+door; `charm_id` and `item_id` give the hero loot; a fixture that overrides
+anything without naming a room starts in the open arena.
 They use memory-only storage unless `save_slot` selects
 `user://playtest_saves/<slot>.json`; `reset_save` removes that slot before
 `Main` loads it. They are not part of the shipped game flow.
@@ -120,7 +178,8 @@ dodge behavior. Echo code adds the deterministic tactical policy
 spawn-order ties, range-aware weapon choice, approach/retreat, and exposed
 intent). It reuses the same attack semantics rather than implementing parallel
 weapon behavior. Each echo owns fresh runtime `HeroProgression`, receives the
-same full XP reward as the active hero and every living slot mate, and applies
+share of each kill's XP given by `ExperienceRules` (the hero gets all of it,
+each living echo `ECHO_XP_RATE` of it, both faded by their own level), and applies
 the corresponding ordered choice from its `HeroRecord` when it reaches that
 level. The record remains immutable. XP is never capped: levels covered by the
 record replay its choices, and levels past it become pending extension levels
@@ -156,8 +215,23 @@ anything into the current run.
 
 Choice flow: `_pending_choice_subjects()` orders the open choices (hero, then
 each living echo by slot, each with its next unchosen level) and
-`_show_next_choice_if_needed()` presents the first through the shared modal,
-pausing the tree. An echo choice goes through `_apply_echo_extension`, which
+`_pending_choice_count()` counts every unchosen level. XP never opens anything:
+`Main` refreshes a `LevelUpIndicator` (count, echo marker and shortcut or lock) and the
+player opens the character sheets with the `level_up` action, whether or not a choice waits, read by a `LevelUpHotkey`
+child that keeps working while the tree is paused (it also closes the sheets with
+`Esc`, Start or `B`). `open_level_up()` / `close_level_up()` / `toggle_level_up()`
+gate on `LevelUpPolicy.can_open_sheets` (pure: only the pause menu, roster screen,
+defeat transition or already being open block it). Spending is a separate gate,
+`LevelUpPolicy.can_choose` / `Main.can_spend_level_up()` (pending choice plus the optional
+"no enemies alive" rule, off by default, `Main.level_up_requires_clear`); when it
+is false the sheets still open but their buttons are disabled.
+`_present_sheets()` pauses the tree and presents the
+live party through `CharacterSheets`. Each `CharacterSheet` is a snapshot and
+requests an option by slot and displayed level. `_apply_pending_choice` validates
+that pair against the queue, applies one choice and refreshes the sheets in place (they stay
+open, up to date, when the queue empties). Calls with only an option use the queue
+head and never open the panel (the matrices use this path). The exit door and the pause menu ignore pending choices and
+only an open panel blocks them; the Trial trigger still requires none pending. An echo choice goes through `_apply_echo_extension`, which
 calls `EchoActor.apply_extension_choice`, then `Roster.replace_record` with the
 new record and refreshes `EchoActor.hero_record`; the roster changes in memory
 at once and is written at the next save point. A defeated echo or a defeated
@@ -193,10 +267,14 @@ digit. The overlays and HUD only read echo state (`get_display_intent`,
 
 ### Persistence
 
-`SaveDocument` is the strict schema-v1 model for the hero counter, unlocks,
+`SaveDocument` is the strict schema-v2 model for the hero counter, unlocks,
 Trial clear counts, slot-ordered roster and memorial records, and an optional
 pending resolution with its Anchor count. `SaveMigrations` applies the
-dictionary-only version chain and rejects missing or newer versions.
+dictionary-only version chain and rejects missing or newer versions. Version 2
+replaced the flat 100 XP per level with the curve in `HeroProgression`: the
+1-to-2 step keeps every record's level and choices and rewrites its stored
+experience, and `SaveStore` keeps the old file beside the save as `<path>.v1`
+the first time it migrates one.
 `SaveStore` owns injected-path file I/O, deterministic JSON, atomic replacement,
 corrupt-file backups, and read-only handling for newer saves. An empty path is
 memory-only. Run state, settings, and Anchors outside a pending resolution are
@@ -218,6 +296,13 @@ toast, and saves. `_mcp_state()` exposes plain-typed save path/status/read-only
 state, unlock strings, clear counts, the next hero number, and `pending_saved`.
 Tests use memory-only Main instances or `user://test_saves/` paths and remove
 their files; scenarios use only their explicit playtest slots.
+
+`HeroProgression` owns the XP curve (`xp_to_next`, `xp_to_reach`,
+`level_for_experience`), and level is always derived from stored experience, so a
+curve change is a save migration. `ExperienceRules` is pure: it fades kill XP
+by the recipient's level and applies the echo rate, and `Main` calls it when an
+enemy is defeated. Scenarios and tests that need an exact level use
+`Main.debug_grant_experience`.
 
 ## Build History Shape
 

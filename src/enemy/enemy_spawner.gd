@@ -46,8 +46,7 @@ var _spawn_sequence := 0
 func _ready() -> void:
 	random.seed = simulation_seed
 	type_random.seed = simulation_seed ^ 0x5eed
-	while get_child_count() < target_population:
-		_spawn_enemy()
+	fill_population()
 
 
 func _process(delta: float) -> void:
@@ -74,6 +73,30 @@ func set_population(population: int) -> void:
 	var maximum_pending := maxi(target_population - _get_alive_enemy_count(), 0)
 	while _pending_respawns.size() > maximum_pending:
 		_pending_respawns.pop_back()
+
+
+## Spawns up to the target at once; a Skitter pack may overshoot it.
+func fill_population() -> void:
+	while get_child_count() < target_population:
+		_spawn_enemy()
+
+
+## Removes every enemy immediately, with no XP and no pending replacements.
+func clear_enemies() -> void:
+	for child in get_children():
+		child.free()
+	_pending_respawns.clear()
+
+
+## One authored room enemy. It takes the caller's seed, so the spawner's own
+## random streams are not consumed.
+func spawn_authored(
+	enemy_id: StringName,
+	spawn_position: Vector2,
+	enemy_seed: int,
+	grace: float
+) -> EnemyActor:
+	return _spawn_enemy_of_type(enemy_id, spawn_position, enemy_seed, grace)
 
 
 func _spawn_enemy() -> Node2D:
@@ -112,7 +135,14 @@ func _choose_enemy_id() -> StringName:
 	return &"drifter"
 
 
-func _spawn_enemy_of_type(enemy_id: StringName, spawn_position: Vector2) -> EnemyActor:
+## A negative seed draws from the spawner's stream; a negative grace keeps the
+## enemy scene's own spawn grace.
+func _spawn_enemy_of_type(
+	enemy_id: StringName,
+	spawn_position: Vector2,
+	enemy_seed: int = -1,
+	grace: float = -1.0
+) -> EnemyActor:
 	var scene := enemy_scene if enemy_id == &"drifter" else EnemyCatalog.get_scene(enemy_id)
 	if scene == null:
 		return null
@@ -123,7 +153,9 @@ func _spawn_enemy_of_type(enemy_id: StringName, spawn_position: Vector2) -> Enem
 	enemy.name = "Enemy%d" % _spawn_sequence
 	enemy.stable_spawn_order = _spawn_sequence
 	enemy.position = spawn_position
-	enemy.set_simulation_seed(random.randi())
+	enemy.set_simulation_seed(random.randi() if enemy_seed < 0 else enemy_seed)
+	if grace >= 0.0:
+		enemy.spawn_grace = grace
 	enemy.defeated.connect(_on_enemy_defeated)
 	add_child(enemy)
 	return enemy
@@ -162,6 +194,10 @@ func _safest_fallback_position() -> Vector2:
 		if corner.distance_squared_to(player.position) > safest.distance_squared_to(player.position):
 			safest = corner
 	return safest
+
+
+func get_alive_enemy_count() -> int:
+	return _get_alive_enemy_count()
 
 
 func get_pending_respawn_count() -> int:

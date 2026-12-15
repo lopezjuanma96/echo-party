@@ -184,9 +184,16 @@ func _test_full_experience_sharing() -> void:
 	main._on_enemy_defeated(400)
 	_expect(
 		main.progression.experience == 400
-		and main.echoes[0].progression.experience == 400
-		and main.echoes[1].progression.experience == 400,
-		"one kill grants its full reward once to the hero and both echoes"
+		and main.echoes[0].progression.experience == 200
+		and main.echoes[1].progression.experience == 200,
+		"one kill pays the hero in full and each echo ECHO_XP_RATE of it, once"
+	)
+	main.debug_grant_experience(100)
+	_expect(
+		main.progression.experience == 500
+		and main.echoes[0].progression.experience == 300
+		and main.echoes[1].progression.experience == 300,
+		"the exact grant used by scenarios skips the echo rate"
 	)
 	main.free()
 	paused = false
@@ -210,7 +217,7 @@ func _test_per_slot_defeat_and_experience() -> void:
 	main._on_enemy_defeated(400)
 	_expect(
 		main.progression.experience == 400
-		and main.echoes[1].progression.experience == 400,
+		and main.echoes[1].progression.experience == 200,
 		"a defeated echo stops receiving XP while the hero and living echo continue"
 	)
 	main.free()
@@ -342,16 +349,14 @@ func _test_two_row_hud_layout() -> void:
 	current_scene = main
 	await process_frame
 	await process_frame
-	var instructions := main.get_node("HUD/Instructions") as Control
+	var health := main.get_node("HUD/Health") as Control
 	var run_status := main.get_node("HUD/RunStatus") as Control
-	var progression := main.get_node("HUD/Progression") as Control
 	_expect(
-		instructions.get_rect().end.y + 12.0 <= run_status.get_rect().position.y
-		and run_status.get_rect().end.y + 12.0 <= progression.get_rect().position.y
-		and progression.get_rect().end.y <= root.size.y,
-		"two echo rows retain 12 px gaps and keep the left HUD inside 720 px: %s / %s / %s" % [
-			instructions.get_rect(), run_status.get_rect(), progression.get_rect(),
-		]
+		health.get_rect().end.y + 12.0 <= run_status.get_rect().position.y
+		and run_status.get_rect().end.y <= 320.0
+		and run_status.get_rect().end.x <= 390.0
+		and run_status.get_global_rect().encloses(main.echo_2_cooldowns_value.get_global_rect()),
+		"both echo rows fit above the middle of the arena: %s" % [run_status.get_rect()]
 	)
 	_expect(
 		run_status.get_rect().size.y >= run_status.get_combined_minimum_size().y
@@ -360,6 +365,15 @@ func _test_two_row_hud_layout() -> void:
 		and main.echo_2_intent_value.visible
 		and main.echo_2_cooldowns_value.visible,
 		"RunStatus fits both complete echo blocks and shows unlocked slot 2"
+	)
+	var full_height := run_status.size.y
+	main.echoes[1].invulnerability_time_left = 0.0
+	main.echoes[1].take_damage(9999.0)
+	await process_frame
+	await process_frame
+	_expect(
+		run_status.size.y < full_height and main.echo_2_value.text == "Echo 2: Defeated",
+		"a fallen echo keeps its slot label and releases the space used by its details"
 	)
 	current_scene = null
 	main.free()

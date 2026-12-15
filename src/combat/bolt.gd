@@ -10,6 +10,8 @@ var distance_traveled := 0.0
 var interrupts := false
 var splash_radius := 0.0
 var splash_fraction := 0.6
+## The hero who fired, for on-hit charms; may be gone by the time it lands.
+var attacker: HeroActor
 
 @onready var body: Polygon2D = $Body
 
@@ -35,8 +37,11 @@ func launch(
 	color: Color,
 	attack_interrupts: bool = false,
 	area_radius: float = 0.0,
-	area_fraction: float = 0.6
+	area_fraction: float = 0.6,
+	weapon_id: StringName = &"wand",
+	firing_hero: HeroActor = null
 ) -> void:
+	attacker = firing_hero
 	global_position = spawn_position
 	travel_direction = direction.normalized()
 	rotation = travel_direction.angle()
@@ -44,6 +49,15 @@ func launch(
 	move_speed = travel_speed
 	max_distance = travel_distance
 	body.color = color
+	match weapon_id:
+		&"staff":
+			body.polygon = PackedVector2Array([Vector2(-10, 0), Vector2(0, -10), Vector2(10, 0), Vector2(0, 10)])
+			CombatSprite.attach(body, "staff_bolt")
+		&"sling":
+			body.scale = Vector2(0.65, 0.65)
+			CombatSprite.attach(body, "sling_stone")
+		_:
+			CombatSprite.attach(body, "bolt")
 	interrupts = attack_interrupts
 	splash_radius = area_radius
 	splash_fraction = area_fraction
@@ -53,15 +67,24 @@ func _on_body_entered(other: Node2D) -> void:
 	if is_queued_for_deletion():
 		return
 	if other.has_method(&"take_damage"):
-		other.take_damage(damage, interrupts)
+		var direct_interrupts := interrupts
+		var direct_hits: Array[Node2D] = []
+		if other.is_in_group(&"enemies") and is_instance_valid(attacker):
+			if attacker.can_charm_hit(other):
+				direct_hits.append(other)
+			direct_interrupts = attacker.charm_hit_interrupts(other, interrupts)
+		other.take_damage(damage, direct_interrupts)
 		if other.is_in_group(&"enemies"):
 			_splash_damage(other)
+		if not direct_hits.is_empty():
+			attacker.charm_after_attack(direct_hits, damage, splash_radius > 0.0)
 	queue_free()
 
 
 func _splash_damage(hit_enemy: Node2D) -> void:
 	if splash_radius <= 0.0:
 		return
+	HitEffect.spawn(hit_enemy, false, splash_radius)
 	for enemy_node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemy := enemy_node as Node2D
 		if (

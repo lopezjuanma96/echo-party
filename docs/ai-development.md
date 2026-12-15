@@ -33,16 +33,41 @@ to read, what may be edited, and what to report.
 | --- | --- | --- | --- |
 | Coordinator | `claudeAgent` / `claude-opus-5-5` | session default | Scoping, integration, review, validation, docs, user decisions |
 | Designer | `claudeAgent` / `claude-sonnet-5-5` | `effort: high` | Ideas, design specs, implementation slices, explorations |
-| Implementer | `acpRegistry_kimi_cli` / `kimi-code/k3.1-pro` | `thinking: high`, `mode: auto` | Dense GDScript, scenes, and headless tests |
+| Implementer | `claudeAgent` / `claude-sonnet-5-5` | `effort: high` | Dense GDScript, scenes, and headless tests |
+| Fallback implementer | `codex` / `gpt-6.1-sol` | `reasoningEffort: high` | Continuations when the implementer is rate-limited |
 | Playtester | `codex` / `gpt-6-luna` | `reasoningEffort: medium` | Godot MCP runtime checks and selective screenshots |
+| Visual designer | `codex` / `gpt-6.3-astra` | `reasoningEffort: high` | Art direction, sprites, tiles, effects, HUD, and menus |
+| Interface designer | `claudeAgent` / `claude-fable-5-2` | `effort: high` | Fallback for the visual designer; HUD, menus, and character designs |
+| Footage reviewer | `codex` / `gpt-6.3-astra` | `reasoningEffort: high` | Later stage: reviews recorded play sessions (video and audio) |
 
 Notes:
 
-- Kimi's `mode: auto` is Kimi CLI's "Never Ask" mode. Without it the child
-  can stop and wait for approvals that nobody in the parent thread can grant.
-  The Kimi K3.1 subscription is cancelled and lasts until about 2026-11-30.
-  After that, give the implementer role to `claude-sonnet-5-5` or
-  `codex` / `gpt-6.1-sol`.
+- `gpt-6.3-astra` (added 2026-12-14) is strong at game art, models, and
+  interface design, and accepts video and audio input. It is the most
+  expensive model, so it runs out of credits periodically. Give it
+  self-contained slices that end in a commit, so running out loses at most
+  one slice. While it is out, continue game-logic slices with the implementer,
+  and leave its style guide and menus alone. Continue the visual slice with
+  Fable only if the wait is long, and have Fable follow the existing style
+  guide rather than restyle.
+- Visual work runs in its own worktree and branch because it touches the
+  same scenes as gameplay work. The coordinator merges each verified visual
+  slice. Astra cannot use the Godot MCP from a worktree, because the bridge
+  serves the editor on the main checkout. It checks its frames with the
+  movie writer described below.
+- Footage review is for a later stage: the user records a play session with
+  voice and Astra reviews the video and audio. Brief it from
+  `.opencode/skills/playtest-footage-review/SKILL.md`.
+- `claude-fable-5-2` produces high-quality interfaces, especially when it can
+  read design skills, but over-elaborates on general tasks. Call it only for
+  slices about interface quality, interactivity, or character design. Give it
+  a tightly scoped brief: the files it may edit, the design skills to read
+  (for example `.opencode/skills/pixel-art-pipeline/SKILL.md`), and the
+  constraints it must keep, such as nearest-neighbor rendering, asset-free
+  fallbacks, and existing controls. Keep game rules and general
+  implementation with the implementer.
+- Kimi K3.1 was the implementer through M3. Its subscription has lapsed and
+  it is no longer used from T3.
 - Codex reads the project-local `.codex/config.toml`, which exposes only the
   restricted Godot MCP tool allowlist and disables `godot_exec`. The project
   must be trusted in `~/.codex/config.toml` for that file to load.
@@ -76,16 +101,11 @@ Notes:
   then rejected with "another client is already connected". Before each
   playtest, check `ss -tnp | grep 6550`. Stop leftover `godot-mcp` processes
   only once their playtest task has finished.
-- Kimi's plan has a rolling 5-hour usage quota. Through T3's ACP bridge,
-  hitting it never surfaces an error. The task "completes" empty within
-  seconds, or mid-task with a progress sentence as its summary. When a Kimi
-  task ends early or empty:
-  1. Run `kimi -p "Reply with exactly: ok" -m kimi-code/k3.1-pro`. A 429
-     there means the quota is spent.
-  2. Check `git status` and run the tests.
-  3. Then either move the slice to the fallback implementer or send a
-     continuation task that lists what is missing and requires a final
-     report.
+- When a child is cut off by a usage quota or rate limit, it may end early
+  with a progress sentence as its summary. Check `git status`, diff against
+  the last checkpoint, and run the tests. Then send a continuation task that
+  lists what is missing and requires a final report, to the same model once
+  its quota resets or to the fallback implementer.
 - `gpt-6-luna` tends to stop after the first step when a plan needs long
   manual steering, such as walking into enemies to take damage. Give it
   deterministic starting states through scenario scene exports, such as

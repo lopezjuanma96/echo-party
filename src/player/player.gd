@@ -15,8 +15,15 @@ var dodge_cooldown_left := 0.0
 var suppress_combat_input := false
 
 
-func _ready() -> void:
-	super()
+func _process(delta: float) -> void:
+	super(delta)
+	if sprite != null and sprite.visible:
+		if dodge_time_left > 0.0:
+			sprite.roll(dodge_direction, 1.0 - dodge_time_left / dodge_duration)
+		sprite.modulate = Color(1.25, 1.55, 1.8, 0.8) if dodge_time_left > 0.0 else Color.WHITE
+		facing_marker.position = facing * 22.0
+		facing_marker.rotation = facing.angle() + PI / 2.0
+		facing_marker.color = Color("3467d6")
 
 
 func _physics_process(delta: float) -> void:
@@ -54,6 +61,8 @@ func _physics_process(delta: float) -> void:
 			attack_selected_weapon()
 		if Input.is_action_just_pressed(&"ability_1"):
 			use_ability()
+		if Input.is_action_just_pressed(&"use_item"):
+			use_item()
 
 
 func _start_dodge(input_direction: Vector2) -> void:
@@ -82,6 +91,7 @@ func _is_combat_input_pressed() -> bool:
 	return (
 		Input.is_action_pressed(&"basic_attack")
 		or Input.is_action_pressed(&"ability_1")
+		or Input.is_action_pressed(&"use_item")
 		or Input.is_action_pressed(&"weapon_slot_1")
 		or Input.is_action_pressed(&"weapon_slot_2")
 		or Input.is_action_pressed(&"weapon_previous")

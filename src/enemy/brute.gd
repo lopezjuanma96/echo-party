@@ -15,6 +15,14 @@ var state_time_left := 0.0
 var target: Node2D
 
 
+func _sprite_pose() -> int:
+	if state == &"windup":
+		return 6 if state_time_left > WINDUP_DURATION * 0.5 else 7
+	if state == &"recover":
+		return CombatSprite.release_pose(RECOVER_DURATION - state_time_left, 9, 8)
+	return -1
+
+
 func _physics_process(delta: float) -> void:
 	if _advance_spawn_grace(delta):
 		velocity = Vector2.ZERO

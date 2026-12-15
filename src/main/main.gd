@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const QUEUE_HEAD := -2  # Slot -1 identifies the player, slots 0 and above identify echoes.
 const ECHO_SCENE := preload("res://src/echo/echo.tscn")
 const FOCUS_MARKER_SCRIPT := preload("res://src/combat/focus_target_marker.gd")
 const FOCUS_CLICK_RADIUS := 96.0
@@ -8,12 +9,11 @@ const FOCUS_CLICK_RADIUS := 96.0
 ## always means "cooling down".
 const WEAPON_READY_FILL_COLOR := Color(0.72, 0.78, 0.88, 1.0)
 const TRIAL_REPORT_SECONDS := 10.0
-const CHOICE_PROMPT_HERO := "Combat is paused. Choose one permanent build step."
-const CHOICE_PROMPT_ECHO := "Combat is paused. This extends the echo's saved history."
 const RUN_NOTICE_SECONDS := 6.0
 const DEFAULT_SAVE_PATH := "user://echo_party_save.json"
-const TRIAL_CHIP_COVERED_TEXT := Color(0.72, 0.95, 0.8, 1.0)
-const TRIAL_CHIP_UNCOVERED_TEXT := Color(1.0, 0.72, 0.72, 1.0)
+## Rooms are seeded from the persisted hero number, so a run can be replayed.
+const RUN_SEED_BASE := 1000
+const RUN_SEED_STEP := 7919
 const DEFAULT_KEY_BINDINGS := {
 	&"move_left": [KEY_A, KEY_LEFT],
 	&"move_right": [KEY_D, KEY_RIGHT],
@@ -35,31 +35,37 @@ const DEFAULT_MOUSE_BINDINGS := {
 	&"echo_focus": [MOUSE_BUTTON_RIGHT],
 }
 
+@onready var _hud_panels: Array[Control] = [
+	$HUD/Health, $HUD/RunStatus, $HUD/Weapon, $HUD/Trial, $HUD/TrialReport, $HUD/RunNotice, $HUD/LevelUp,
+]
+@onready var _echo_rows: Array[Control] = [$HUD/RunStatus/Content/Echo, $HUD/RunStatus/Content/Echo2]
+@onready var _echo_icons: Array[CourtIcon] = [%EchoPortrait, %Echo2Portrait]
+@onready var _intent_glyphs: Array[Control] = [%EchoGlyph, %Echo2Glyph]
 @onready var player: CharacterBody2D = $Player
-@onready var health_bar: ProgressBar = $HUD/Health/Content/HealthBar
-@onready var health_value: Label = $HUD/Health/Content/HealthValue
-@onready var weapon_value: Label = $HUD/Weapon/Content/WeaponValue
-@onready var weapon_cooldown_value: Label = $HUD/Weapon/Content/WeaponCooldownValue
-@onready var weapon_cooldown_bar: ProgressBar = $HUD/Weapon/Content/WeaponCooldownBar
-@onready var ability_value: Label = $HUD/Weapon/Content/AbilityValue
-@onready var dodge_value: Label = $HUD/Weapon/Content/DodgeValue
-@onready var level_value: Label = $HUD/Progression/Content/LevelValue
-@onready var job_value: Label = $HUD/Progression/Content/JobValue
-@onready var experience_value: Label = $HUD/Progression/Content/ExperienceValue
+@onready var health_bar: ProgressBar = %HealthBar
+@onready var health_value: Label = %HealthValue
+@onready var weapon_value: Label = %WeaponValue
+@onready var weapon_cooldown_value: Label = %WeaponCooldownValue
+@onready var weapon_cooldown_bar: ProgressBar = %WeaponCooldownBar
+@onready var ability_value: Label = %AbilityValue
+@onready var dodge_value: Label = %DodgeValue
+@onready var level_value: Label = %LevelValue
+@onready var job_value: Label = %JobValue
+@onready var experience_value: Label = %ExperienceValue
 @onready var run_value: Label = $HUD/RunStatus/Content/RunValue
-@onready var echo_value: Label = $HUD/RunStatus/Content/EchoValue
-@onready var echo_command_value: Label = $HUD/RunStatus/Content/EchoCommandValue
-@onready var echo_intent_value: Label = $HUD/RunStatus/Content/EchoIntentValue
-@onready var echo_cooldowns_value: Label = $HUD/RunStatus/Content/EchoCooldownsValue
-@onready var echo_2_value: Label = $HUD/RunStatus/Content/Echo2Value
-@onready var echo_2_command_value: Label = $HUD/RunStatus/Content/Echo2CommandValue
-@onready var echo_2_intent_value: Label = $HUD/RunStatus/Content/Echo2IntentValue
-@onready var echo_2_cooldowns_value: Label = $HUD/RunStatus/Content/Echo2CooldownsValue
+@onready var echo_value: Label = %EchoValue
+@onready var echo_command_value: Label = %EchoCommandValue
+@onready var echo_intent_value: Label = %EchoIntentValue
+@onready var echo_cooldowns_value: Label = %EchoCooldownsValue
+@onready var echo_2_value: Label = %Echo2Value
+@onready var echo_2_command_value: Label = %Echo2CommandValue
+@onready var echo_2_intent_value: Label = %Echo2IntentValue
+@onready var echo_2_cooldowns_value: Label = %Echo2CooldownsValue
 @onready var encounter_director: EncounterDirector = $EncounterDirector
 @onready var trial_panel: Control = $HUD/Trial
-@onready var trial_title: Label = $HUD/Trial/Margin/Content/Title
-@onready var trial_chips: HBoxContainer = $HUD/Trial/Margin/Content/Chips
-@onready var trial_status: Label = $HUD/Trial/Margin/Content/Status
+@onready var trial_title: Label = $HUD/Trial/Content/Header/Title
+@onready var trial_chips: HBoxContainer = $HUD/Trial/Content/Chips
+@onready var trial_status: Label = $HUD/Trial/Content/Header/Status
 @onready var trial_banner: Control = $HUD/TrialBanner
 @onready var trial_banner_title: Label = $HUD/TrialBanner/Margin/Content/Title
 @onready var trial_banner_needs: Label = $HUD/TrialBanner/Margin/Content/Needs
@@ -69,13 +75,10 @@ const DEFAULT_MOUSE_BINDINGS := {
 @onready var trial_report_body: Label = $HUD/TrialReport/Margin/Content/Body
 @onready var run_notice: Control = $HUD/RunNotice
 @onready var run_notice_text: Label = $HUD/RunNotice/Margin/Text
+@onready var pause_menu: Control = $HUD/PauseMenu
 @onready var resolution_screen: ResolutionScreen = $HUD/ResolutionScreen
-@onready var choice_modal: Control = $HUD/ChoiceModal
-@onready var choice_title: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Title
-@onready var choice_prompt: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Prompt
-@onready var choice_one_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceOne
-@onready var choice_two_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceTwo
-@onready var choice_three_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceThree
+@onready var choice_modal: CharacterSheets = $HUD/ChoiceModal
+@onready var level_up_indicator: LevelUpIndicator = $HUD/LevelUp
 
 var progression := HeroProgression.new()
 var run_number := 1
@@ -104,9 +107,6 @@ var focus_marker: Node2D:
 		return focus_markers[0] if not focus_markers.is_empty() else null
 var _defeat_transition_pending := false
 var _clear_rewarded_this_run := false
-## The subject the open choice modal is asking about: {} when closed, otherwise
-## {"kind": &"hero"|&"echo", "slot": int (-1 for the hero), "level": int}.
-var _choice_subject := {}
 var _defeated_echo_slots := {}
 var _ability_feedback_time_left := 0.0
 var _weapon_cooling_fill: StyleBox
@@ -120,6 +120,34 @@ var _trial_chip_covered_style: StyleBoxFlat
 var _trial_chip_uncovered_style: StyleBoxFlat
 var _party_cache_key := ""
 var _party_cache_echo_jobs: Array[StringName] = []
+var room_runner: RoomRunner
+## Boot room for fixtures, set before add_child; empty boots the first tier.
+var start_room_id := &""
+## A non-negative value pins the run seed for tests.
+var run_seed_override := -1
+var _arena_population := -1
+var _loot_pickups: Array[LootPickup] = []
+var _loot_charm_label: Label
+var _loot_item_label: Label
+var _loot_callout: LootCallout
+## Level-ups wait in a queue until the player spends them on the character
+## sheets, which open any time. True makes spending wait until no enemy is alive
+## (see `LevelUpPolicy`); the sheets still open for viewing.
+var level_up_requires_clear := LevelUpPolicy.REQUIRE_CLEAR_DEFAULT
+var _level_up_hotkey: LevelUpHotkey
+## Open-arena time this run and the extra enemies `ArenaPressure` has added to the
+## spawner's population for it.
+var _arena_seconds := 0.0
+var _arena_extra := 0
+
+
+## Nothing spawns until a room is chosen; the open arena restores the target.
+func _enter_tree() -> void:
+	if _arena_population >= 0:
+		return
+	var spawner := get_node("Enemies") as EnemySpawner
+	_arena_population = spawner.target_population
+	spawner.target_population = 0
 
 
 func _ready() -> void:
@@ -127,12 +155,31 @@ func _ready() -> void:
 	_weapon_ready_fill = _weapon_cooling_fill.duplicate() as StyleBoxFlat
 	_weapon_ready_fill.bg_color = WEAPON_READY_FILL_COLOR
 	_setup_default_bindings()
-	_setup_choice_shortcuts()
-	_trial_chip_covered_style = _make_trial_chip_style(Color(0.1, 0.28, 0.18, 0.9), Color(0.36, 0.85, 0.54, 1.0))
-	_trial_chip_uncovered_style = _make_trial_chip_style(Color(0.3, 0.1, 0.12, 0.9), Color(0.9, 0.35, 0.35, 1.0))
+	choice_modal.chosen.connect(_apply_pending_choice)
+	choice_modal.close_requested.connect(close_level_up)
+	for panel in _hud_panels:
+		panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	# Top-level containers grow to fit, but need to shrink again after a
+	# defeat removes echo details or a new Novice loses Mend.
+	for panel: Control in [$HUD/RunStatus, $HUD/Weapon]:
+		panel.custom_minimum_size.x = panel.size.x
+		panel.minimum_size_changed.connect(panel.reset_size)
+	for slot in _intent_glyphs.size():
+		_intent_glyphs[slot].draw.connect(_draw_hud_intent.bind(slot))
+	_trial_chip_covered_style = _make_trial_chip_style(Color("153347"), Color("188c9b"))
+	_trial_chip_uncovered_style = _make_trial_chip_style(Color("391e38"), Color("a12543"))
+	pause_menu.resume_requested.connect(_resume_run)
+	pause_menu.exit_requested.connect(_quit_run)
 	resolution_screen.resolved.connect(_on_resolution_resolved)
+	_level_up_hotkey = LevelUpHotkey.new()
+	_level_up_hotkey.panel = choice_modal
+	_level_up_hotkey.toggle_requested.connect(toggle_level_up)
+	_level_up_hotkey.close_requested.connect(close_level_up)
+	add_child(_level_up_hotkey)
 	_load_progress()
 	_apply_trial_rotation()
+	_setup_rooms()
+	_setup_loot()
 	player.apply_progression(progression, true)
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -143,7 +190,9 @@ func _ready() -> void:
 	if document.pending:
 		_restore_pending_resolution()
 	else:
+		_enter_first_room(start_room_id)
 		_spawn_party()
+		_update_run_hud()
 
 
 func _load_progress() -> void:
@@ -215,17 +264,59 @@ func _process(delta: float) -> void:
 	_ability_feedback_time_left = maxf(_ability_feedback_time_left - delta, 0.0)
 	_update_weapon_cooldown_hud()
 	_update_ability_hud()
+	_update_loot_hud()
 	_update_run_hud()
+	_update_level_up_indicator()
+	_update_arena_pressure(delta)
 	_update_encounter(delta)
 	_update_run_notice(delta)
+	_update_hud_opacity(delta)
 	for slot in focus_markers.size():
 		var marker := focus_markers[slot]
 		var current_echo := echoes[slot] if slot < echoes.size() else null
 		marker.target = current_echo.focused_target if is_instance_valid(current_echo) else null
 
 
+func _pause_blocked() -> bool:
+	return (
+		_defeat_transition_pending or resolution_screen.visible or choice_modal.visible
+		or encounter_director.state == EncounterDirector.STATE_WARNING
+	)
+
+
+func _pause_run() -> void:
+	if get_tree().paused or _pause_blocked():
+		return
+	get_tree().paused = true
+	pause_menu.present()
+
+
+func _resume_run() -> void:
+	if not pause_menu.visible or _pause_blocked():
+		return
+	pause_menu.hide()
+	player.suppress_combat_input_until_released()
+	get_tree().paused = false
+
+
+func _quit_run(to_title: bool) -> void:
+	if not pause_menu.visible or _pause_blocked():
+		return
+	# Abandon the in-memory run exactly like closing the game. Neither exit
+	# path writes the document or starts a defeat transition.
+	pause_menu.hide()
+	get_tree().paused = false
+	if to_title:
+		get_tree().change_scene_to_file("res://src/ui/title_screen.tscn")
+	else:
+		get_tree().quit()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"address_previous"):
+	if event.is_action_pressed(&"pause"):
+		get_viewport().set_input_as_handled()
+		_pause_run()
+	elif event.is_action_pressed(&"address_previous"):
 		party_commander.cycle_address(-1, roster.party.size())
 		_update_run_hud()
 		get_viewport().set_input_as_handled()
@@ -273,6 +364,33 @@ func command_echo_focus_at(world_position: Vector2) -> int:
 	return accepted
 
 
+## Keep the arena readable when the camera stops at a wall or an enemy
+## moves under a panel. Canvas transforms include camera smoothing.
+func _update_hud_opacity(delta: float) -> void:
+	var actors := get_tree().get_nodes_in_group(&"enemies")
+	actors.append_array(get_tree().get_nodes_in_group(&"friendly_actors"))
+	var positions := PackedVector2Array()
+	for actor: Node2D in actors:
+		positions.append(actor.get_global_transform_with_canvas().origin)
+	for panel in _hud_panels:
+		if not panel.visible:
+			continue
+		var bounds := panel.get_global_rect().grow(24.0)
+		var alpha := 1.0
+		for point in positions:
+			if bounds.has_point(point):
+				alpha = 0.24
+				break
+		panel.modulate.a = move_toward(panel.modulate.a, alpha, delta * 8.0)
+
+
+func _draw_hud_intent(slot: int) -> void:
+	if slot >= echoes.size() or not is_instance_valid(echoes[slot]):
+		return
+	var glyph := _intent_glyphs[slot]
+	EchoStatusOverlay.draw_glyph(glyph, glyph.size * 0.5, echoes[slot].get_display_intent(), Vector2.RIGHT)
+
+
 func _update_weapon_cooldown_hud() -> void:
 	var cooldown := float(player.attack_cooldowns.get(player.selected_weapon_id, 0.0))
 	weapon_cooldown_value.text = "Ready" if cooldown <= 0.0 else "Cooldown %.1fs" % cooldown
@@ -284,12 +402,15 @@ func _update_weapon_cooldown_hud() -> void:
 			&"fill",
 			_weapon_ready_fill if weapon_ready else _weapon_cooling_fill
 		)
+	%DodgeBar.value = 1.0 - player.dodge_cooldown_left / maxf(player.dodge_cooldown, 0.001)
 	dodge_value.text = "[Space] Dodge — %s" % HeroActor.format_cooldown(player.dodge_cooldown_left)
 
 
 func _update_ability_hud() -> void:
 	var ability := AbilityCatalog.get_ability(player.ability_id) as AbilityDefinition
+	$HUD/Weapon/Content/Ability.visible = ability != null
 	ability_value.visible = ability != null
+	%AbilityBar.value = 1.0 - player.get_ability_cooldown_fraction()
 	if ability == null or _ability_feedback_time_left > 0.0:
 		return
 	var status := "Ready"
@@ -330,14 +451,13 @@ func _setup_default_bindings() -> void:
 func _on_player_health_changed(current_health: float, maximum_health: float) -> void:
 	health_bar.max_value = maximum_health
 	health_bar.value = current_health
-	health_value.text = "%d / %d" % [current_health, maximum_health]
+	health_value.text = "%d / %d HP" % [current_health, maximum_health]
 
 
 func _on_player_defeated() -> void:
 	if _defeat_transition_pending:
 		return
 	_defeat_transition_pending = true
-	_choice_subject = {}
 	choice_modal.hide()
 	get_tree().paused = false
 	call_deferred(&"_start_next_run")
@@ -349,7 +469,6 @@ func _on_player_defeated() -> void:
 func _start_next_run() -> void:
 	if resolution_screen.visible:
 		return
-	_choice_subject = {}
 	choice_modal.hide()
 	get_tree().paused = false
 	var fallen_number := run_number
@@ -360,9 +479,12 @@ func _start_next_run() -> void:
 	))
 	var fallen_summary := _fallen_summary(fallen_number, offered)
 	_clear_transient_combat()
+	_clear_loot()
+	player.clear_loot()
 	trial_report.hide()
 	# Before the party is freed, so a failed court still reports whether it lived.
 	encounter_director.reset_for_new_run()
+	room_runner.reset()
 	_clear_party()
 	run_number += 1
 	_apply_trial_rotation()
@@ -426,8 +548,10 @@ func _begin_run() -> void:
 	progression = HeroProgression.new()
 	_defeated_echo_slots.clear()
 	party_commander.address = PartyCommander.ADDRESS_ALL
+	_clear_loot()
 	player.reset_for_new_run(Vector2.ZERO)
 	player.suppress_combat_input_until_released()
+	_enter_first_room()
 	_spawn_party()
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -435,6 +559,252 @@ func _begin_run() -> void:
 	_update_run_hud()
 	_update_trial_hud()
 	_defeat_transition_pending = false
+
+
+func _setup_rooms() -> void:
+	room_runner = RoomRunner.new()
+	room_runner.name = "RoomRunner"
+	room_runner.spawner = get_node("Enemies") as EnemySpawner
+	room_runner.arena = get_node("Arena") as Node2D
+	room_runner.hero = player as HeroActor
+	room_runner.director = encounter_director
+	room_runner.arena_population = _arena_population
+	room_runner.exit_reached.connect(_on_room_exit_reached, CONNECT_DEFERRED)
+	add_child(room_runner)
+
+
+func _run_seed() -> int:
+	if run_seed_override >= 0:
+		return run_seed_override
+	return RUN_SEED_BASE + run_number * RUN_SEED_STEP
+
+
+## Starts a run's room sequence, or a fixture's chosen room.
+func _enter_first_room(room_id: StringName = &"") -> void:
+	var run_seed := _run_seed()
+	var first_id := room_id if not room_id.is_empty() else RoomCatalog.build_sequence(run_seed)[0]
+	_enter_room(first_id, run_seed, RoomCatalog.get_tier(first_id))
+
+
+func _enter_room(room_id: StringName, run_seed: int, index: int) -> void:
+	_arena_seconds = 0.0
+	_arena_extra = 0
+	player.position = RoomCatalog.get_entry(room_id)
+	player.velocity = Vector2.ZERO
+	player.dodge_time_left = 0.0
+	(player.get_node("Camera2D") as Camera2D).reset_smoothing()
+	room_runner.enter(room_id, run_seed, index)
+
+
+## Beyond the Trial the crowd grows (see `ArenaPressure`). It only adds to a
+## population that is live: a fixture that set the arena to zero stays empty, and
+## the Trial, which parks the spawner at zero, is never touched.
+func _update_arena_pressure(delta: float) -> void:
+	if (
+		_defeat_transition_pending
+		or room_runner == null
+		or RoomCatalog.get_kind(room_runner.room_id) != RoomCatalog.KIND_ARENA
+		or encounter_director.state == EncounterDirector.STATE_WARNING
+		or encounter_director.state == EncounterDirector.STATE_ACTIVE
+	):
+		return
+	var spawner := get_node("Enemies") as EnemySpawner
+	if spawner.target_population <= 0:
+		return
+	_arena_seconds += delta
+	var extra := ArenaPressure.extra_enemies(room_runner.arena_population, _arena_seconds)
+	if extra != _arena_extra:
+		spawner.set_population(spawner.target_population + extra - _arena_extra)
+		_arena_extra = extra
+
+
+func _on_room_exit_reached() -> void:
+	# Deferred, and several physics steps can queue it: check the door again.
+	if (
+		get_tree().paused
+		or _defeat_transition_pending
+		or not room_runner.is_hero_at_exit()
+	):
+		return
+	_clear_transient_combat()
+	_clear_loot()
+	var next_id := room_runner.get_next_room_id()
+	_enter_room(next_id, room_runner.run_seed, room_runner.index + 1)
+	room_runner.arena.light_entry(player.position)
+	party_commander.arrive(echoes, player.position)
+	for marker in focus_markers:
+		if is_instance_valid(marker):
+			marker.target = null
+	_apply_entry_heal(RoomCatalog.get_entry_heal_fraction(next_id))
+	_update_run_hud()
+	_update_encounter(0.0)
+
+
+func _apply_entry_heal(fraction: float) -> void:
+	if fraction <= 0.0:
+		return
+	player.heal(player.max_health * fraction)
+	for current_echo in echoes:
+		if is_instance_valid(current_echo):
+			current_echo.heal(current_echo.max_health * fraction)
+
+
+# --- Run loot ---
+
+
+func _setup_loot() -> void:
+	room_runner.room_cleared.connect(_on_room_cleared)
+	(player as HeroActor).charm_fired.connect(_on_charm_fired)
+	(player as HeroActor).item_used.connect(_on_item_used)
+	(player as HeroActor).item_refused.connect(_on_item_refused)
+	_loot_charm_label = _add_loot_line("Charm")
+	_loot_item_label = _add_loot_line("Item")
+	_update_loot_hud()
+
+
+## One line per loot slot at the foot of the weapon panel.
+func _add_loot_line(line_name: String) -> Label:
+	var label := Label.new()
+	label.name = line_name
+	label.theme_type_variation = &"GuideText"
+	label.add_theme_font_size_override(&"font_size", 14)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$HUD/Weapon/Content.add_child(label)
+	return label
+
+
+func _on_room_cleared(room_id: StringName, index: int) -> void:
+	if _defeat_transition_pending or RoomCatalog.get_kind(room_id) != RoomCatalog.KIND_COMBAT:
+		return
+	_clear_loot()
+	var offered := LootTable.offer(room_runner.run_seed, index)
+	for slot in offered.size():
+		var pickup := LootPickup.new()
+		pickup.name = "Loot%d" % (slot + 1)
+		pickup.setup(offered[slot], player as HeroActor)
+		pickup.position = LootTable.PICKUP_POSITIONS[slot]
+		pickup.taken.connect(_on_loot_taken)
+		add_child(pickup)
+		# Above the floor, below every actor.
+		move_child(pickup, $Arena.get_index() + 1 + slot)
+		_loot_pickups.append(pickup)
+
+
+## Taking one removes the whole offer.
+func _on_loot_taken(pickup: LootPickup) -> void:
+	(player as HeroActor).take_loot(pickup.item.id)
+	_clear_loot()
+	_update_loot_hud()
+	_update_run_hud()
+	_update_trial_hud()
+
+
+func _clear_loot() -> void:
+	for pickup in _loot_pickups:
+		if is_instance_valid(pickup):
+			pickup.dismiss()
+	_loot_pickups.clear()
+
+
+## One callout at a time, so a charm that fires every swing stays readable.
+func _on_charm_fired(item_id: StringName, target: Node2D) -> void:
+	if is_instance_valid(_loot_callout) and not _loot_callout.is_queued_for_deletion():
+		return
+	_show_loot_callout(ItemCatalog.get_display_name(item_id) + "!", target.global_position)
+
+
+## The player asked for it, so it takes the place of any charm callout.
+func _on_item_used(item_id: StringName) -> void:
+	_replace_loot_callout(ItemCatalog.get_display_name(item_id) + "!", player.global_position)
+	_update_loot_hud()
+
+
+func _on_item_refused(message: String) -> void:
+	_replace_loot_callout(message, player.global_position)
+
+
+func _replace_loot_callout(text: String, at: Vector2) -> void:
+	if is_instance_valid(_loot_callout):
+		_loot_callout.queue_free()
+	_show_loot_callout(text, at)
+
+
+func _show_loot_callout(text: String, at: Vector2) -> void:
+	_loot_callout = LootCallout.new(text)
+	_loot_callout.position = at + Vector2(0.0, 36.0)
+	add_child(_loot_callout)
+	_loot_callout.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
+
+
+func _update_loot_hud() -> void:
+	var charm := (player as HeroActor).get_charm()
+	_loot_charm_label.text = "Charm — none" if charm == null else "%s — %s" % [
+		charm.display_name,
+		HeroActor.format_cooldown(player.charm_cooldown_left),
+	]
+	var item := (player as HeroActor).get_held_item()
+	_loot_item_label.text = "Item — none" if item == null else "[F] %s" % item.display_name
+
+
+## The Trial chip note for an uncovered need the held charm helps with. It
+## never counts as covering it.
+func _loot_assist_suffix(need: StringName) -> String:
+	var charm := (player as HeroActor).get_charm()
+	if charm == null or charm.assists_need != need:
+		return ""
+	# The Salve Knot heals only echoes, so without one it helps with nothing.
+	if charm.id == &"salve_knot" and not _has_living_echo():
+		return ""
+	return " · %s helps" % charm.short_name
+
+
+func _has_living_echo() -> bool:
+	for echo_value: Variant in echoes:
+		if not is_instance_valid(echo_value):
+			continue
+		var echo := echo_value as HeroActor
+		if not echo.is_defeated and not echo.is_queued_for_deletion():
+			return true
+	return false
+
+
+func _loot_state() -> Dictionary:
+	var pickups: Array[Dictionary] = []
+	for pickup in _loot_pickups:
+		if not is_instance_valid(pickup):
+			continue
+		pickups.append({
+			"item_id": String(pickup.item.id),
+			"name": pickup.item.display_name,
+			"kind": pickup.get_kind_label(),
+			"text": pickup.get_panel_text(),
+			"pos_x": pickup.position.x,
+			"pos_y": pickup.position.y,
+			"progress": pickup.get_progress(),
+			"armed": pickup.armed,
+		})
+	return {
+		"charm_id": String(player.run_loadout.charm_id),
+		"charm_cooldown_left": player.charm_cooldown_left,
+		"item_id": String(player.run_loadout.item_id),
+		"hud_text": _loot_charm_label.text,
+		"item_hud_text": _loot_item_label.text,
+		"pickups": pickups,
+	}
+
+
+func _room_line_suffix() -> String:
+	if room_runner.room_id.is_empty() or room_runner.index < 0:
+		return ""
+	if room_runner.index >= room_runner.sequence.size():
+		return " · Beyond the Trial"
+	var suffix := " · Room %d/%d" % [room_runner.index + 1, room_runner.sequence.size()]
+	# Pickups can be off-screen at the last kill.
+	if not _loot_pickups.is_empty():
+		suffix += " · Loot on floor"
+	if room_runner.is_exit_open():
+		suffix += " · Exit east ▶"
+	return suffix
 
 
 func _show_run_notice(text: String) -> void:
@@ -464,6 +834,7 @@ func _spawn_party() -> void:
 		current_echo.position = player.position + EchoActor.FOLLOW_ANCHOR_OFFSETS[slot]
 		current_echo.active_hero_label = "Hero %d" % run_number
 		add_child(current_echo)
+		RoomRunner.slide_around_pillars(current_echo)
 		if not current_echo.configure(roster.party[slot], player):
 			current_echo.free()
 			continue
@@ -505,7 +876,8 @@ func _on_echo_defeated(slot_index: int = 0) -> void:
 	_update_run_hud()
 	if choice_modal.visible:
 		# A defeated echo keeps only the levels it already chose; its pending ones are dropped.
-		_show_next_choice_if_needed()
+		_present_sheets()
+	_update_level_up_indicator()
 
 
 func _clear_transient_combat() -> void:
@@ -514,36 +886,45 @@ func _clear_transient_combat() -> void:
 
 
 func _on_player_weapon_changed(weapon_id: StringName) -> void:
+	%WeaponIcon.present(weapon_id)
 	weapon_value.text = WeaponCatalog.get_display_name(weapon_id)
-
-
-func _setup_choice_shortcuts() -> void:
-	_set_button_shortcut(choice_one_button, KEY_1)
-	_set_button_shortcut(choice_two_button, KEY_2)
-	_set_button_shortcut(choice_three_button, KEY_3)
-
-
-func _set_button_shortcut(button: Button, keycode: Key) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = keycode
-	var shortcut := Shortcut.new()
-	shortcut.events = [event]
-	button.shortcut = shortcut
 
 
 func _on_enemy_defeated(experience_reward: int) -> void:
 	if _defeat_transition_pending:
 		return
-	progression.grant_experience(experience_reward)
-	for current_echo in echoes:
-		if is_instance_valid(current_echo) and not current_echo.is_defeated:
-			current_echo.grant_shared_experience(experience_reward)
+	_grant_party_experience(experience_reward, true)
 	_update_progression_hud()
 	_update_run_hud()
-	_show_next_choice_if_needed()
+	_update_level_up_indicator()
 
 
-## Pending choices in the order they are asked: the hero first, then each living
+## Kill XP goes through `ExperienceRules`: each recipient fades with its own
+## level and an echo earns `ECHO_XP_RATE` of it. `raw` skips both and gives every
+## member the full amount, for scenarios and tests that need an exact level.
+func _grant_party_experience(amount: int, scaled: bool) -> void:
+	progression.grant_experience(
+		ExperienceRules.reward_for(amount, progression.level, false) if scaled else amount
+	)
+	for current_echo in echoes:
+		if is_instance_valid(current_echo) and not current_echo.is_defeated:
+			current_echo.grant_shared_experience(
+				ExperienceRules.reward_for(amount, current_echo.progression.level, true)
+				if scaled else amount
+			)
+
+
+## Exact XP for the hero and every living echo, then the usual choice flow.
+func debug_grant_experience(amount: int) -> void:
+	if _defeat_transition_pending:
+		return
+	_grant_party_experience(amount, false)
+	_update_progression_hud()
+	_update_run_hud()
+	_update_level_up_indicator()
+
+
+## Pending choices in default focus order: the hero first, then each living
 ## echo in slot order. Each entry is {"kind", "slot", "level"} for that subject's
 ## next unchosen level.
 func _pending_choice_subjects() -> Array[Dictionary]:
@@ -561,76 +942,141 @@ func _pending_choice_subjects() -> Array[Dictionary]:
 	return subjects
 
 
-func _show_next_choice_if_needed() -> void:
-	var subjects := _pending_choice_subjects()
-	if subjects.is_empty():
-		_choice_subject = {}
-		choice_modal.hide()
+## Every unchosen level, not just each subject's next one: the hero's, then each
+## living echo's. This is the number on the indicator.
+func _pending_choice_count() -> int:
+	var count := progression.get_pending_choice_levels().size()
+	for current_echo in echoes:
+		if is_instance_valid(current_echo) and not current_echo.is_defeated:
+			count += current_echo.get_pending_extension_levels().size()
+	return count
+
+
+func _enemies_alive() -> int:
+	var alive := 0
+	for enemy_node in get_tree().get_nodes_in_group(&"enemies"):
+		if not enemy_node.is_queued_for_deletion():
+			alive += 1
+	return alive
+
+
+## True when `open_level_up()` would show the sheets right now: whenever play is
+## live, with or without pending choices.
+func can_open_level_up() -> bool:
+	return LevelUpPolicy.can_open_sheets(
+		_defeat_transition_pending, resolution_screen.visible, pause_menu.visible, choice_modal.visible
+	)
+
+
+## True when a pending choice may be spent right now (the "only between fights"
+## rule, when on, needs a clear room).
+func can_spend_level_up() -> bool:
+	return LevelUpPolicy.can_choose(
+		_pending_choice_count(),
+		level_up_requires_clear,
+		_enemies_alive() if level_up_requires_clear else 0
+	)
+
+
+## Opens the character sheets (focus on the first pending prompt, else the
+## player) and pauses combat. Returns false when it cannot.
+func open_level_up() -> bool:
+	if choice_modal.visible:
+		return true
+	if not can_open_level_up():
+		return false
+	player.suppress_combat_input_until_released()
+	_present_sheets()
+	_update_level_up_indicator()
+	return choice_modal.visible
+
+
+## Closes the sheets without choosing: everything stays pending and play resumes.
+func close_level_up() -> void:
+	var was_open := choice_modal.visible
+	choice_modal.hide()
+	if was_open and not pause_menu.visible and not resolution_screen.visible:
 		get_tree().paused = false
-		return
-	_choice_subject = subjects[0]
-	var choice_level: int = _choice_subject["level"]
-	var is_echo_choice: bool = _choice_subject["kind"] == &"echo"
-	choice_prompt.text = CHOICE_PROMPT_ECHO if is_echo_choice else CHOICE_PROMPT_HERO
-	choice_three_button.visible = choice_level == HeroProgression.ADVANCEMENT_LEVEL
-	if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-		choice_title.text = "LEVEL %d — CHOOSE A JOB" % choice_level
-		var uncovered_needs := PartyNeeds.uncovered(
-			_party_job_ids(),
-			EncounterCatalog.get_needs(encounter_director.encounter_id)
-		)
-		choice_one_button.text = _annotate_job_choice(
-			"[1] VANGUARD\nSword and Lance — medium arc or long thrust",
-			HeroProgression.JOB_VANGUARD,
-			uncovered_needs
-		)
-		choice_two_button.text = _annotate_job_choice(
-			"[2] ARCANIST\nWand and Staff — quick short or slow long bolts",
-			HeroProgression.JOB_ARCANIST,
-			uncovered_needs
-		)
-		choice_three_button.text = _annotate_job_choice(
-			"[3] MENDER\nMace and Sling — Mend a wounded ally",
-			HeroProgression.JOB_MENDER,
-			uncovered_needs
-		)
+		player.suppress_combat_input_until_released()
+	_update_level_up_indicator()
+
+
+func toggle_level_up() -> void:
+	if choice_modal.visible:
+		close_level_up()
 	else:
-		choice_title.text = "LEVEL %d — CHOOSE AN ATTRIBUTE" % choice_level
-		if is_echo_choice:
-			choice_title.text = "%s · %s" % [_echo_choice_subject_text(int(_choice_subject["slot"])), choice_title.text]
-		choice_one_button.text = "[1] MIGHT\n+5 attack damage"
-		choice_two_button.text = "[2] VITALITY\n+20 max health and current health"
-	choice_modal.show()
+		open_level_up()
+
+
+func _update_level_up_indicator() -> void:
+	var count := _pending_choice_count()
+	var visible_now := (
+		count > 0
+		and not choice_modal.visible
+		and not resolution_screen.visible
+		and not _defeat_transition_pending
+	)
+	var reason := ""
+	if visible_now and level_up_requires_clear and _enemies_alive() > 0:
+		reason = "clear the room first"
+	if not visible_now:
+		level_up_indicator.present(0, "", "", false)
+		return
+	var echo_pending := count > progression.get_pending_choice_levels().size()
+	level_up_indicator.present(count, _level_up_key_hint(), reason, echo_pending)
+	var callout := Rect2()
+	if is_instance_valid(_loot_callout) and not _loot_callout.is_queued_for_deletion():
+		var origin := _loot_callout.get_global_transform_with_canvas().origin
+		callout = Rect2(origin - Vector2(LootCallout.WIDTH * 0.5, LootCallout.RISE),
+			Vector2(LootCallout.WIDTH, 24 + LootCallout.RISE)).grow(6)
+	level_up_indicator.place(run_notice.position.y if run_notice.visible else INF,
+		player.get_global_transform_with_canvas().origin, callout)
+
+
+func _level_up_key_hint() -> String:
+	var hints: Array[String] = []
+	for event in InputMap.action_get_events(&"level_up"):
+		if event is InputEventKey:
+			hints.append(OS.get_keycode_string((event as InputEventKey).get_physical_keycode_with_modifiers()))
+		elif event is InputEventJoypadButton:
+			var button := (event as InputEventJoypadButton).button_index
+			hints.append("RB" if button == JOY_BUTTON_RIGHT_SHOULDER else "Pad %d" % button)
+	return "[%s]" % " / ".join(PackedStringArray(hints))
+
+
+## Show the live party. Queue order supplies initial focus and the default for
+## callers without a selected sheet (including the deterministic matrices). With
+## nothing pending, an open sheet keeps focus on its own column.
+func _present_sheets() -> void:
+	var subjects := _pending_choice_subjects()
 	get_tree().paused = true
+	var needs := PartyNeeds.uncovered(
+		_party_job_ids(), EncounterCatalog.get_needs(encounter_director.encounter_id)
+	)
+	var focus_slot := -1
+	if not subjects.is_empty():
+		focus_slot = subjects[0]["slot"]
+	elif choice_modal.visible and choice_modal.active != null:
+		focus_slot = choice_modal.active.slot
+	choice_modal.present(player, progression, "Hero %d" % run_number, echoes,
+		needs, _pending_choice_count(), focus_slot, can_spend_level_up())
 
 
-## "ECHO 1 · Hero 2 (Mender)": the echo's slot, record name, and recorded job.
-func _echo_choice_subject_text(slot: int) -> String:
-	var current_echo := echoes[slot]
-	return "ECHO %d · %s (%s)" % [
-		slot + 1,
-		current_echo.hero_record.display_name,
-		_job_display_name(current_echo.job_id),
-	]
-
-
-func _on_choice_one_pressed() -> void:
-	_apply_pending_choice(0)
-
-
-func _on_choice_two_pressed() -> void:
-	_apply_pending_choice(1)
-
-
-func _on_choice_three_pressed() -> void:
-	_apply_pending_choice(2)
-
-
-func _apply_pending_choice(option_index: int) -> void:
+func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) -> void:
 	var subjects := _pending_choice_subjects()
 	if subjects.is_empty() or option_index < 0:
 		return
 	var subject := subjects[0]
+	if slot != QUEUE_HEAD:
+		if not choice_modal.visible or not can_spend_level_up():
+			return
+		# Check both the slot and the displayed level against the live queue.
+		for entry in subjects:
+			if entry["slot"] == slot:
+				subject = entry
+				break
+		if subject["slot"] != slot or subject["level"] != level:
+			return
 	var choice_level: int = subject["level"]
 	var applied := false
 	if subject["kind"] == &"echo":
@@ -661,7 +1107,9 @@ func _apply_pending_choice(option_index: int) -> void:
 	_update_progression_hud()
 	_update_run_hud()
 	_update_ability_hud()
-	_show_next_choice_if_needed()
+	if choice_modal.visible:
+		_present_sheets()
+	_update_level_up_indicator()
 
 
 ## Applies one extension choice and commits it to the roster at once (in memory):
@@ -680,16 +1128,22 @@ func _apply_echo_extension(slot: int, choice_level: int, attribute_id: StringNam
 
 func _update_progression_hud() -> void:
 	(get_node("Enemies") as EnemySpawner).threat_level = progression.level
+	%Portrait.present(progression.get_job_id())
+	%ExperienceBar.max_value = progression.get_experience_to_next_level()
+	%ExperienceBar.value = progression.get_experience_into_level()
 	level_value.text = "Level %d" % progression.level
 	job_value.text = _job_display_name(progression.get_job_id())
 	experience_value.text = "XP %d / %d" % [
 		progression.get_experience_into_level(),
-		HeroProgression.XP_PER_LEVEL,
+		progression.get_experience_to_next_level(),
 	]
+	var fade := ExperienceRules.fade(progression.level)
+	if fade < 1.0:
+		experience_value.text += " · ×%.2f" % fade
 
 
 func _update_run_hud() -> void:
-	run_value.text = "Run %d" % run_number
+	run_value.text = "Run %d%s" % [run_number, _room_line_suffix()]
 	_update_echo_slot(0, echo_value, echo_command_value, echo_intent_value, echo_cooldowns_value)
 	_update_echo_slot(1, echo_2_value, echo_2_command_value, echo_2_intent_value, echo_2_cooldowns_value)
 
@@ -702,16 +1156,21 @@ func _update_echo_slot(
 	cooldowns_label: Label
 ) -> void:
 	var unlocked := slot < party_slots
+	_echo_rows[slot].visible = unlocked
 	value_label.visible = unlocked
-	command_label.visible = unlocked
-	intent_label.visible = unlocked
-	cooldowns_label.visible = unlocked
+	var live := unlocked and slot < echoes.size() and is_instance_valid(echoes[slot])
+	command_label.visible = live
+	intent_label.get_parent().visible = live
+	intent_label.visible = live
+	cooldowns_label.visible = live
+	_echo_icons[slot].visible = live
 	if not unlocked:
 		return
 	var prefix := "▶ " if party_commander.address == slot else ""
-	command_label.text = "Command: —"
-	intent_label.text = "Intent: —"
-	cooldowns_label.text = "Cooldowns: —"
+	if not live:
+		command_label.text = "Command: —"
+		intent_label.text = "Intent: —"
+		cooldowns_label.text = "Cooldowns: —"
 	if slot >= roster.party.size():
 		value_label.text = "%sEcho %d: empty slot" % [prefix, slot + 1]
 		return
@@ -722,6 +1181,8 @@ func _update_echo_slot(
 		value_label.text = "%sEcho %d: Unavailable" % [prefix, slot + 1]
 		return
 	var current_echo := echoes[slot]
+	_echo_icons[slot].present(current_echo.job_id, true)
+	_intent_glyphs[slot].queue_redraw()
 	value_label.text = "%sEcho %d: %s · Level %d · %d/%d HP" % [
 		prefix,
 		slot + 1,
@@ -749,15 +1210,11 @@ func _party_job_ids() -> Array[StringName]:
 	return jobs
 
 
-func _annotate_job_choice(base_text: String, job_id: StringName, uncovered_needs: Array) -> String:
-	var annotation := PartyNeeds.fill_annotation(job_id, uncovered_needs)
-	return base_text if annotation.is_empty() else "%s\n%s" % [base_text, annotation]
-
-
 func _update_encounter(delta: float) -> void:
-	if not _defeat_transition_pending and encounter_director.can_trigger(
-		progression.level,
-		progression.has_pending_choice()
+	if (
+		not _defeat_transition_pending
+		and room_runner.allows_trial()
+		and encounter_director.can_trigger(progression.level, progression.has_pending_choice())
 	):
 		encounter_director.try_trigger(
 			progression.level,
@@ -776,10 +1233,10 @@ func _make_trial_chip_style(background: Color, border: Color) -> StyleBoxFlat:
 	style.bg_color = background
 	style.border_color = border
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
+	style.border_width_bottom = 3
 	style.content_margin_left = 6.0
 	style.content_margin_right = 6.0
-	style.content_margin_top = 3.0
+	style.content_margin_top = 1.0
 	style.content_margin_bottom = 3.0
 	return style
 
@@ -790,7 +1247,7 @@ func _ensure_trial_chips(count: int) -> void:
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var label := Label.new()
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override(&"font_size", 13)
+		label.add_theme_font_size_override(&"font_size", 14)
 		chip.add_child(label)
 		trial_chips.add_child(chip)
 		_trial_chip_panels.append(chip)
@@ -820,14 +1277,11 @@ func _update_trial_hud() -> void:
 				JobCatalog.get_display_name(covered[need]),
 			]
 		else:
-			chip_text = "✗ %s\nMissing" % PartyNeeds.need_label(need)
+			chip_text = "✗ %s\nMissing%s" % [PartyNeeds.need_label(need), _loot_assist_suffix(need)]
 		if label.text == chip_text:
 			continue
 		label.text = chip_text
-		label.add_theme_color_override(
-			&"font_color",
-			TRIAL_CHIP_COVERED_TEXT if is_covered else TRIAL_CHIP_UNCOVERED_TEXT
-		)
+		label.theme_type_variation = &"Covered" if is_covered else &"Missing"
 		_trial_chip_panels[index].add_theme_stylebox_override(
 			&"panel",
 			_trial_chip_covered_style if is_covered else _trial_chip_uncovered_style
@@ -859,9 +1313,7 @@ func _trial_status_text() -> String:
 			return "Trial cleared in %d s" % int(encounter_director.elapsed)
 	if not encounter_director.armed:
 		return "Trial inactive"
-	return "Reach Lv %d to face the Trial" % EncounterCatalog.get_trigger_level(
-		encounter_director.encounter_id
-	)
+	return "Trial waits in room %d" % (RoomCatalog.get_tier(RoomCatalog.TRIAL_ROOM_ID) + 1)
 
 
 func _trial_panel_text() -> String:
@@ -980,9 +1432,12 @@ func apply_scenario(
 	encounter_id: StringName,
 	echo_jobs: Array[StringName] = [],
 	echo_levels: Array[int] = [],
-	echo_start_levels: Array[int] = []
+	echo_start_levels: Array[int] = [],
+	room_id: StringName = RoomCatalog.ARENA_ROOM_ID
 ) -> bool:
 	if not encounter_id.is_empty() and not EncounterCatalog.has_encounter(encounter_id):
+		return false
+	if not RoomCatalog.has_room(room_id):
 		return false
 	var jobs: Array[StringName] = echo_jobs.duplicate()
 	if jobs.is_empty() and not echo_job.is_empty():
@@ -1005,14 +1460,18 @@ func apply_scenario(
 			return false
 		echo_progressions.append(echo_progression)
 
-	_choice_subject = {}
 	choice_modal.hide()
 	get_tree().paused = false
 	encounter_director.reset_for_new_run()
 	trial_report.hide()
 	_clear_party()
-	progression = player_progression
+	_clear_loot()
 	run_number = document.next_hero_number
+	if room_runner.room_id != room_id:
+		# Before the scenario's progression, so the arena fills at threat 1.
+		(get_node("Enemies") as EnemySpawner).threat_level = 1
+		_enter_first_room(room_id)
+	progression = player_progression
 	run_anchors = 0
 	document.pending = false
 	document.pending_anchors = 0
@@ -1024,7 +1483,7 @@ func apply_scenario(
 	party_commander.last_command = {}
 	_party_cache_key = ""
 	roster = Roster.new(party_slots, RosterCapacity.BASE_MEMORIAL_SLOTS)
-	player.reset_for_new_run(Vector2.ZERO)
+	player.reset_for_new_run(RoomCatalog.get_entry(room_id))
 	player.apply_progression(progression, true)
 	for index in echo_progressions.size():
 		roster.party.append(HeroRecord.capture(
@@ -1040,18 +1499,19 @@ func apply_scenario(
 		# so a record can sit above the live level and leave room to extend.
 		var start_experience := echo_progressions[index].experience
 		if not echo_start_levels.is_empty():
-			start_experience = maxi(echo_start_levels[index] - 1, 0) * HeroProgression.XP_PER_LEVEL
+			start_experience = HeroProgression.xp_to_reach(maxi(echo_start_levels[index], 1))
 		echoes[index].grant_shared_experience(start_experience)
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
 	_update_progression_hud()
 	_update_run_hud()
 	_update_ability_hud()
-	# Scenarios are isolated: an un-armed director keeps level-5 scenarios from
-	# starting the court on their own.
+	# Open-arena scenarios are isolated: an un-armed director keeps level-5 ones
+	# from starting the court on their own. Rooms gate the trigger themselves.
 	if encounter_id.is_empty():
 		_apply_trial_rotation()
-		encounter_director.disarm()
+		if RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_ARENA:
+			encounter_director.disarm()
 	elif not encounter_director.start_encounter(_party_job_ids(), encounter_id):
 		return false
 	_update_trial_hud()
@@ -1136,7 +1596,7 @@ func _build_scenario_progression(job_id: StringName, level: int) -> HeroProgress
 	if level < 1:
 		return null
 	var scenario_progression := HeroProgression.new()
-	scenario_progression.grant_experience((level - 1) * HeroProgression.XP_PER_LEVEL)
+	scenario_progression.grant_experience(HeroProgression.xp_to_reach(level))
 	for choice_level in range(2, level + 1):
 		var applied := false
 		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
@@ -1221,9 +1681,17 @@ func _mcp_state() -> Dictionary:
 		"job_id": String(progression.get_job_id()),
 		"pending_choice_levels": progression.get_pending_choice_levels(),
 		"pending_choice_subjects": _pending_choice_subject_states(),
-		"choice_title_text": choice_title.text,
+		"choice_title_text": choice_modal.title.text,
 		"choice_modal_visible": choice_modal.visible,
-		"choice_three_visible": choice_three_button.visible,
+		"level_up_pending": _pending_choice_count(),
+		"sheets_openable": can_open_level_up(),
+		"level_up_spendable": can_spend_level_up(),
+		"level_up_requires_clear": level_up_requires_clear,
+		"arena_seconds": _arena_seconds,
+		"arena_extra_enemies": _arena_extra,
+		"level_up_indicator_visible": level_up_indicator.visible,
+		"level_up_indicator_text": level_up_indicator.accessibility_name,
+		"choice_three_visible": choice_modal.visible and choice_modal.sheets[0].advancing,
 		"ability_hud_visible": ability_value.visible,
 		"ability_hud_text": ability_value.text,
 		"weapon_cooldown_hud_text": weapon_cooldown_value.text,
@@ -1244,8 +1712,11 @@ func _mcp_state() -> Dictionary:
 		"run_notice_visible": run_notice.visible,
 		"run_notice_text": run_notice_text.text,
 		"paused": get_tree().paused,
+		"pause_menu_visible": pause_menu.visible,
 		"director_state": String(encounter_director.state),
 		"director": encounter_director._mcp_state(),
+		"room": room_runner._mcp_state(),
+		"loot": _loot_state(),
 		"trial_panel_text": _trial_panel_text(),
 		"trial_banner_visible": trial_banner.visible,
 		"trial_banner_text": _trial_banner_text(),

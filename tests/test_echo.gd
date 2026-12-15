@@ -316,7 +316,7 @@ func _test_run_transition_clears_stale_choice() -> void:
 		"new echo starts its recorded history from level 1"
 	)
 	var focus_target := main.get_node("Enemies").get_child(0) as Node2D
-	focus_target.position = Vector2(320.0, 0.0)
+	focus_target.position = main.player.position + Vector2(320.0, 0.0)
 	_expect(
 		main.command_echo_focus_at(focus_target.global_position) == 1
 		and main.echo.focused_target == focus_target,
@@ -335,8 +335,8 @@ func _test_run_transition_clears_stale_choice() -> void:
 		"regroup command is visible in the HUD"
 	)
 	main._defeat_transition_pending = false
-	main._on_enemy_defeated(50)
-	main._on_enemy_defeated(50)
+	main.debug_grant_experience(50)
+	main.debug_grant_experience(50)
 	_expect(
 		main.progression.level == 2
 		and main.echo.progression.level == 2
@@ -356,15 +356,17 @@ func _test_third_job_choice() -> void:
 	root.add_child(main)
 	main.progression.grant_experience(200)
 	main.progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	main._show_next_choice_if_needed()
-	var shortcut_event := main.choice_three_button.shortcut.events[0] as InputEventKey
+	main.open_level_up()
 	_expect(
-		main.choice_three_button.visible
-		and shortcut_event != null
-		and shortcut_event.physical_keycode == KEY_3,
-		"advancement shows the third job button with shortcut 3"
+		main.choice_modal.active.advancing and main.choice_modal.active.buttons.size() == 3,
+		"advancement shows all three job buttons"
 	)
-	main._on_choice_three_pressed()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_3
+	key.pressed = true
+	root.push_input(key)
+	key.pressed = false
+	root.push_input(key)
 	_expect(
 		main.progression.get_job_id() == HeroProgression.JOB_MENDER
 		and main.player.get_weapon_loadout() == [&"mace", &"sling"]
@@ -383,36 +385,27 @@ func _test_hud_panels_do_not_overlap() -> void:
 	main.apply_scenario(&"mender", &"mender", 5, &"")
 	await process_frame
 	await process_frame
-	var instructions := main.get_node("HUD/Instructions") as Control
 	var run_status := main.get_node("HUD/RunStatus") as Control
-	var progression := main.get_node("HUD/Progression") as Control
 	var weapon := main.get_node("HUD/Weapon") as Control
 	var health := main.get_node("HUD/Health") as Control
+	var panels: Array[Control] = [run_status, weapon, health]
+	var viewport := Rect2(Vector2.ZERO, root.size)
+	_expect(not main.has_node("HUD/Instructions"), "the controls list stays out of combat")
 	_expect(
-		instructions.get_rect().end.y + 12.0 <= run_status.get_rect().position.y,
-		"controls and run/echo panels retain vertical separation"
+		health.get_rect().end.y + 12.0 <= run_status.get_rect().position.y
+		and health.get_global_rect().encloses(main.experience_value.get_global_rect()),
+		"health and progression fit in the same panel above the run line"
 	)
-	_expect(
-		run_status.get_rect().end.y + 12.0 <= progression.get_rect().position.y,
-		"run/echo and progression panels retain vertical separation"
-	)
-	_expect(
-		progression.get_rect().end.y <= root.size.y,
-		"left-hand HUD panels fit inside the viewport"
-	)
-	_expect(
-		run_status.get_rect().size.y >= run_status.get_combined_minimum_size().y
-		and instructions.get_rect().size.y >= instructions.get_combined_minimum_size().y,
-		"left-hand panels are tall enough for their content"
-	)
-	_expect(
-		weapon.get_rect().position.y >= 0.0
-		and weapon.get_rect().end.y <= root.size.y
-		and not weapon.get_rect().intersects(health.get_rect())
-		and not weapon.get_rect().intersects(run_status.get_rect())
-		and not weapon.get_rect().intersects(progression.get_rect()),
-		"weapon panel fits the viewport and overlaps no other panel"
-	)
+	for panel in panels:
+		_expect(
+			viewport.encloses(panel.get_rect())
+			and panel.size.y >= panel.get_combined_minimum_size().y
+			and panel.size.x >= panel.get_combined_minimum_size().x,
+			"%s fits its content inside the viewport" % panel.name
+		)
+		for other in panels:
+			if panel != other:
+				_expect(not panel.get_rect().intersects(other.get_rect()), "%s clears %s" % [panel.name, other.name])
 	var trial := main.get_node("HUD/Trial") as Control
 	var banner := main.get_node("HUD/TrialBanner") as Control
 	var report := main.get_node("HUD/TrialReport") as Control
@@ -438,7 +431,6 @@ func _test_hud_panels_do_not_overlap() -> void:
 	})
 	await process_frame
 	await process_frame
-	var panels: Array[Control] = [instructions, run_status, progression, weapon, health]
 	_expect(
 		trial.visible
 		and trial.get_rect().position.y >= 0.0
@@ -455,7 +447,7 @@ func _test_hud_panels_do_not_overlap() -> void:
 	_expect(
 		banner.visible
 		and banner.get_rect().end.y <= root.size.y
-		and not banner.get_rect().grow(8.0).intersects(instructions.get_rect())
+		and not banner.get_rect().grow(8.0).intersects(run_status.get_rect())
 		and not banner.get_rect().intersects(health.get_rect())
 		and not banner.get_rect().intersects(trial.get_rect()),
 		"warning banner overlaps no panel"

@@ -2,6 +2,7 @@ extends Node2D
 
 
 const LIFETIME := 0.14
+var thrust := false
 var time_left := LIFETIME
 var arc_radius := 72.0
 var arc_half_angle := deg_to_rad(10.0)
@@ -12,7 +13,8 @@ func _ready() -> void:
 	queue_redraw()
 
 
-func configure(attack_range: float, arc_degrees: float) -> void:
+func configure(attack_range: float, arc_degrees: float, weapon_id: StringName) -> void:
+	thrust = weapon_id == &"lance"
 	arc_radius = attack_range
 	arc_half_angle = deg_to_rad(arc_degrees / 2.0)
 	queue_redraw()
@@ -26,13 +28,29 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_arc(
-		Vector2.ZERO,
-		arc_radius,
-		-arc_half_angle,
-		arc_half_angle,
-		12,
-		Color("78e6a3"),
-		8.0,
-		true
-	)
+	if thrust:
+		# Leave the centre of the attacker clear. The point ends at actual reach.
+		var tip := Vector2(arc_radius, 0)
+		draw_line(Vector2(30, 0), tip, PixelFX.INK, 8.0)
+		draw_line(Vector2(30, 0), tip, PixelFX.SEA, 4.0)
+		for side in [-1, 1]:
+			var wing := tip + Vector2(-24, 12 * side)
+			draw_line(wing, tip, PixelFX.INK, 8.0)
+			draw_line(wing, tip, PixelFX.SEA, 4.0)
+		draw_line(tip - Vector2(32, 0), tip, PixelFX.LIGHT, 2.0)
+		return
+	# Stamp a tapered crescent on the world grid, irrespective of aim angle.
+	draw_set_transform(Vector2.ZERO, -rotation)
+	var steps := maxi(1, ceili(arc_radius * 2.0 * arc_half_angle))
+	for i in steps + 1:
+		var t := float(i) / steps
+		var axis := Vector2.from_angle(rotation + lerpf(-arc_half_angle, arc_half_angle, t))
+		var width := roundi(4.0 * sin(t * PI))
+		for j in width + 2:
+			var point := (axis * (arc_radius - j * 2)).snapped(Vector2(2, 2))
+			var color := PixelFX.SEA
+			if j == 0 or j == width + 1:
+				color = PixelFX.INK
+			elif j == 1 and width >= 2:
+				color = PixelFX.LIGHT
+			draw_rect(Rect2(point, Vector2(2, 2)), color)

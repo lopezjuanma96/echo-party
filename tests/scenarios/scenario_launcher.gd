@@ -25,9 +25,13 @@ const CAPTURE_DIR := "user://playtest_captures"
 ## checks so incidental kills cannot open the level-up modal mid-test.
 @export var enemy_population := -1
 @export var debug_enemies: Array[StringName] = []
-## Experience granted through `Main._on_enemy_defeated` after setup (hero and
-## every living echo), so level-up and extension modals open immediately.
+## Exact experience granted through `Main.debug_grant_experience` after setup
+## (hero and every living echo, no echo rate or fade), then opens the level-up
+## panel so level-up and extension choices are on screen immediately.
 @export var bonus_experience := 0
+## Whether the bonus XP also opens the level-up panel. Off, a tester sees only
+## the indicator and has to press the level-up key, as in real play.
+@export var open_level_up_panel := true
 ## Playtest hook for a mouse-less tester: after debug enemies spawn, address
 ## this slot (-1 = All, 0/1 = echo slot) and focus the first debug enemy through
 ## the same PartyCommander path as right-click. -2 does nothing.
@@ -47,6 +51,14 @@ const CAPTURE_DIR := "user://playtest_captures"
 @export var reset_save := true
 ## Runs the director's real clear path after scenario setup.
 @export var court_instant_clear := false
+## Room to start in; empty uses the open arena when anything else is overridden,
+## otherwise the normal first room.
+@export var room_id: StringName
+## Removes the room's enemies and opens its door after setup.
+@export var clear_room := false
+## Run loot to give the active hero after setup.
+@export var charm_id: StringName
+@export var item_id: StringName
 
 
 var _capture_count := 0
@@ -59,6 +71,10 @@ func _ready() -> void:
 		push_error("Invalid scenario save slot")
 		return
 	var main := MAIN_SCENE.instantiate()
+	var boot_room := room_id
+	if boot_room.is_empty() and _has_scenario_overrides():
+		boot_room = RoomCatalog.ARENA_ROOM_ID
+	main.start_room_id = boot_room
 	main.party_slots = party_slots
 	main.save_path = "" if save_slot.is_empty() else "user://playtest_saves/%s.json" % save_slot
 	if reset_save and not save_slot.is_empty():
@@ -71,7 +87,7 @@ func _ready() -> void:
 			push_error("Resolution scenario setup failed")
 			return
 	elif _has_scenario_overrides() and not main.apply_scenario(
-		player_job, echo_job, level, encounter_id, echo_jobs, echo_levels, echo_start_levels
+		player_job, echo_job, level, encounter_id, echo_jobs, echo_levels, echo_start_levels, boot_room
 	):
 		push_error("Scenario setup failed")
 		return
@@ -85,10 +101,19 @@ func _ready() -> void:
 	if debug_focus_address != -2 and first_enemy != null:
 		main.party_commander.address = debug_focus_address
 		main.party_commander.focus(main.echoes, first_enemy)
+	if not charm_id.is_empty() and not start_at_resolution:
+		main.player.take_loot(charm_id)
+	if not item_id.is_empty() and not start_at_resolution:
+		main.player.take_loot(item_id)
 	if bonus_experience > 0 and not start_at_resolution:
-		main._on_enemy_defeated(bonus_experience)
+		main.debug_grant_experience(bonus_experience)
+		# A tester lands on the sheets; real play only shows the indicator.
+		if open_level_up_panel:
+			main.open_level_up()
 	if court_instant_clear and not start_at_resolution:
 		main.debug_clear_encounter()
+	if clear_room and not start_at_resolution:
+		main.room_runner.debug_clear_room()
 
 
 func _has_scenario_overrides() -> bool:
@@ -107,6 +132,10 @@ func _has_scenario_overrides() -> bool:
 		or not debug_enemies.is_empty()
 		or bonus_experience != 0
 		or debug_focus_address != -2
+		or not room_id.is_empty()
+		or clear_room
+		or not charm_id.is_empty()
+		or not item_id.is_empty()
 	)
 
 

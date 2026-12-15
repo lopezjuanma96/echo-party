@@ -4,6 +4,14 @@ extends EnemyActor
 var target: Node2D
 
 
+func _sprite_pose() -> int:
+	# Contact is instant. Crouch only on the last stretch of a live chase.
+	if contact_time_left <= 0.0 and is_instance_valid(target) and not velocity.is_zero_approx():
+		if global_position.distance_to(target.global_position) < 54.0:
+			return 8
+	return -1
+
+
 func _physics_process(delta: float) -> void:
 	if _advance_spawn_grace(delta):
 		velocity = Vector2.ZERO

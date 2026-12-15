@@ -2,7 +2,7 @@ class_name SaveDocument
 extends RefCounted
 
 
-const CURRENT_VERSION := 1
+const CURRENT_VERSION := 2
 const TOP_LEVEL_KEYS := [
 	"version",
 	"next_hero_number",

@@ -78,6 +78,29 @@ condition is not yet established.
 Exit condition: a new player can understand, play, fail, inherit a hero, and
 recognize why the next party is more capable.
 
+Status (2026-12-15): run loot is done: the combat rooms offer three charms
+and two consumables, used with `F`, and both matrices measure them
+([results](game-design.md#loot-results)). See the
+[loot plan](plans/m4-run-loot.md); the items still need human playtests. The room sequence is implemented: four tiers, two rooms in
+each of the middle two, pillars, and a whole-run harness whose
+[results](game-design.md#run-matrix) reach the Trial with every job; see the
+[slice plan](plans/m4-dungeon-slice.md). Human playtests of the rooms are still
+open. Two balance questions come from the bot: solo heroes can clear Trials,
+and it reaches the Trial much faster than the 2–5 minutes the plan aimed at.
+
+Pacing (2026-12-15): a human playtest found levels too cheap (an open-arena
+party went from level 20 to 45 and could not die), echoes taking the early
+fights, and the forced level-up screen. The [pacing plan](plans/m4-progression-pacing.md)
+answers them; its first slice (a rising XP curve with a fade, echoes earning
+half the XP, and a save migration), the deferred level-up indicator and `C` / `RB`
+hotkey, and a crowd that grows in the open arena are in. Human playtests of the
+new pace are still open.
+
+Order: the visual pass, including the title and pause menus, starts first and
+runs alongside the room sequence. It replaces the placeholder shapes early so
+human playtests start from a game worth playing. It runs on its own branch
+and pauses when its model is out of credits, while gameplay slices continue.
+
 ## Later Exploration
 
 - advanced and branching jobs;

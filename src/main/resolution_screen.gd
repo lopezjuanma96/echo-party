@@ -16,9 +16,12 @@ const RESULT_PENDING := &"pending"
 const RESULT_COMMITTED := &"committed"
 const KIND_MOVE := &"move"
 const KIND_DISCARD := &"discard"
-const ROW_EMPTY_TEXT_COLOR := Color(0.5, 0.55, 0.64, 1.0)
-const ROW_TEXT_COLOR := Color(0.87, 0.9, 0.95, 1.0)
+const Card := preload("res://src/main/resolution_card.gd")
+const ICONS := "res://assets/art/roster_icons.png"
+const ICON_FRAMES := {&"anchor": 0, &"interrupt": 1, &"area": 2, &"sustain": 3, &"range": 4}
 
+@onready var needs_grid: GridContainer = $Center/Panel/Margin/Content/Columns/Info/Needs
+@onready var key_hint: Label = $Center/Panel/Margin/Content/KeyHint
 @onready var title_label: Label = $Center/Panel/Margin/Content/Title
 @onready var summary_label: Label = $Center/Panel/Margin/Content/Summary
 @onready var trial_label: Label = $Center/Panel/Margin/Content/Columns/Info/Trial
@@ -32,7 +35,7 @@ const ROW_TEXT_COLOR := Color(0.87, 0.9, 0.95, 1.0)
 @onready var cancel_button: Button = $Center/Panel/Margin/Content/Buttons/Cancel
 @onready var start_button: Button = $Center/Panel/Margin/Content/Buttons/Start
 @onready var panel: Control = $Center/Panel
-@onready var row_buttons: Array[Button] = [
+@onready var row_buttons: Array[Card] = [
 	$Center/Panel/Margin/Content/Columns/Rows/Row1,
 	$Center/Panel/Margin/Content/Columns/Rows/Row2,
 	$Center/Panel/Margin/Content/Columns/Rows/Row3,
@@ -47,16 +50,21 @@ var _row_locations: Array[Dictionary] = []
 var _selected := {}
 var _pending := {}
 var _outcome_text := ""
-var _styles := {}
+var _coverage := ""
+var _needs: Array = []
+var _need_marks: Array[Label] = []
+var _need_jobs: Array[Label] = []
 
 
 func _ready() -> void:
-	_styles = {
-		&"normal": _make_style(Color(0.07, 0.09, 0.13, 1.0), Color(0.24, 0.29, 0.38, 1.0), 1),
-		&"hover": _make_style(Color(0.1, 0.13, 0.19, 1.0), Color(0.45, 0.52, 0.65, 1.0), 1),
-		&"selected": _make_style(Color(0.17, 0.14, 0.05, 1.0), Color(1.0, 0.82, 0.25, 1.0), 3),
-		&"loss": _make_style(Color(0.22, 0.07, 0.08, 1.0), Color(0.9, 0.35, 0.35, 1.0), 3),
-	}
+	var anchor := _icon(&"anchor")
+	anchors_label.add_child(anchor)
+	anchor.set_anchors_preset(Control.PRESET_CENTER)
+	anchor.offset_left = -118
+	anchor.offset_right = -86
+	anchor.offset_top = -16
+	anchor.offset_bottom = 16
+	title_label.draw.connect(_draw_trim)
 	for index in row_buttons.size():
 		row_buttons[index].pressed.connect(_on_row_pressed.bind(index))
 	discard_button.pressed.connect(discard)
@@ -77,6 +85,7 @@ func present(new_roster: Roster, new_context: Dictionary = {}) -> void:
 		_outcome_text = "Place %s: pick the hero, then pick where it goes." % roster.candidate.display_name
 	else:
 		_outcome_text = "No hero to place. To swap, pick a row, then the row to swap it with; then start the run."
+	_build_trial()
 	show()
 	_refresh()
 
@@ -146,7 +155,7 @@ func discard() -> StringName:
 	_selected = {}
 	_pending = {"kind": KIND_DISCARD, "lost_name": roster.candidate.display_name}
 	_set_outcome(
-		"Spend 1 Echo Anchor and discard %s for good? Press X again or Enter to confirm, Esc to cancel."
+		"Spend 1 Echo Anchor and discard %s for good?\nPress X again or Enter to confirm, Esc to cancel."
 		% roster.candidate.display_name
 	)
 	return RESULT_PENDING
@@ -180,11 +189,11 @@ func start() -> bool:
 func get_text() -> String:
 	var lines: Array[String] = [title_label.text, summary_label.text]
 	for index in _row_locations.size():
-		lines.append(row_buttons[index].text)
+		lines.append(row_buttons[index].full_text())
 	lines.append_array([
 		outcome_label.text,
 		trial_label.text,
-		coverage_label.text,
+		_coverage,
 		next_hero_label.text,
 		anchors_label.text,
 		capacity_label.text,
@@ -195,11 +204,11 @@ func get_text() -> String:
 func get_row_text(row_index: int) -> String:
 	if row_index < 0 or row_index >= _row_locations.size():
 		return ""
-	return row_buttons[row_index].text
+	return row_buttons[row_index].full_text()
 
 
 func get_coverage_text() -> String:
-	return coverage_label.text
+	return _coverage
 
 
 func get_outcome_text() -> String:
@@ -267,7 +276,7 @@ func _try_move(source: Dictionary, dest: Dictionary) -> StringName:
 			"lost_name": _name_for_id(lost_id),
 		}
 		_set_outcome(
-			"%s — %s will be lost for good. Press the same row again or Enter to confirm, Esc to cancel."
+			"%s — %s will be lost for good.\nPress the same row again or Enter to confirm, Esc to cancel."
 			% [text, _pending["lost_name"]]
 		)
 		return RESULT_PENDING
@@ -363,24 +372,25 @@ func _refresh() -> void:
 		if button.visible:
 			_refresh_row(index)
 	outcome_label.text = _outcome_text
-	var encounter_id := StringName(_context.get("encounter_id", &"bell_court"))
-	var needs := EncounterCatalog.get_needs(encounter_id)
-	var need_names: Array[String] = []
-	for need: Variant in needs:
-		need_names.append(PartyNeeds.need_label(StringName(need)))
-	trial_label.text = "Next Trial: %s\nNeeds: %s" % [
-		EncounterCatalog.get_display_name(encounter_id),
-		" · ".join(need_names) if not need_names.is_empty() else "none",
-	]
-	coverage_label.text = _coverage_text(needs)
-	next_hero_label.text = _next_hero_text(needs)
+	var warning := not _pending.is_empty()
+	outcome_label.theme_type_variation = &"LossNotice" if warning else &"Notice"
+	key_hint.text = "1–%d pick a row   ·   Esc / Backspace cancel   ·   X discard with an Anchor   ·   Enter start the run" % _row_locations.size()
+	if warning:
+		var is_discard: bool = _pending["kind"] == KIND_DISCARD
+		confirm_button.text = "Confirm discard [Enter]" if is_discard else "Confirm loss [Enter]"
+		var repeat_key := "X" if is_discard else str(_row_index_of(_pending["dest"]) + 1)
+		key_hint.text = "PERMANENT LOSS   ·   [%s] or [Enter] to lose %s   ·   Esc / Backspace to cancel" % [
+			repeat_key, _pending["lost_name"],
+		]
+	_refresh_coverage()
+	next_hero_label.text = _next_hero_text(_needs)
 	anchors_label.text = "Echo Anchors: %d" % anchors
 	capacity_label.text = RosterCapacity.hint_text(
 		_context.get("unlocks", []),
 		int(_context.get("trial_clears", 0))
 	)
 	discard_button.disabled = roster.candidate == null or anchors <= 0
-	confirm_button.visible = not _pending.is_empty()
+	confirm_button.visible = warning
 	cancel_button.disabled = _selected.is_empty() and _pending.is_empty()
 	start_button.disabled = roster.candidate != null
 	start_button.text = "Start run [Enter]" if roster.candidate == null else "Place hero first"
@@ -408,48 +418,88 @@ func _refresh_row(row_index: int) -> void:
 	elif zone == Roster.ZONE_MEMORIAL:
 		heading = "MEMORIAL %d" % (int(location["index"]) + 1)
 	var content := "— none —" if zone == Roster.ZONE_CANDIDATE else "— empty —"
+	var job_id := &""
 	if record != null:
-		content = hero_label(record)
-	var prefix := ""
-	var style_name := &"normal"
-	if not _selected.is_empty() and _same_location(_selected, location):
-		prefix = "▶ "
-		style_name = &"selected"
-	elif (
-		not _pending.is_empty()
-		and _pending["kind"] == KIND_MOVE
-		and _same_location(_pending["dest"], location)
-	):
-		prefix = "✖ "
-		style_name = &"loss"
-	button.text = "%s[%d] %s · %s" % [prefix, row_index + 1, heading, content]
-	button.add_theme_stylebox_override(&"normal", _styles[style_name])
-	button.add_theme_stylebox_override(&"pressed", _styles[style_name])
-	button.add_theme_stylebox_override(
-		&"hover",
-		_styles[style_name] if style_name != &"normal" else _styles[&"hover"]
+		var build := record.replay_progression()
+		job_id = build.get_job_id()
+		content = hero_label(record, build)
+	var selected := not _selected.is_empty() and _same_location(_selected, location)
+	var losing: bool = (
+		(_pending.get("kind") == KIND_MOVE and _same_location(_pending["dest"], location))
+		or (_pending.get("kind") == KIND_DISCARD and zone == Roster.ZONE_CANDIDATE)
 	)
-	button.add_theme_color_override(
-		&"font_color",
-		ROW_TEXT_COLOR if record != null else ROW_EMPTY_TEXT_COLOR
-	)
-	button.add_theme_color_override(&"font_hover_color", Color.WHITE)
-	button.add_theme_color_override(&"font_pressed_color", ROW_TEXT_COLOR)
+	button.present(row_index + 1, heading, zone, content, job_id, selected, losing)
 
 
-func _coverage_text(needs: Array) -> String:
-	if needs.is_empty():
-		return "Roster covers: no Trial needs"
-	var coverage := PartyNeeds.evaluate(roster.party_job_ids(), needs)
-	var covered: Dictionary = coverage["covered"]
+func _icon(id: StringName) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(32, 32)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ICON_FRAMES.has(id) and ResourceLoader.exists(ICONS):
+		var frame := AtlasTexture.new()
+		frame.atlas = load(ICONS)
+		frame.region = Rect2(16 * int(ICON_FRAMES[id]), 0, 16, 16)
+		icon.texture = frame
+	return icon
+
+
+func _build_trial() -> void:
+	var encounter_id := StringName(_context.get("encounter_id", &"bell_court"))
+	_needs = EncounterCatalog.get_needs(encounter_id)
+	var need_names: Array[String] = []
+	for need: Variant in _needs:
+		need_names.append(PartyNeeds.need_label(StringName(need)))
+	trial_label.text = "Next Trial: %s\nNeeds: %s" % [
+		EncounterCatalog.get_display_name(encounter_id),
+		" · ".join(need_names) if not need_names.is_empty() else "none",
+	]
+	_need_marks.clear()
+	_need_jobs.clear()
+	for child in needs_grid.get_children():
+		child.free()
+	for need: StringName in _needs:
+		needs_grid.add_child(_icon(need))
+		var label := Label.new()
+		label.text = PartyNeeds.need_label(need)
+		needs_grid.add_child(label)
+		var mark := Label.new()
+		var job := Label.new()
+		needs_grid.add_child(mark)
+		needs_grid.add_child(job)
+		_need_marks.append(mark)
+		_need_jobs.append(job)
+
+
+func _refresh_coverage() -> void:
+	var covered := PartyNeeds.covered(roster.party_job_ids(), _needs)
 	var parts: Array[String] = []
-	for need_value: Variant in needs:
-		var need := StringName(need_value)
-		if covered.has(need):
-			parts.append("%s ✓ %s" % [PartyNeeds.need_label(need), JobCatalog.get_display_name(covered[need])])
-		else:
-			parts.append("%s ✗" % PartyNeeds.need_label(need))
-	return "Roster covers: %s" % " · ".join(parts)
+	for index in _needs.size():
+		var need := StringName(_needs[index])
+		var mark := _need_marks[index]
+		var job := _need_jobs[index]
+		var found := covered.has(need)
+		mark.theme_type_variation = &"Covered" if found else &"Missing"
+		job.theme_type_variation = mark.theme_type_variation
+		mark.text = "✓" if found else "✗"
+		job.text = JobCatalog.get_display_name(covered[need]) if found else "Missing"
+		var part := "%s %s" % [PartyNeeds.need_label(need), mark.text]
+		parts.append(part + " " + job.text if found else part)
+	_coverage = "Roster covers: " + (" · ".join(parts) if not parts.is_empty() else "no Trial needs")
+	coverage_label.text = "Roster covers:" if not parts.is_empty() else _coverage
+
+
+func _draw_trim() -> void:
+	var half := floori(title_label.size.x * 0.5)
+	var span := half - ceili(title_label.get_minimum_size().x * 0.5) - 32
+	if span <= 18:
+		return
+	for side in [-1, 1]:
+		var x: int = half + side * (half - span)
+		var line_x: int = 0 if side < 0 else x + 18
+		title_label.draw_rect(Rect2(line_x, 17, span - 18, 2), title_label.get_theme_color(&"font_shadow_color"))
+		for row in 7:
+			var width := (4 - absi(3 - row)) * 2
+			title_label.draw_rect(Rect2(x - width, 11 + row * 2, 2 * width, 2), title_label.get_theme_color(&"ornament"))
 
 
 func _next_hero_text(needs: Array) -> String:
@@ -462,21 +512,9 @@ func _next_hero_text(needs: Array) -> String:
 	return "Your next hero should fill: %s" % "; ".join(lines)
 
 
-func _make_style(background: Color, border: Color, border_width: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.border_color = border
-	style.set_border_width_all(border_width)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 4.0
-	style.content_margin_bottom = 4.0
-	return style
-
-
-static func hero_label(record: HeroRecord) -> String:
-	var recorded := record.replay_progression()
+static func hero_label(record: HeroRecord, recorded: HeroProgression = null) -> String:
+	if recorded == null:
+		recorded = record.replay_progression()
 	return "%s · %s · Lv %d" % [
 		record.display_name,
 		JobCatalog.get_display_name(recorded.get_job_id()),
@@ -507,7 +545,7 @@ func _mcp_state() -> Dictionary:
 		if roster.candidate != null:
 			candidate_state = _record_state(roster.candidate)
 		for index in _row_locations.size():
-			row_texts.append(row_buttons[index].text)
+			row_texts.append(row_buttons[index].full_text())
 	var selected_text := ""
 	if not _selected.is_empty():
 		selected_text = "%s:%d" % [String(_selected["zone"]), int(_selected["index"])]
@@ -520,7 +558,7 @@ func _mcp_state() -> Dictionary:
 		"memorial_slots": roster.get_memorial_slots() if roster != null else 0,
 		"anchors": anchors,
 		"can_start": can_start(),
-		"coverage_text": coverage_label.text,
+		"coverage_text": _coverage,
 		"next_hero_text": next_hero_label.text,
 		"capacity_text": capacity_label.text,
 		"outcome_text": outcome_label.text,

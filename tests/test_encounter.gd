@@ -17,7 +17,7 @@ func _run_tests() -> void:
 	_test_party_needs_coverage()
 	_test_catalog_data()
 	_test_gallery_catalog_and_rotation()
-	_test_gallery_spawn_layout()
+	await _test_gallery_spawn_layout()
 	_test_gallery_director()
 	_test_enemy_overrides()
 	_test_gallery_wave_occupancy()
@@ -174,12 +174,19 @@ func _test_gallery_catalog_and_rotation() -> void:
 func _test_gallery_spawn_layout() -> void:
 	# Conservative bounds include body + 40px, the Hexcaller's break ring and
 	# cast bar, and the ENTIRE pack jitter disk (not just this seed's samples).
-	var hud_rects: Array[Rect2] = [
-		Rect2(20, 20, 403, 227), Rect2(20, 259, 403, 181),
-		Rect2(20, 452, 192, 98), Rect2(440, 20, 400, 115),
-		Rect2(980, 20, 280, 84), Rect2(940, 116, 320, 146),
-		Rect2(530, 570, 220, 130), Rect2(400, 514, 480, 46),
-	]
+	# Measure the real combat panels with both echo slots and Mend visible.
+	root.size = Vector2i(1280, 720)
+	var main := MainScene.instantiate()
+	main.party_slots = 2
+	root.add_child(main)
+	var jobs: Array[StringName] = [&"mender", &"arcanist"]
+	main.apply_scenario(&"mender", &"", 5, &"slinger_gallery", jobs)
+	await process_frame
+	await process_frame
+	var hud_rects: Array[Rect2] = []
+	for panel in ["Health", "Weapon", "RunStatus", "Trial"]:
+		hud_rects.append((main.get_node("HUD/" + panel) as Control).get_rect())
+	main.free()
 	var viewport := Rect2(0, 0, 1280, 720)
 	var data := EncounterCatalog.get_encounter(&"slinger_gallery")
 	var waves: Array = data["waves"].duplicate(true)
@@ -386,14 +393,14 @@ func _test_gallery_main_flow() -> void:
 	main._apply_trial_rotation()
 	main.apply_scenario(&"vanguard", &"vanguard", 3, &"")
 	main.progression = _level_three_progression()
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	main._update_trial_hud()
 	_expect(
 		main.trial_title.text == "TRIAL · Slinger Gallery · Lv 5"
 		and main._trial_chip_labels[2].text == "✗ RANGE\nMissing"
-		and main.choice_two_button.text.ends_with("Fills Trial need: RANGE ★")
-		and not main.choice_one_button.text.contains("★")
-		and not main.choice_three_button.text.contains("★"),
+		and main.choice_modal.active.buttons[1].text.ends_with("Fills Trial need: RANGE ★")
+		and not main.choice_modal.active.buttons[0].text.contains("★")
+		and not main.choice_modal.active.buttons[2].text.contains("★"),
 		"hero 2's panel, coverage and level-3 annotations use Gallery needs"
 	)
 	main.apply_scenario(&"vanguard", &"arcanist", 4, &"")
@@ -864,35 +871,35 @@ func _test_modal_annotations() -> void:
 	root.add_child(main)
 	main.apply_scenario(&"vanguard", &"mender", 3, &"")
 	main.progression = _level_three_progression()
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	_expect(
 		main.choice_modal.visible
-		and main.choice_one_button.text.ends_with("\nFills Trial need: INTERRUPT · AREA ★")
-		and main.choice_two_button.text.ends_with("\nFills Trial need: AREA ★")
-		and not main.choice_three_button.text.contains("★"),
+		and main.choice_modal.active.buttons[0].text.ends_with("\nFills Trial need: INTERRUPT · AREA ★")
+		and main.choice_modal.active.buttons[1].text.ends_with("\nFills Trial need: AREA ★")
+		and not main.choice_modal.active.buttons[2].text.contains("★"),
 		"Mender echo: Vanguard and Arcanist get ★, Mender does not: %s | %s | %s" % [
-			main.choice_one_button.text.replace("\n", " / "),
-			main.choice_two_button.text.replace("\n", " / "),
-			main.choice_three_button.text.replace("\n", " / "),
+			main.choice_modal.active.buttons[0].text.replace("\n", " / "),
+			main.choice_modal.active.buttons[1].text.replace("\n", " / "),
+			main.choice_modal.active.buttons[2].text.replace("\n", " / "),
 		]
 	)
 	main.apply_scenario(&"vanguard", &"vanguard", 3, &"")
 	main.progression = _level_three_progression()
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	_expect(
-		not main.choice_one_button.text.contains("★")
-		and not main.choice_two_button.text.contains("★")
-		and main.choice_three_button.text.ends_with("\nFills Trial need: SUSTAIN ★"),
+		not main.choice_modal.active.buttons[0].text.contains("★")
+		and not main.choice_modal.active.buttons[1].text.contains("★")
+		and main.choice_modal.active.buttons[2].text.ends_with("\nFills Trial need: SUSTAIN ★"),
 		"Vanguard echo: only Mender is starred"
 	)
 	main.apply_scenario(&"vanguard", &"", 3, &"")
 	main.progression = _level_three_progression()
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	_expect(
-		main.choice_one_button.text.contains("INTERRUPT · AREA ★")
-		and main.choice_two_button.text.contains("AREA ★")
-		and main.choice_three_button.text.contains("SUSTAIN ★")
-		and main.choice_one_button.text.begins_with("[1] VANGUARD\nSword and Lance"),
+		main.choice_modal.active.buttons[0].text.contains("INTERRUPT · AREA ★")
+		and main.choice_modal.active.buttons[1].text.contains("AREA ★")
+		and main.choice_modal.active.buttons[2].text.contains("SUSTAIN ★")
+		and main.choice_modal.active.buttons[0].text.begins_with("[1] VANGUARD\nSword and Lance"),
 		"no echo: every option is starred for the needs it covers"
 	)
 	main.free()
@@ -1055,6 +1062,7 @@ func _test_scenario_hook_and_main_trigger() -> void:
 	main = MainScene.instantiate()
 	root.add_child(main)
 	director = main.encounter_director
+	main._enter_first_room(&"trial_hall")
 	main.progression = HeroProgression.new()
 	main.progression.grant_experience(400)
 	main._update_encounter(0.0)
