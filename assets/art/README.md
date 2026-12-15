@@ -28,10 +28,36 @@ pixels. Keep these rectangles in sync with the origins in `Court.draw()`.
 The paving repeats every eight by four tiles. The walls and battlement
 shadows repeat every two tiles and rotate around the court.
 
+The gate lift reuses the 32×96 closed gate at (96, 128). Leave eight rows
+at each end for fixed stonework. The remaining 80 rows slide up over the
+open portal at (128, 128) in whole art pixels. The
+[entry light](../../src/main/threshold_light.gd) draws its own sea-glass
+bands, motes and gold chevrons, so it needs no additional texture.
+
 [Sheet](../../tools/art/sheet.gd) defines the shared palette, strokes exposed
 edges and packs frames left to right. Each character in a row paints one pixel.
 A dot skips the pixel. Layer positions are relative to the cell centre. See
 [art direction](../../docs/art-direction.md) for scale and animation order.
+
+### Actor frame map
+
+All 32×32 strips start with idle (0–1) and movement (2–5). The final four
+cells always hold the defeat effect. `Sheet.shatter()` samples the idle pixels
+on a fixed grid, with tighter spacing for the Skitter and Slinger. On active
+heroes only, the four cells immediately before defeat are the dodge roll.
+
+| Sheet | Frames after movement, before roll or defeat |
+| --- | --- |
+| Novice, Vanguard, Arcanist, Mender and their echoes | 6–7 primary, 8–9 secondary when equipped, 10–11 Mend on Mender. Each pair shows contact then recovery. |
+| Drifter, Skitter | 6–7 contact and recovery, 8 approach crouch on Skitter |
+| Slinger | 6 tracking, 7 locked, 8–9 release and recoil |
+| Brute, Hexcaller | 6–7 wind-up, 8 sustained recovery or stun, 9–10 release and recoil |
+
+Keep the map in sync with [CombatSprite](../../src/actor/combat_sprite.gd)
+and each enemy's `_sprite_pose()`. Hurt is an additive-looking tint on the
+current frame, so taking a hit leaves a wind-up visible.
+
+### Regeneration
 
 Regenerate from the repository root with Godot 4.7.
 

@@ -30,7 +30,14 @@ var target: Node2D
 
 
 func _sprite_direction() -> Vector2:
-	return aim_direction if state == &"windup" else super()
+	return aim_direction if _sprite_pose() >= 0 else super()
+
+
+func _sprite_pose() -> int:
+	if state == &"windup":
+		return 7 if WINDUP_DURATION - state_time_left > AIM_TRACK_DURATION else 6
+	var elapsed := FIRE_INTERVAL - WINDUP_DURATION - fire_cooldown_left
+	return CombatSprite.release_pose(elapsed, 8)
 
 
 func _physics_process(delta: float) -> void:

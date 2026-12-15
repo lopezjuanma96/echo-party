@@ -38,6 +38,9 @@ func _ready() -> void:
 	health = max_health
 	_base_body_color = body.color
 	sprite = CombatSprite.attach(body, String(enemy_id))
+	defeated.connect(sprite.shatter.unbind(1))
+	if enemy_id in [&"drifter", &"skitter"]:
+		dealt_damage.connect(_show_contact)
 	random.seed = simulation_seed
 	_choose_direction()
 
@@ -45,6 +48,10 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	sprite.modulate.a = body.color.a
 	sprite.animate(velocity, _sprite_direction(), _sprite_pose())
+
+
+func _show_contact(id: StringName, target: Node, _applied: float) -> void:
+	sprite.strike(id, global_position.direction_to((target as Node2D).global_position))
 
 
 func _sprite_direction() -> Vector2:
