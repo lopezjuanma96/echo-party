@@ -97,6 +97,16 @@ start one with an Arcanist and a Mender echo, and `room_trial_hall_entry` starts
 Vanguard and Mender echo arriving at the Trial. Other scenarios that set up a
 party start in the open arena; the `persist_*` ones boot a normal run.
 
+Play whole runs, from the Gate Yard to the end of the Trial, with the run
+matrix. It exits 1 if a solo job does not reach the Trial Hall or a combat room
+takes over 90 seconds; `--no-evade` makes the bot stand in every telegraph. The
+current results are in [Game Design](docs/game-design.md#run-matrix).
+
+```sh
+godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --no-evade
+```
+
 Run the deterministic balance matrix (Bell Court, then Slinger Gallery) with:
 
 ```sh

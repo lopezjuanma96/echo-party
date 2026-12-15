@@ -98,6 +98,40 @@ Spawn centres are at least 320 pixels from the room's entry. Pillars are at
 least 80 pixels from every spawn centre, entry, echo anchor, and exit, and 160
 pixels from the walls; the Trial Hall and the open arena have none.
 
+### Run matrix
+
+`tests/run_matrix.gd` plays whole runs with a deterministic bot, using the
+seeds of hero numbers 1 (Skitter Pens, Bell Vestry, Bell Court) and 2 (Slinger
+Walk, Brute Yard, Slinger Gallery). Echoes replay level-5 records. The bot
+walks out of a Brute slam or Hexcaller circle 0.3 s after it appears; it never
+dodge-rolls or sidesteps darts. Each cell is the clear time and the hero's HP
+when the room ends. The hero entered every room at 100 of 100 HP. The last
+column is the same run with `--no-evade`, a bot that stands in every telegraph.
+
+| Party (hero + echoes) | No. | Gate Yard | Room 2 | Room 3 | Trial | Without evading |
+| --- | --- | --- | --- | --- | --- | --- |
+| Vanguard | 1 | 5.4 s, 90 | Pens 4.3 s, 100 | Vestry 8.4 s, 100 | cleared 16.7 s, 92 | dies in room 3 |
+| Vanguard | 2 | 4.4 s, 90 | Walk 3.5 s, 100 | Yard 11.0 s, 100 | failed 13.4 s | dies in room 3 |
+| Arcanist | 1 | 5.4 s, 90 | Pens 3.2 s, 100 | Vestry 8.5 s, 100 | cleared 17.1 s, 100 | Trial cleared 17.1 s, 100 |
+| Arcanist | 2 | 4.4 s, 90 | Walk 3.0 s, 100 | Yard 7.7 s, 100 | cleared 25.5 s, 100 | Trial cleared 24.9 s, 45 |
+| Mender | 1 | 5.4 s, 90 | Pens 6.2 s, 100 | Vestry 9.6 s, 100 | cleared 22.3 s, 100 | Trial failed 27.2 s |
+| Mender | 2 | 4.4 s, 90 | Walk 5.8 s, 100 | Yard 10.4 s, 100 | cleared 26.3 s, 100 | Trial cleared 25.1 s, 80 |
+| Vanguard + Mender | 1 | 5.2 s, 100 | Pens 4.3 s, 100 | Vestry 6.7 s, 100 | cleared 16.5 s, 100 | Trial cleared 16.7 s, 84 |
+| Vanguard + Mender | 2 | 4.4 s, 90 | Walk 3.1 s, 100 | Yard 6.8 s, 100 | cleared 24.9 s, 92 | Trial cleared 24.9 s, 92 |
+| Mender + Vanguard | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 6.6 s, 100 | cleared 16.6 s, 100 | Trial cleared 16.9 s, 75 |
+| Mender + Vanguard | 2 | 4.4 s, 90 | Walk 4.1 s, 100 | Yard 7.2 s, 100 | cleared 28.7 s, 100 | Trial cleared 30.7 s, 55 |
+| Vanguard + Mender + Arcanist | 1 | 5.2 s, 100 | Pens 3.1 s, 100 | Vestry 5.6 s, 100 | cleared 16.4 s, 92 | Trial cleared 16.5 s, 84 |
+| Vanguard + Mender + Arcanist | 2 | 4.4 s, 90 | Walk 3.1 s, 92 | Yard 6.0 s, 100 | cleared 24.9 s, 100 | Trial cleared 24.9 s, 100 |
+| Mender + Vanguard + Arcanist | 1 | 5.2 s, 100 | Pens 3.0 s, 100 | Vestry 5.4 s, 100 | cleared 17.0 s, 100 | Trial cleared 16.9 s, 50 |
+| Mender + Vanguard + Arcanist | 2 | 4.4 s, 90 | Walk 3.6 s, 100 | Yard 6.0 s, 100 | cleared 24.6 s, 100 | Trial cleared 24.6 s, 100 |
+
+Every solo job reaches the Trial Hall and no combat room comes near the 90 s
+limit; a whole run is 30–47 s of fighting. A bot that never leaves a slam loses
+a solo Vanguard to the Brute in room 3, which is the lesson that room teaches.
+Open balance question: the evading bot also clears Bell Court and Slinger
+Gallery solo as an Arcanist or a Mender, and Bell Court solo as a Vanguard,
+although Trials are meant to need a party. The Trials are unchanged.
+
 ## Echo Rules
 
 An echo is not a recording of exact movement or button presses. Its build is
