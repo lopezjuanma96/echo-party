@@ -876,10 +876,32 @@ func _set_button_shortcut(button: Button, keycode: Key) -> void:
 func _on_enemy_defeated(experience_reward: int) -> void:
 	if _defeat_transition_pending:
 		return
-	progression.grant_experience(experience_reward)
+	_grant_party_experience(experience_reward, true)
+	_update_progression_hud()
+	_update_run_hud()
+	_show_next_choice_if_needed()
+
+
+## Kill XP goes through `ExperienceRules`: each recipient fades with its own
+## level and an echo earns `ECHO_XP_RATE` of it. `raw` skips both and gives every
+## member the full amount, for scenarios and tests that need an exact level.
+func _grant_party_experience(amount: int, scaled: bool) -> void:
+	progression.grant_experience(
+		ExperienceRules.reward_for(amount, progression.level, false) if scaled else amount
+	)
 	for current_echo in echoes:
 		if is_instance_valid(current_echo) and not current_echo.is_defeated:
-			current_echo.grant_shared_experience(experience_reward)
+			current_echo.grant_shared_experience(
+				ExperienceRules.reward_for(amount, current_echo.progression.level, true)
+				if scaled else amount
+			)
+
+
+## Exact XP for the hero and every living echo, then the usual choice flow.
+func debug_grant_experience(amount: int) -> void:
+	if _defeat_transition_pending:
+		return
+	_grant_party_experience(amount, false)
 	_update_progression_hud()
 	_update_run_hud()
 	_show_next_choice_if_needed()
@@ -1031,14 +1053,17 @@ func _apply_echo_extension(slot: int, choice_level: int, attribute_id: StringNam
 func _update_progression_hud() -> void:
 	(get_node("Enemies") as EnemySpawner).threat_level = progression.level
 	%Portrait.present(progression.get_job_id())
-	%ExperienceBar.max_value = HeroProgression.XP_PER_LEVEL
+	%ExperienceBar.max_value = progression.get_experience_to_next_level()
 	%ExperienceBar.value = progression.get_experience_into_level()
 	level_value.text = "Level %d" % progression.level
 	job_value.text = _job_display_name(progression.get_job_id())
 	experience_value.text = "XP %d / %d" % [
 		progression.get_experience_into_level(),
-		HeroProgression.XP_PER_LEVEL,
+		progression.get_experience_to_next_level(),
 	]
+	var fade := ExperienceRules.fade(progression.level)
+	if fade < 1.0:
+		experience_value.text += " · ×%.2f" % fade
 
 
 func _update_run_hud() -> void:
@@ -1404,7 +1429,7 @@ func apply_scenario(
 		# so a record can sit above the live level and leave room to extend.
 		var start_experience := echo_progressions[index].experience
 		if not echo_start_levels.is_empty():
-			start_experience = maxi(echo_start_levels[index] - 1, 0) * HeroProgression.XP_PER_LEVEL
+			start_experience = HeroProgression.xp_to_reach(maxi(echo_start_levels[index], 1))
 		echoes[index].grant_shared_experience(start_experience)
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -1501,7 +1526,7 @@ func _build_scenario_progression(job_id: StringName, level: int) -> HeroProgress
 	if level < 1:
 		return null
 	var scenario_progression := HeroProgression.new()
-	scenario_progression.grant_experience((level - 1) * HeroProgression.XP_PER_LEVEL)
+	scenario_progression.grant_experience(HeroProgression.xp_to_reach(level))
 	for choice_level in range(2, level + 1):
 		var applied := false
 		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:

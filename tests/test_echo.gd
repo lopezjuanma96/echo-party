@@ -335,8 +335,8 @@ func _test_run_transition_clears_stale_choice() -> void:
 		"regroup command is visible in the HUD"
 	)
 	main._defeat_transition_pending = false
-	main._on_enemy_defeated(50)
-	main._on_enemy_defeated(50)
+	main.debug_grant_experience(50)
+	main.debug_grant_experience(50)
 	_expect(
 		main.progression.level == 2
 		and main.echo.progression.level == 2

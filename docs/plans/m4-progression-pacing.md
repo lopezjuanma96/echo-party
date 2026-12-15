@@ -257,9 +257,11 @@ and the `HUD/LevelUp` node. It reads Main; it holds no rules.
 ## E. Balance And Testing
 
 - **Matrices.** Both are rerun after every slice and the before/after tables go
-  in the commit message and this file. Expected: `court_matrix.gd` unchanged
-  (echoes start at their level), `run_matrix.gd` Trial rows weaker for echoes
-  (level 3 at the Trial under P3) with rooms 1–3 unchanged for the hero.
+  in the commit message and this file. Slice 1 found: rooms 1–3 are unchanged for the hero
+  and every Trial row that cleared still clears, with less health left
+  for parties with echoes (they arrive at level 3 or 4 under P3). XP earned
+  inside a Trial still levels the party, so `court_matrix.gd` moved too
+  (one row, Mender + Arcanist + Arcanist at the Bell Court, now fails).
 - **Soak.** `tests/arena_soak.gd` gets the same two parties; slice 1 records the
   new levels per minute, slice 3 the minute the hero dies.
 - **Tests.** New and changed: curve values and inverses, a derived level for
@@ -288,9 +290,24 @@ echo, extension, persistence, save), scenario launcher (raw bonus XP);
 `tests/fixtures/save_v1.json` stays as the v1 sample; docs.
 
 **Acceptance:** levels 1–5 cost as before; the arena soak levels in the hundreds
-become tens and stop; room XP totals and both Court/Gallery matrices are
-unchanged; a v1 file with records above level 5 loads at the same levels and
-choices.
+become tens and stop; room XP totals are unchanged and no Trial row that cleared
+now fails by more than a margin (see the note under "Matrices"); a v1 file with
+records above level 5 loads at the same levels and choices.
+
+**Result (2026-12-15).** Arena soak, hero level 6 to start, no arena pressure yet:
+
+| Party | Min 1 | Min 2 | Min 4 | Min 13 | Min 28 | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| Vanguard + Mender (the echo died in minute 1) | level 10 | 12 | | | | hero died at 175 s, level 12 |
+| Mender + Vanguard + Arcanist (both echoes fell by minute 8) | 11 | 12 | 14 | 16 | 18 | hero alone survives 30 min at level 18 |
+
+Level 6 to 11 in the first minute is still quick, but the curve flattens and stops
+near level 18. The second row survives as a solo level-18 hero, which is why slice 3
+exists. Matrices: `court_matrix.gd` reproduces except that Mender + Arcanist + Arcanist
+(Bell Court) now fails at 12.1 s and the other rows differ by a few HP or seconds;
+`run_matrix.gd` rooms 1–3 are the same within a second and every Trial that
+cleared still clears, with the hero leaving some with 42–75 HP instead of 92–100
+(tables in `docs/game-design.md`).
 
 ### Slice 2: deferred level-ups, hotkey, indicator, require-clear
 

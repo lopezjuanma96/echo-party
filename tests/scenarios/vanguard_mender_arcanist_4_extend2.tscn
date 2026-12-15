@@ -11,4 +11,4 @@ echo_start_levels = Array[int]([4, 4])
 party_slots = 2
 level = 4
 enemy_population = 0
-bonus_experience = 200
+bonus_experience = 225

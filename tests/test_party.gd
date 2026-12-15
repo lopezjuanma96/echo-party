@@ -184,9 +184,16 @@ func _test_full_experience_sharing() -> void:
 	main._on_enemy_defeated(400)
 	_expect(
 		main.progression.experience == 400
-		and main.echoes[0].progression.experience == 400
-		and main.echoes[1].progression.experience == 400,
-		"one kill grants its full reward once to the hero and both echoes"
+		and main.echoes[0].progression.experience == 200
+		and main.echoes[1].progression.experience == 200,
+		"one kill pays the hero in full and each echo ECHO_XP_RATE of it, once"
+	)
+	main.debug_grant_experience(100)
+	_expect(
+		main.progression.experience == 500
+		and main.echoes[0].progression.experience == 300
+		and main.echoes[1].progression.experience == 300,
+		"the exact grant used by scenarios skips the echo rate"
 	)
 	main.free()
 	paused = false
@@ -210,7 +217,7 @@ func _test_per_slot_defeat_and_experience() -> void:
 	main._on_enemy_defeated(400)
 	_expect(
 		main.progression.experience == 400
-		and main.echoes[1].progression.experience == 400,
+		and main.echoes[1].progression.experience == 200,
 		"a defeated echo stops receiving XP while the hero and living echo continue"
 	)
 	main.free()

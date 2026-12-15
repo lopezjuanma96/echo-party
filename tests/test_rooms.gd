@@ -472,7 +472,7 @@ func _test_full_sequence(run_number: int, encounter_id: StringName) -> void:
 		_expect(runner.room_id == step[0], "%s is in %s" % [label, step[0]])
 		_finish_combat_room(main)
 		_expect(
-			main.progression.experience == step[1] and echo.progression.experience == step[1],
+			main.progression.experience == step[1] and echo.progression.experience == step[1] / 2,
 			"%s leaves %s with %d XP: %d" % [label, step[0], step[1], main.progression.experience]
 		)
 		_expect(director.state == EncounterDirector.STATE_IDLE, "%s: no Trial in %s" % [label, step[0]])

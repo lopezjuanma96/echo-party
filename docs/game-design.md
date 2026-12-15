@@ -89,7 +89,8 @@ victory ending yet.
 
 The run seed picks one room from each of tiers 2 and 3. Both rooms of a tier
 grant the same XP, and every enemy in a combat room must die, so the hero
-enters each tier with the same XP in every run.
+enters each tier with the same XP in every run. These are the hero's totals;
+each echo has half.
 
 Every room uses the same 1800×1100 outer walls; rooms differ by entry point and
 pillars. Pillars are small squares (64 px, or one 96 px block) that block
@@ -104,7 +105,8 @@ pixels from the walls; the Trial Hall and the open arena have none.
 
 `tests/run_matrix.gd` plays whole runs with a deterministic bot, using the
 seeds of hero numbers 1 (Skitter Pens, Bell Vestry, Bell Court) and 2 (Slinger
-Walk, Brute Yard, Slinger Gallery). Echoes replay level-5 records. The bot
+Walk, Brute Yard, Slinger Gallery). Echoes replay level-5 records and, earning half the XP, arrive at the Trial
+at level 3 or 4. The bot
 walks out of a Brute slam or Hexcaller circle 0.3 s after it appears; it never
 dodge-rolls or sidesteps darts. Each cell is the clear time and the hero's HP
 when the room ends. The hero entered every room at 100 of 100 HP. The last
@@ -112,27 +114,32 @@ column is the same run with `--no-evade`, a bot that stands in every telegraph.
 
 | Party (hero + echoes) | No. | Gate Yard | Room 2 | Room 3 | Trial | Without evading |
 | --- | --- | --- | --- | --- | --- | --- |
-| Vanguard | 1 | 5.4 s, 90 | Pens 4.3 s, 100 | Vestry 8.4 s, 100 | cleared 16.7 s, 92 | dies in room 3 |
-| Vanguard | 2 | 4.4 s, 90 | Walk 3.5 s, 100 | Yard 11.0 s, 100 | failed 13.4 s | dies in room 3 |
+| Vanguard | 1 | 5.4 s, 90 | Pens 4.3 s, 100 | Vestry 8.4 s, 100 | cleared 16.7 s, 100 | dies in room 3 |
+| Vanguard | 2 | 4.4 s, 90 | Walk 3.5 s, 100 | Yard 11.0 s, 100 | failed 16.2 s | dies in room 3 |
 | Arcanist | 1 | 5.4 s, 90 | Pens 3.2 s, 100 | Vestry 8.5 s, 100 | cleared 17.1 s, 100 | Trial cleared 17.1 s, 100 |
 | Arcanist | 2 | 4.4 s, 90 | Walk 3.0 s, 100 | Yard 7.7 s, 100 | cleared 25.5 s, 100 | Trial cleared 24.9 s, 45 |
-| Mender | 1 | 5.4 s, 90 | Pens 6.2 s, 100 | Vestry 9.6 s, 100 | cleared 22.3 s, 100 | Trial failed 27.2 s |
-| Mender | 2 | 4.4 s, 90 | Walk 5.8 s, 100 | Yard 10.4 s, 100 | cleared 26.3 s, 100 | Trial cleared 25.1 s, 80 |
-| Vanguard + Mender | 1 | 5.2 s, 100 | Pens 4.3 s, 100 | Vestry 6.7 s, 100 | cleared 16.5 s, 100 | Trial cleared 16.7 s, 84 |
-| Vanguard + Mender | 2 | 4.4 s, 90 | Walk 3.1 s, 100 | Yard 6.8 s, 100 | cleared 24.9 s, 92 | Trial cleared 24.9 s, 92 |
-| Mender + Vanguard | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 6.6 s, 100 | cleared 16.6 s, 100 | Trial cleared 16.9 s, 75 |
-| Mender + Vanguard | 2 | 4.4 s, 90 | Walk 4.1 s, 100 | Yard 7.2 s, 100 | cleared 28.7 s, 100 | Trial cleared 30.7 s, 55 |
-| Vanguard + Mender + Arcanist | 1 | 5.2 s, 100 | Pens 3.1 s, 100 | Vestry 5.6 s, 100 | cleared 16.4 s, 92 | Trial cleared 16.5 s, 84 |
-| Vanguard + Mender + Arcanist | 2 | 4.4 s, 90 | Walk 3.1 s, 92 | Yard 6.0 s, 100 | cleared 24.9 s, 100 | Trial cleared 24.9 s, 100 |
-| Mender + Vanguard + Arcanist | 1 | 5.2 s, 100 | Pens 3.0 s, 100 | Vestry 5.4 s, 100 | cleared 17.0 s, 100 | Trial cleared 16.9 s, 50 |
-| Mender + Vanguard + Arcanist | 2 | 4.4 s, 90 | Walk 3.6 s, 100 | Yard 6.0 s, 100 | cleared 24.6 s, 100 | Trial cleared 24.6 s, 100 |
+| Mender | 1 | 5.4 s, 90 | Pens 6.2 s, 100 | Vestry 9.6 s, 100 | cleared 22.4 s, 100 | Trial failed 27.2 s |
+| Mender | 2 | 4.4 s, 90 | Walk 5.8 s, 100 | Yard 10.4 s, 100 | cleared 26.8 s, 100 | Trial cleared 25.6 s, 80 |
+| Vanguard + Mender | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 5.8 s, 100 | cleared 16.7 s, 84 | Trial cleared 16.7 s, 42 |
+| Vanguard + Mender | 2 | 4.4 s, 90 | Walk 3.5 s, 100 | Yard 6.1 s, 100 | cleared 28.2 s, 50 | Trial cleared 28.2 s, 50 |
+| Mender + Vanguard | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 6.1 s, 100 | cleared 17.2 s, 100 | Trial cleared 16.9 s, 75 |
+| Mender + Vanguard | 2 | 4.4 s, 90 | Walk 3.9 s, 100 | Yard 6.0 s, 100 | cleared 30.9 s, 100 | Trial cleared 31.0 s, 55 |
+| Vanguard + Mender + Arcanist | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 4.8 s, 100 | cleared 17.4 s, 84 | Trial cleared 18.4 s, 34 |
+| Vanguard + Mender + Arcanist | 2 | 4.4 s, 90 | Walk 3.4 s, 100 | Yard 5.2 s, 100 | cleared 28.1 s, 100 | Trial cleared 27.7 s, 75 |
+| Mender + Vanguard + Arcanist | 1 | 5.2 s, 100 | Pens 3.5 s, 100 | Vestry 5.0 s, 100 | cleared 22.0 s, 100 | Trial cleared 18.4 s, 75 |
+| Mender + Vanguard + Arcanist | 2 | 4.4 s, 90 | Walk 3.6 s, 100 | Yard 5.2 s, 100 | cleared 24.7 s, 100 | Trial cleared 24.6 s, 100 |
 
 Every solo job reaches the Trial Hall and no combat room comes near the 90 s
-limit; a whole run is 30–47 s of fighting. A bot that never leaves a slam loses
+limit; a whole run is 31–47 s of fighting. A bot that never leaves a slam loses
 a solo Vanguard to the Brute in room 3, which is the lesson that room teaches.
 Open balance question: the evading bot also clears Bell Court and Slinger
 Gallery solo as an Arcanist or a Mender, and Bell Court solo as a Vanguard,
-although Trials are meant to need a party. The Trials are unchanged.
+although Trials are meant to need a party. The Trials are unchanged. This table
+was re-recorded after the XP curve and echo rate changed (see Experience): rooms
+1–3 come out about the same, and the echoes' levels now lag, so Trials with
+echoes end with less health left (for example Vanguard + Mender, number 2,
+leaves the hero at 50 instead of 92) and take a few seconds longer. No row that
+cleared before fails now.
 
 ## Run Loot
 
@@ -201,7 +208,9 @@ Loot lasts for one run and belongs to the active hero only. The hero has a
 
 ### Loot results
 
-Both matrices take loot with a flag (see `README.md`). These are bot results, a
+These tables were measured before the XP curve and echo rate changed (see
+Experience), and have not been re-measured; a few cells will differ. Both
+matrices take loot with a flag (see `README.md`). These are bot results, a
 tuning proxy and not a playtest. Party letters are the hero first, then the
 echoes: **V**anguard, **A**rcanist, **M**ender. No item number was changed after
 this run.
@@ -313,7 +322,12 @@ unlock their second slots.
 Every echo starts as a level-1 Novice and applies its recorded attribute or job
 choice automatically at each level, deriving the same stats and loadout in order
 rather than restoring the fallen hero's terminal state immediately. Each enemy
-reward grants its full XP once to the active hero and every living echo. Past
+reward grants its full XP once to the active hero and `ECHO_XP_RATE` (half) of
+it to every living echo, so echoes reach each recorded choice later than the
+hero: the hero has a job after Gate Yard, while an echo gets its own only
+around the end of room 3 and meets the Trial at level 3 or 4 of a level-5
+record. The echo's AI and its replayed build are untouched; only the pace
+changes, which keeps the living hero doing the work in the first rooms. Past
 the end of its record an echo keeps gaining levels, each one pending until the
 player chooses its attribute (see Echo Rules); its world label reads
 `ECHO 1 · Lv 6*` while a choice is pending.
@@ -446,13 +460,32 @@ future drop pools, but should not guarantee stronger starting equipment.
 
 The current vertical slice uses stable attribute IDs `might` and `vitality`.
 Heroes begin at level 1 with 0 XP, 100 max health, 25 attack damage, and the
-`novice` job. Every 100 total XP grants a level and exactly one ordered build
-choice. Level 2 offers Might or Vitality. Level 3 is the advancement level at
-200 total XP and offers `vanguard`, `arcanist`, or `mender` instead of an attribute.
-Level 4 and every later level return to attributes; progression is temporarily
-unlimited in this prototype. Might adds 5 attack damage; Vitality adds 20 max
-health and raises current health by the same amount rather than fully healing.
-Derived stats and job state are replayed from the same ordered `choices` array.
+`novice` job. Every level grants exactly one ordered build choice. Level 2
+offers Might or Vitality. Level 3 is the advancement level at 200 total XP and
+offers `vanguard`, `arcanist`, or `mender` instead of an attribute. Level 4 and
+every later level return to attributes; progression is temporarily unlimited in
+this prototype. Might adds 5 attack damage; Vitality adds 20 max health and
+raises current health by the same amount rather than fully healing. Derived
+stats and job state are replayed from the same ordered `choices` array.
+
+**Experience.** The first four levels cost 100 XP each, so a hero is level 5 at
+400 XP and the rooms' totals do not move. From level 5 each level costs more:
+leaving level `L` costs `100 + 25 × (L − 4)²`.
+
+| Level | 5 | 6 | 7 | 8 | 9 | 10 | 12 | 15 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| XP to the next level | 125 | 200 | 325 | 500 | 725 | 1,000 | 1,700 | 3,125 | 6,500 |
+| Total XP on reaching it | 400 | 525 | 725 | 1,050 | 1,550 | 2,275 | 4,600 | 11,025 | 32,900 |
+
+Kill XP also fades for a recipient that out-levels the content: full up to level
+8, then falling in a straight line to nothing at level 20, for each hero or
+echo by its own level (never below 1 while the fade is above zero). The HUD
+shows the multiplier next to the XP (`XP 30 / 500 · ×0.83`). Rewards that are
+not kills are not faded. This replaces the earlier flat 100 XP per level, which
+let a party in the open arena climb from level 20 to 45 and become impossible to
+kill. Echoes earn half of each reward (see Current Echo Runtime), the hero all
+of it. Saves written under the flat curve are migrated by schema version 2: a
+record keeps its level and its choices.
 
 ## Encounter Philosophy
 
@@ -688,7 +721,7 @@ Intended outcomes, from which the Court is tuned:
 | Novice or solo | little or none | usually fails |
 | Two-echo parties with Vanguard and Mender | interrupt, area, sustain | two-echo Court clears at echo levels 4 to 7, with tighter margins than a one-echo Court |
 | Arcanist + Arcanist + Vanguard | interrupt, area | no sustain; fails or clears only thinly |
-| Mender + Arcanist + Arcanist | area, sustain, range | no reliable interrupt; circles land, so it should fail or clear only thinly (the bot still clears at levels 4–5; needs human playtest) |
+| Mender + Arcanist + Arcanist | area, sustain, range | no reliable interrupt; circles land, so it should fail or clear only thinly (the default bot now fails it at level 5, after the XP changes; needs human playtest) |
 
 The Vanguard echo prioritises casters and uses the Lance, so it interrupts
 without help. The Arcanist echo does not interrupt, though a player-controlled
@@ -751,13 +784,13 @@ report keeps the Gallery name when the next hero rotates to Bell Court.
 
 | Party (active hero first) | Intended outcome | Default bot result |
 | --- | --- | --- |
-| Vanguard + Arcanist | clear | clears thinly at 25.3 s; hero 29 HP, echo lost |
-| Arcanist + Vanguard | clear | clears at 24.0 s; hero 120 HP |
-| Vanguard + Mender | fail or clear thinly | **miss:** clears at 23.0 s, hero 70 HP (the Mender's Sling is ranged) |
-| Mender + Vanguard | fail or clear thinly | **miss:** clears at 25.6 s, hero 95 HP (the Mender's Sling is ranged) |
+| Vanguard + Arcanist | clear | clears thinly at 25.3 s; hero 29 HP, echo 15 HP |
+| Arcanist + Vanguard | clear | clears at 22.6 s; hero 120 HP |
+| Vanguard + Mender | fail or clear thinly | **miss:** clears at 25.2 s, hero 45 HP (the Mender's Sling is ranged) |
+| Mender + Vanguard | fail or clear thinly | **miss:** clears at 28.1 s, hero 75 HP (the Mender's Sling is ranged) |
 | Vanguard + Vanguard | fail or clear thinly | fails at 23.3 s |
-| Solo Vanguard | fail or clear thinly | fails at 12.9 s |
-| Vanguard + Mender + Arcanist | clear | clears at 29.3 s; hero 120 HP |
+| Solo Vanguard | fail or clear thinly | fails at 13.0 s |
+| Vanguard + Mender + Arcanist | clear | clears at 26.0 s; hero 95 HP |
 | Vanguard + Mender + Vanguard | fail or clear thinly | fails at 12.6 s |
 | Arcanist + Mender (no interrupt) | may clear, with meaningful pressure | clears at 21.4 s, hero 120 HP; comfortable |
 | Idle hero, any tested party | fail | **miss:** five fail; idle parties with a Mender echo, or two echoes, clear |

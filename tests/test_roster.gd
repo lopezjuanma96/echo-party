@@ -216,7 +216,7 @@ func _test_slot_order_and_dictionary_round_trip() -> void:
 
 func _record(number: int, job_id: StringName = &"vanguard", level: int = 3) -> HeroRecord:
 	var progression := HeroProgression.new()
-	progression.grant_experience((level - 1) * HeroProgression.XP_PER_LEVEL)
+	progression.grant_experience(HeroProgression.xp_to_reach(level))
 	for choice_level in range(2, level + 1):
 		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
 			progression.apply_job_choice(choice_level, job_id)

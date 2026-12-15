@@ -15,14 +15,19 @@ const BASE_MAX_HEALTH := 100
 const BASE_ATTACK_DAMAGE := 25
 const MIGHT_ATTACK_BONUS := 5
 const VITALITY_HEALTH_BONUS := 20
-const XP_PER_LEVEL := 100
+## Levels 1 to FLAT_LEVELS cost FLAT_LEVEL_COST each, so the rooms' XP totals and
+## the level-5 Trial gate do not move. After that, the cost of going from level
+## L to L + 1 is FLAT_LEVEL_COST + CURVE_STEP * (L - FLAT_LEVELS) squared.
+const FLAT_LEVELS := 4
+const FLAT_LEVEL_COST := 100
+const CURVE_STEP := 25
 
 var _experience := 0
 var _choices: Array[Dictionary] = []
 
 var level: int:
 	get:
-		return 1 + int(_experience / XP_PER_LEVEL)
+		return level_for_experience(_experience)
 
 var experience: int:
 	get:
@@ -38,7 +43,36 @@ func grant_experience(amount: int) -> int:
 
 
 func get_experience_into_level() -> int:
-	return _experience % XP_PER_LEVEL
+	return _experience - xp_to_reach(level)
+
+
+func get_experience_to_next_level() -> int:
+	return xp_to_next(level)
+
+
+## XP needed to go from `from_level` to the next level.
+static func xp_to_next(from_level: int) -> int:
+	if from_level <= FLAT_LEVELS:
+		return FLAT_LEVEL_COST
+	var past := from_level - FLAT_LEVELS
+	return FLAT_LEVEL_COST + CURVE_STEP * past * past
+
+
+## Total XP at which a hero reaches `target_level` (0 for level 1).
+static func xp_to_reach(target_level: int) -> int:
+	var total := 0
+	for from_level in range(1, target_level):
+		total += xp_to_next(from_level)
+	return total
+
+
+static func level_for_experience(total_experience: int) -> int:
+	var current := 1
+	var remaining := maxi(total_experience, 0)
+	while remaining >= xp_to_next(current):
+		remaining -= xp_to_next(current)
+		current += 1
+	return current
 
 
 func get_pending_choice_levels() -> Array[int]:
@@ -115,7 +149,7 @@ func chosen_only() -> HeroProgression:
 	var chosen := get_choices()
 	return HeroProgression.from_dict({
 		"level": chosen.size() + 1,
-		"experience": chosen.size() * XP_PER_LEVEL,
+		"experience": xp_to_reach(chosen.size() + 1),
 		"choices": chosen,
 	})
 
@@ -136,7 +170,7 @@ static func from_dict(data: Variant) -> HeroProgression:
 		return null
 
 	var experience_value := int(dictionary["experience"])
-	var expected_level := 1 + int(experience_value / XP_PER_LEVEL)
+	var expected_level := level_for_experience(experience_value)
 	if int(dictionary["level"]) != expected_level:
 		return null
 

@@ -11,6 +11,8 @@ var _failures: Array[String] = []
 
 func _init() -> void:
 	_test_below_threshold()
+	_test_xp_curve()
+	_test_experience_rules()
 	_test_crossing_threshold()
 	_test_multi_level_grant()
 	_test_attribute_stats_and_duplicate_rejection()
@@ -25,13 +27,75 @@ func _init() -> void:
 	_test_deterministic_and_renewable_spawner()
 
 	if _failures.is_empty():
-		print("Progression, loadout, and spawner tests passed (13 cases).")
+		print("Progression, loadout, and spawner tests passed (15 cases).")
 		quit(0)
 	else:
 		for failure in _failures:
 			push_error(failure)
 		quit(1)
 	return
+
+
+func _test_xp_curve() -> void:
+	for from_level in range(1, 5):
+		_expect(HeroProgressionScript.xp_to_next(from_level) == 100, "levels 1 to 4 still cost 100 each (level %d)" % from_level)
+	_expect(HeroProgressionScript.xp_to_reach(5) == 400, "level 5 is still reached at 400 XP")
+	var costs := [125, 200, 325, 500, 725, 1000]
+	for index in costs.size():
+		_expect(HeroProgressionScript.xp_to_next(5 + index) == costs[index], "level %d costs %d to leave" % [5 + index, costs[index]])
+	var previous := 0
+	for from_level in range(1, 60):
+		var cost: int = HeroProgressionScript.xp_to_next(from_level)
+		_expect(cost >= previous, "the cost never falls (level %d)" % from_level)
+		previous = cost
+		var threshold: int = HeroProgressionScript.xp_to_reach(from_level + 1)
+		_expect(HeroProgressionScript.level_for_experience(threshold - 1) == from_level, "one XP short of %d is still level %d" % [from_level + 1, from_level])
+		_expect(HeroProgressionScript.level_for_experience(threshold) == from_level + 1, "the threshold itself reaches level %d" % [from_level + 1])
+	var progression = HeroProgressionScript.new()
+	progression.grant_experience(HeroProgressionScript.xp_to_reach(6) + 60)
+	_expect(progression.level == 6 and progression.get_experience_into_level() == 60, "XP into a level is measured from its own threshold")
+	_expect(progression.get_experience_to_next_level() == 200, "the bar's size is the cost of the current level")
+	var chosen = HeroProgressionScript.new()
+	chosen.grant_experience(HeroProgressionScript.xp_to_reach(7))
+	chosen.apply_attribute_choice(2, &"might")
+	chosen.apply_job_choice(3, &"vanguard")
+	chosen.apply_attribute_choice(4, &"might")
+	var trimmed = chosen.chosen_only()
+	_expect(
+		trimmed.level == 4 and trimmed.experience == HeroProgressionScript.xp_to_reach(4),
+		"chosen_only keeps exactly the levels that were chosen"
+	)
+	var record = HeroProgressionScript.new()
+	record.grant_experience(HeroProgressionScript.xp_to_reach(9))
+	for choice_level in range(2, 10):
+		if choice_level == 3:
+			record.apply_job_choice(choice_level, &"mender")
+		else:
+			record.apply_attribute_choice(choice_level, &"vitality")
+	var replayed = HeroProgressionScript.from_dict(JSON.parse_string(JSON.stringify(record.to_dict())))
+	_expect(replayed != null and replayed.level == 9 and replayed.get_choices() == record.get_choices(), "a level-9 record survives a JSON round trip")
+	_expect(
+		HeroProgressionScript.from_dict({"level": 8, "experience": 700, "choices": []}) == null,
+		"a stored level that disagrees with the curve is rejected"
+	)
+
+
+func _test_experience_rules() -> void:
+	var rules := ExperienceRules
+	_expect(rules.fade(1) == 1.0 and rules.fade(rules.FADE_START) == 1.0, "no fade up to level %d" % rules.FADE_START)
+	_expect(is_equal_approx(rules.fade(14), 0.5), "halfway between the fade's ends is half")
+	_expect(rules.fade(rules.FADE_END) == 0.0 and rules.fade(99) == 0.0, "no kill XP from level %d on" % rules.FADE_END)
+	var last := 1.0
+	for level in range(1, 30):
+		_expect(rules.fade(level) <= last, "the fade never rises (level %d)" % level)
+		last = rules.fade(level)
+	_expect(rules.reward_for(50, 3, false) == 50, "the hero earns the whole reward before the fade")
+	_expect(rules.reward_for(50, 3, true) == 25, "an echo earns ECHO_XP_RATE of it")
+	_expect(rules.reward_for(10, 3, true) == 5, "even a Skitter's 10 XP halves exactly")
+	_expect(rules.reward_for(50, 14, false) == 25, "a level-14 hero earns half")
+	_expect(rules.reward_for(10, 19, false) == 1, "a small reward that still counts is never rounded away")
+	_expect(rules.reward_for(50, 20, false) == 0 and rules.reward_for(50, 20, true) == 0, "level 20 earns nothing from kills")
+	_expect(rules.reward_for(0, 3, false) == 0 and rules.reward_for(-5, 3, true) == 0, "no reward gives no XP")
 
 
 func _test_below_threshold() -> void:

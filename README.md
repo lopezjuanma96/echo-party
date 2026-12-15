@@ -87,7 +87,7 @@ free memorial slot), `resolution_full_anchor` (everything full, one Anchor),
 and an Anchor). `vanguard_mender_4_extend` grants 100 XP at start so the
 hero's level-5 modal opens, then the Mender echo's extension modal;
 `vanguard_mender_arcanist_4_extend2` starts both echoes at level 4 (records at
-levels 4 and 6) and grants 200 XP: the hero and Echo 1 are asked twice, while
+levels 4 and 6) and grants 225 XP: the hero and Echo 1 are asked twice, while
 Echo 2 stays inside its record and never prompts. `persist_new_slot` and
 `persist_reload_slot` share the isolated `user://playtest_saves/pw1.json` slot;
 the former resets it, while the latter loads it without scenario overrides.
@@ -132,6 +132,13 @@ godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd --
 godot --headless --fixed-fps 60 --path . --script res://tests/court_matrix.gd -- --item=rally_flask
 ```
 
+Play a party in the open arena for simulated minutes, to see how fast it levels
+and whether it dies (the tool prints one row per minute):
+
+```sh
+godot --headless --fixed-fps 60 --path . --script res://tests/arena_soak.gd -- --minutes=10 --hero=mender --echoes=vanguard,arcanist
+```
+
 `--charm=<id>` and `--item=<id>` give the hero run loot in every Trial scenario
 and add a `loot` column with how often the charm fired or the item was used.
 The item IDs and results are in
@@ -160,7 +167,7 @@ The title menu accepts mouse clicks, arrow keys and Enter or Space, or a
 controller D-pad and A. Esc or B returns from Controls. **Start** becomes
 **Continue** when a save file exists. Both enter the normal game flow, which
 restores a pending roster decision or starts a run with your saved party.
-Mid-run positions, health and level are not saved.
+Mid-run positions, health and level are not saved. A save from before the XP curve changed (version 1) is upgraded on load: every hero keeps its level and choices, and the old file is kept next to it as `echo_party_save.json.v1`.
 
 - Pause or resume during combat or exploration with `Esc` or controller Start
 - Move: `WASD` or arrow keys
@@ -263,8 +270,8 @@ from level 1 next run. A defeated echo, or one whose hero falls with a choice
 still open, keeps only the levels it already chose. Extension never resets an
 echo's cooldowns or loadout.
 
-Every enemy reward grants the same XP to the active hero and every living echo.
-Echoes follow slot-specific anchors and deterministically select nearby enemies
+Every enemy reward grants its full XP to the active hero and half of it to
+every living echo (`ECHO_XP_RATE`), so echoes level behind the hero. Echoes follow slot-specific anchors and deterministically select nearby enemies
 and range-appropriate weapons. A Mender echo casts Mend when a nearby friendly
 is at 60% health or less, including during hold and regroup. A Vanguard echo
 prefers casting enemies within 450 pixels, switches to the Lance, and shows the
@@ -323,7 +330,10 @@ Current enemy numbers:
 Each enemy grants its XP once: Drifter 50, Skitter 10, Slinger 50, Brute 70, Hexcaller 80. In the open arena the seeded spawner replaces defeated enemies
 after a short delay and keeps seven alive; its delay stops while combat
 is paused. Rooms never replace enemies. The arena mixes enemy types by hero
-level; a normal run arrives with all five in the mix. A level is gained every 100 total XP. Level 2 offers Might or
+level; a normal run arrives with all five in the mix. The first four levels cost 100 XP each
+and every level from 5 costs more (leaving level 5 costs 125, level 10 costs 1,000,
+level 20 costs 6,500), and kill XP fades from level 8 to nothing at level 20, so
+a party can no longer level forever in the open arena. Level 2 offers Might or
 Vitality, level 3 (200 total XP) offers Vanguard, Arcanist, or Mender with no
 attribute choice, and level 4 onward returns to attributes. The centered choice
 modal pauses combat while remaining interactive; if several levels were gained,

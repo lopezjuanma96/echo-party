@@ -25,8 +25,9 @@ const CAPTURE_DIR := "user://playtest_captures"
 ## checks so incidental kills cannot open the level-up modal mid-test.
 @export var enemy_population := -1
 @export var debug_enemies: Array[StringName] = []
-## Experience granted through `Main._on_enemy_defeated` after setup (hero and
-## every living echo), so level-up and extension modals open immediately.
+## Exact experience granted through `Main.debug_grant_experience` after setup
+## (hero and every living echo, no echo rate or fade), so level-up and extension
+## choices are pending immediately.
 @export var bonus_experience := 0
 ## Playtest hook for a mouse-less tester: after debug enemies spawn, address
 ## this slot (-1 = All, 0/1 = echo slot) and focus the first debug enemy through
@@ -102,7 +103,7 @@ func _ready() -> void:
 	if not item_id.is_empty() and not start_at_resolution:
 		main.player.take_loot(item_id)
 	if bonus_experience > 0 and not start_at_resolution:
-		main._on_enemy_defeated(bonus_experience)
+		main.debug_grant_experience(bonus_experience)
 	if court_instant_clear and not start_at_resolution:
 		main.debug_clear_encounter()
 	if clear_room and not start_at_resolution:
