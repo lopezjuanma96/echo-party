@@ -1,0 +1,75 @@
+class_name CourtIcon
+extends Control
+## Idle portraits share the actors' first frame. The small equipment and
+## attribute emblems use a 16px grid and need no imported textures.
+
+var _id: StringName
+var _portrait: Texture2D
+
+
+func present(id: StringName, echo := false) -> void:
+	var key := StringName("echo_%s" % id) if echo else id
+	if key == _id:
+		return
+	_id = key
+	_portrait = null
+	if id == HeroProgression.JOB_NOVICE or id in HeroProgression.JOB_IDS:
+		var path := "res://assets/art/%s.png" % key
+		if ResourceLoader.exists(path):
+			_portrait = load(path)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var side := minf(size.x, size.y)
+	var origin := ((size - Vector2.ONE * side) * 0.5).floor()
+	if _portrait:
+		draw_texture_rect_region(_portrait, Rect2(origin, Vector2.ONE * side), Rect2(0, 0, 32, 32))
+		return
+	draw_set_transform(origin, 0, Vector2.ONE * floorf(side / 16.0))
+	match _id:
+		&"vitality":
+			for i in 6:
+				_box(2 + i, 6 + i, 12 - i * 2, 2, "e64345")
+			for x in [2, 9]:
+				_box(x, 4, 5, 4, "e64345")
+				_box(x + 1, 3, 3, 2, "ff8471")
+			_box(3, 5, 2, 2, "fff4d6")
+		&"sling":
+			for i in 7:
+				_box(2 + i, 12 - i, 2, 2, "ad592f")
+				_box(3 + i, 13 - i, 2, 2, "ffe376")
+			_box(8, 3, 5, 5, "ad592f")
+			_box(9, 2, 5, 4, "667694")
+			_box(10, 2, 3, 2, "fff4d6")
+		&"mace", &"wand", &"staff":
+			for i in 10:
+				_box(2 + i, 12 - i, 2, 2, "f4aa37")
+			_box(8, 2, 6, 6, "ad592f")
+			_box(9, 1, 4, 8, "ffe376")
+			_box(7, 3, 8, 4, "ffe376")
+			if _id == &"mace":
+				_box(8, 2, 6, 6, "adc7dc")
+				_box(10, 2, 2, 6, "667694")
+			elif _id == &"staff":
+				_box(9, 0, 4, 7, "8056cd")
+				_box(8, 2, 6, 3, "c9a1ff")
+			else:
+				_box(9, 2, 4, 5, "4ce2dc")
+			_box(9, 2, 2, 2, "fff4d6")
+		&"knife", &"sword", &"lance", &"might":
+			for i in 12:
+				_box(1 + i, 13 - i, 2, 2, "ad592f")
+			var start := 4 if _id == &"lance" else 9
+			for i in start:
+				var x := (12 if _id == &"knife" else 14) - i
+				_box(x - 1, 15 - x, 2, 2, "fff4d6")
+				_box(x, 16 - x, 2, 2, "71b9ff")
+			if _id != &"lance":
+				for i in 6:
+					_box(2 + i, 7 + i, 2, 2, "ffe376")
+			_box(1, 13, 2, 2, "f4aa37")
+
+
+func _box(x: int, y: int, width: int, height: int, color: String) -> void:
+	draw_rect(Rect2(x, y, width, height), Color(color))

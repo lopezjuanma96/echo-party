@@ -4,9 +4,14 @@ extends SceneTree
 const Sheet := preload("res://tools/art/sheet.gd")
 const Heroes := preload("res://tools/art/heroes.gd")
 const Enemies := preload("res://tools/art/enemies.gd")
+const RosterIcons := preload("res://tools/art/roster_icons.gd")
 
 
 func _initialize() -> void:
+	if RosterIcons.draw() != OK:
+		push_error("Could not write roster icons")
+		quit(1)
+		return
 	for job: String in ["novice", "vanguard", "arcanist", "mender"]:
 		for ghost: bool in [false, true]:
 			if Heroes.draw(job, ghost) != OK:

@@ -68,6 +68,7 @@ godot --headless --path . --script res://tests/test_casters.gd
 godot --headless --path . --script res://tests/test_feedback.gd
 godot --headless --path . --script res://tests/test_encounter.gd
 godot --headless --path . --script res://tests/test_rooms.gd
+godot --headless --path . --script res://tests/test_pause_menu.gd
 ```
 
 Scenario scenes under `tests/scenarios/` start a chosen party at a chosen level
@@ -140,6 +141,7 @@ controller D-pad and A. Esc or B returns from Controls. **Start** becomes
 restores a pending roster decision or starts a run with your saved party.
 Mid-run positions, health and level are not saved.
 
+- Pause or resume during combat or exploration with `Esc` or controller Start
 - Move: `WASD` or arrow keys
 - Dodge roll: `Space`
 - Aim: mouse pointer
@@ -155,6 +157,13 @@ The command address returns to `All` after every command and when the addressed
 echo falls.
 - Choose an attribute or job while leveling: `1` / `2` / `3` or the modal buttons
 - Roster screen (modal, only while it is open): `1`-`5` pick a row, `Backspace` or `Esc` cancels a selection, `X` discards the fallen hero with an Echo Anchor, `Enter` confirms a pending loss or discard (otherwise starts the run), plus a mouse button for each action
+
+**Pause menu.** Resume returns to play. Controls opens the same guide as the
+title menu. Esc or controller B backs out of the guide or a quit confirmation.
+Both **Quit to title** and **Quit game** ask before abandoning the run. Neither
+saves mid-run progress or unsaved echo choices. Pause is unavailable during the
+Trial warning, level-up, job advancement, echo extension and roster resolution.
+Esc on the roster still cancels a selection.
 
 The controls use named Godot input actions so they can be exposed through a
 keybinding menu later.

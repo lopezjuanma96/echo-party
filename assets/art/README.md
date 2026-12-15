@@ -7,6 +7,7 @@ packages are inputs.
 
 | Output | Editable source | Contents |
 | --- | --- | --- |
+| `roster_icons.png` | [roster_icons.gd](../../tools/art/roster_icons.gd) | Echo Anchor, interrupt, area, sustain and range in 16×16 cells |
 | `bolt.png` | [generate.gd](../../tools/art/generate.gd) | Wand comet, two flight frames |
 | `staff_bolt.png` | [generate.gd](../../tools/art/generate.gd) | Staff prism, two flight frames |
 | `sling_stone.png` | [generate.gd](../../tools/art/generate.gd) | Sling pebble, two flight frames |

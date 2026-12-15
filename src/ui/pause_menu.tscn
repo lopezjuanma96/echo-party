@@ -1,0 +1,124 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/pause_menu.gd" id="1_menu"]
+[ext_resource type="Theme" path="res://assets/ui/echo_party_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://src/ui/controls_guide.tscn" id="3_guide"]
+[ext_resource type="Script" path="res://src/main/roster_backdrop.gd" id="4_sky"]
+
+[node name="PauseMenu" type="Control"]
+process_mode = 3
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("2_theme")
+script = ExtResource("1_menu")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.035, 0.04, 0.11, 0.78)
+script = ExtResource("4_sky")
+
+[node name="Panel" type="Panel" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -224.0
+offset_top = -212.0
+offset_right = 224.0
+offset_bottom = 212.0
+
+[node name="Menu" type="VBoxContainer" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -184.0
+offset_top = -192.0
+offset_right = 184.0
+offset_bottom = 192.0
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Heading" type="Label" parent="Menu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"DisplayHeading"
+text = "PAUSED"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Resume" type="Button" parent="Menu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+focus_neighbor_top = NodePath("../Quit")
+theme_type_variation = &"MenuButtonLarge"
+text = "Resume"
+
+[node name="Controls" type="Button" parent="Menu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"MenuButtonLarge"
+text = "Controls"
+
+[node name="Title" type="Button" parent="Menu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"MenuButtonLarge"
+text = "Quit to title"
+
+[node name="Quit" type="Button" parent="Menu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+focus_neighbor_bottom = NodePath("../Resume")
+theme_type_variation = &"MenuButtonLarge"
+text = "Quit game"
+
+[node name="Confirm" type="VBoxContainer" parent="."]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -184.0
+offset_top = -192.0
+offset_right = 184.0
+offset_bottom = 192.0
+theme_override_constants/separation = 22
+alignment = 1
+
+[node name="Heading" type="Label" parent="Confirm"]
+layout_mode = 2
+theme_type_variation = &"DisplayHeading"
+theme_override_font_sizes/font_size = 24
+text = "ABANDON RUN"
+horizontal_alignment = 1
+
+[node name="Warning" type="Label" parent="Confirm"]
+layout_mode = 2
+text = "You’ll lose this run and any echo choices since the last save. Your last save will stay intact."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Cancel" type="Button" parent="Confirm"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+focus_neighbor_top = NodePath("../Leave")
+theme_type_variation = &"MenuButtonLarge"
+text = "Back"
+
+[node name="Leave" type="Button" parent="Confirm"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+focus_neighbor_bottom = NodePath("../Cancel")
+theme_type_variation = &"DangerButton"
+theme_override_font_sizes/font_size = 24
+text = "Quit to title"
+
+[node name="Guide" parent="." instance=ExtResource("3_guide")]

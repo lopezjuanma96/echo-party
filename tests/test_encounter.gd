@@ -17,7 +17,7 @@ func _run_tests() -> void:
 	_test_party_needs_coverage()
 	_test_catalog_data()
 	_test_gallery_catalog_and_rotation()
-	_test_gallery_spawn_layout()
+	await _test_gallery_spawn_layout()
 	_test_gallery_director()
 	_test_enemy_overrides()
 	_test_gallery_wave_occupancy()
@@ -174,12 +174,19 @@ func _test_gallery_catalog_and_rotation() -> void:
 func _test_gallery_spawn_layout() -> void:
 	# Conservative bounds include body + 40px, the Hexcaller's break ring and
 	# cast bar, and the ENTIRE pack jitter disk (not just this seed's samples).
-	var hud_rects: Array[Rect2] = [
-		Rect2(20, 20, 403, 227), Rect2(20, 259, 403, 181),
-		Rect2(20, 452, 192, 98), Rect2(440, 20, 400, 115),
-		Rect2(980, 20, 280, 84), Rect2(940, 116, 320, 146),
-		Rect2(530, 570, 220, 130), Rect2(400, 514, 480, 46),
-	]
+	# Measure the real combat panels with both echo slots and Mend visible.
+	root.size = Vector2i(1280, 720)
+	var main := MainScene.instantiate()
+	main.party_slots = 2
+	root.add_child(main)
+	var jobs: Array[StringName] = [&"mender", &"arcanist"]
+	main.apply_scenario(&"mender", &"", 5, &"slinger_gallery", jobs)
+	await process_frame
+	await process_frame
+	var hud_rects: Array[Rect2] = []
+	for panel in ["Health", "Weapon", "RunStatus", "Trial"]:
+		hud_rects.append((main.get_node("HUD/" + panel) as Control).get_rect())
+	main.free()
 	var viewport := Rect2(0, 0, 1280, 720)
 	var data := EncounterCatalog.get_encounter(&"slinger_gallery")
 	var waves: Array = data["waves"].duplicate(true)

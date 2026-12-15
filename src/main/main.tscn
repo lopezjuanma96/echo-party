@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/main/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://src/main/arena.gd" id="2_arena"]
@@ -6,6 +6,10 @@
 [ext_resource type="Script" path="res://src/enemy/enemy_spawner.gd" id="4_spawner"]
 [ext_resource type="Script" path="res://src/encounter/encounter_director.gd" id="5_director"]
 [ext_resource type="PackedScene" path="res://src/main/resolution_screen.tscn" id="6_resolution"]
+[ext_resource type="Theme" path="res://assets/ui/echo_party_theme.tres" id="7_theme"]
+[ext_resource type="Script" path="res://src/main/roster_backdrop.gd" id="9_sky"]
+[ext_resource type="Script" path="res://src/main/court_icon.gd" id="8_icon"]
+[ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="10_pause"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_top"]
 size = Vector2(1824, 24)
@@ -16,52 +20,18 @@ size = Vector2(24, 1124)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
 size = Vector2(36, 48)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.035, 0.047, 0.071, 0.88)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.24, 0.29, 0.38, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+[sub_resource type="StyleBoxFlat" id="HealthFill"]
+bg_color = Color(0.90, 0.26, 0.27, 1)
+border_width_bottom = 3
+border_color = Color(0.63, 0.14, 0.26, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_banner"]
-bg_color = Color(0.035, 0.047, 0.071, 0.92)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
+[sub_resource type="StyleBoxFlat" id="CoolingFill"]
+bg_color = Color(0.96, 0.66, 0.21, 1)
 border_width_bottom = 2
-border_color = Color(1, 0.82, 0.25, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_background"]
-bg_color = Color(0.12, 0.14, 0.18, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_fill"]
-bg_color = Color(0.78, 0.12, 0.16, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cooldown_fill"]
-bg_color = Color(0.96, 0.64, 0.35, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+border_color = Color(0.68, 0.35, 0.18, 1)
 
 [node name="Main" type="Node2D"]
+process_mode = 1
 script = ExtResource("1_main")
 
 [node name="Arena" type="Node2D" parent="."]
@@ -123,275 +93,381 @@ script = ExtResource("5_director")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="Instructions" type="PanelContainer" parent="HUD"]
-offset_left = 20.0
-offset_top = 20.0
-offset_right = 423.0
-offset_bottom = 247.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
-
-[node name="Margin" type="MarginContainer" parent="HUD/Instructions"]
-layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 10
-
-[node name="Text" type="Label" parent="HUD/Instructions/Margin"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.87, 0.9, 0.95, 1)
-theme_override_font_sizes/font_size = 16
-text = "WASD / Arrow Keys  |  Move\nSpace  |  Dodge roll\nLeft Click  |  Basic attack\nE  |  Job ability\n1 / 2  |  Select available weapon\nMouse Wheel  |  Address All / Echo 1 / Echo 2\nRight Click  |  Focus enemy\nR / Q  |  Regroup / toggle hold"
-
 [node name="Health" type="PanelContainer" parent="HUD"]
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -300.0
-offset_top = 20.0
-offset_right = -20.0
-offset_bottom = 104.0
-grow_horizontal = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+anchor_left = 0
+anchor_right = 0
+offset_left = 8
+offset_top = 8
+offset_right = 366
+offset_bottom = 8
+grow_horizontal = 1
+theme = ExtResource("7_theme")
+theme_type_variation = &"HudPanel"
 
-[node name="Content" type="VBoxContainer" parent="HUD/Health"]
+[node name="Content" type="HBoxContainer" parent="HUD/Health"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 6
 
-[node name="Title" type="Label" parent="HUD/Health/Content"]
+[node name="Portrait" type="Control" parent="HUD/Health/Content"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.87, 0.9, 0.95, 1)
-theme_override_font_sizes/font_size = 14
-text = "HEALTH"
-horizontal_alignment = 1
+custom_minimum_size = Vector2(64, 64)
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("8_icon")
 
-[node name="HealthBar" type="ProgressBar" parent="HUD/Health/Content"]
-custom_minimum_size = Vector2(260, 22)
+[node name="Progression" type="VBoxContainer" parent="HUD/Health/Content"]
 layout_mode = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_health_background")
-theme_override_styles/fill = SubResource("StyleBoxFlat_health_fill")
-value = 100.0
-show_percentage = false
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
-[node name="HealthValue" type="Label" parent="HUD/Health/Content"]
+[node name="Identity" type="HBoxContainer" parent="HUD/Health/Content/Progression"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.87, 0.9, 0.95, 1)
-theme_override_font_sizes/font_size = 13
-text = "100 / 100"
-horizontal_alignment = 1
+theme_override_constants/separation = 6
 
-[node name="Weapon" type="PanelContainer" parent="HUD"]
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -110.0
-offset_top = -150.0
-offset_right = 110.0
-offset_bottom = -20.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
-
-[node name="Content" type="VBoxContainer" parent="HUD/Weapon"]
+[node name="JobValue" type="Label" parent="HUD/Health/Content/Progression/Identity"]
+unique_name_in_owner = true
 layout_mode = 2
-
-[node name="Title" type="Label" parent="HUD/Weapon/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.61, 0.7, 1)
-theme_override_font_sizes/font_size = 12
-text = "EQUIPPED WEAPON"
-horizontal_alignment = 1
-
-[node name="WeaponValue" type="Label" parent="HUD/Weapon/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.47, 0.9, 0.64, 1)
+size_flags_horizontal = 3
+theme_type_variation = &"Heading"
 theme_override_font_sizes/font_size = 18
-text = "Knife"
-horizontal_alignment = 1
+horizontal_alignment = 0
 
-[node name="WeaponCooldownValue" type="Label" parent="HUD/Weapon/Content"]
+[node name="LevelValue" type="Label" parent="HUD/Health/Content/Progression/Identity"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Ready"
-horizontal_alignment = 1
+theme_type_variation = &"GuideText"
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 0
 
-[node name="WeaponCooldownBar" type="ProgressBar" parent="HUD/Weapon/Content"]
-custom_minimum_size = Vector2(200, 8)
+[node name="HealthRow" type="HBoxContainer" parent="HUD/Health/Content/Progression"]
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_styles/background = SubResource("StyleBoxFlat_health_background")
-theme_override_styles/fill = SubResource("StyleBoxFlat_cooldown_fill")
+theme_override_constants/separation = 8
+
+[node name="HealthBar" type="ProgressBar" parent="HUD/Health/Content/Progression/HealthRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+custom_minimum_size = Vector2(0, 12)
+theme_override_styles/fill = SubResource("HealthFill")
 max_value = 1.0
 value = 1.0
 show_percentage = false
 
-[node name="AbilityValue" type="Label" parent="HUD/Weapon/Content"]
-visible = false
+[node name="HealthValue" type="Label" parent="HUD/Health/Content/Progression/HealthRow"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.36, 0.85, 0.54, 1)
-theme_override_font_sizes/font_size = 13
-text = "[E] Mend — Ready"
-horizontal_alignment = 1
-
-[node name="DodgeValue" type="Label" parent="HUD/Weapon/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.7, 0.78, 1)
-theme_override_font_sizes/font_size = 13
-text = "[Space] Dodge — Ready"
-horizontal_alignment = 1
-
-[node name="Progression" type="PanelContainer" parent="HUD"]
-offset_left = 20.0
-offset_top = 452.0
-offset_right = 212.0
-offset_bottom = 550.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
-
-[node name="Content" type="VBoxContainer" parent="HUD/Progression"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="LevelValue" type="Label" parent="HUD/Progression/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.47, 0.9, 0.64, 1)
-theme_override_font_sizes/font_size = 18
-text = "Level 1"
-horizontal_alignment = 1
-
-[node name="JobValue" type="Label" parent="HUD/Progression/Content"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
+custom_minimum_size = Vector2(98, 0)
 theme_override_font_sizes/font_size = 14
-text = "Novice"
-horizontal_alignment = 1
+horizontal_alignment = 2
 
-[node name="ExperienceValue" type="Label" parent="HUD/Progression/Content"]
+[node name="ExperienceRow" type="HBoxContainer" parent="HUD/Health/Content/Progression"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.87, 0.9, 0.95, 1)
+theme_override_constants/separation = 8
+
+[node name="ExperienceBar" type="ProgressBar" parent="HUD/Health/Content/Progression/ExperienceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+custom_minimum_size = Vector2(0, 8)
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="ExperienceValue" type="Label" parent="HUD/Health/Content/Progression/ExperienceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(98, 0)
+theme_type_variation = &"Caption"
 theme_override_font_sizes/font_size = 14
-text = "XP 0 / 100"
-horizontal_alignment = 1
+horizontal_alignment = 2
+
+[node name="Weapon" type="PanelContainer" parent="HUD"]
+anchor_left = 1
+anchor_right = 1
+offset_left = -292
+offset_top = 8
+offset_right = -8
+offset_bottom = 8
+grow_horizontal = 0
+theme = ExtResource("7_theme")
+theme_type_variation = &"HudPanel"
+
+[node name="Content" type="VBoxContainer" parent="HUD/Weapon"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Equipped" type="HBoxContainer" parent="HUD/Weapon/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WeaponIcon" type="Control" parent="HUD/Weapon/Content/Equipped"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(32, 32)
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("8_icon")
+
+[node name="Attack" type="VBoxContainer" parent="HUD/Weapon/Content/Equipped"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+
+[node name="Status" type="HBoxContainer" parent="HUD/Weapon/Content/Equipped/Attack"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="WeaponValue" type="Label" parent="HUD/Weapon/Content/Equipped/Attack/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"Heading"
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 0
+
+[node name="WeaponCooldownValue" type="Label" parent="HUD/Weapon/Content/Equipped/Attack/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GuideText"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
+
+[node name="WeaponCooldownBar" type="ProgressBar" parent="HUD/Weapon/Content/Equipped/Attack"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 7)
+theme_override_styles/fill = SubResource("CoolingFill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="Dodge" type="HBoxContainer" parent="HUD/Weapon/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DodgeValue" type="Label" parent="HUD/Weapon/Content/Dodge"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"GuideText"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
+
+[node name="DodgeBar" type="ProgressBar" parent="HUD/Weapon/Content/Dodge"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+custom_minimum_size = Vector2(62, 6)
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="Ability" type="HBoxContainer" parent="HUD/Weapon/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AbilityValue" type="Label" parent="HUD/Weapon/Content/Ability"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"Covered"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
+
+[node name="AbilityBar" type="ProgressBar" parent="HUD/Weapon/Content/Ability"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+custom_minimum_size = Vector2(62, 6)
+max_value = 1.0
+value = 1.0
+show_percentage = false
 
 [node name="RunStatus" type="PanelContainer" parent="HUD"]
-offset_left = 20.0
-offset_top = 259.0
-offset_right = 423.0
-offset_bottom = 440.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+anchor_left = 0
+anchor_right = 0
+offset_left = 8
+offset_top = 102
+offset_right = 366
+offset_bottom = 102
+grow_horizontal = 1
+theme = ExtResource("7_theme")
+theme_type_variation = &"HudPanel"
 
 [node name="Content" type="VBoxContainer" parent="HUD/RunStatus"]
 layout_mode = 2
-theme_override_constants/separation = 1
+theme_override_constants/separation = 3
 
 [node name="RunValue" type="Label" parent="HUD/RunStatus/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.47, 0.9, 0.64, 1)
+theme_type_variation = &"Heading"
 theme_override_font_sizes/font_size = 16
-text = "Run 1"
 horizontal_alignment = 1
 
-[node name="EchoValue" type="Label" parent="HUD/RunStatus/Content"]
+[node name="Echo" type="VBoxContainer" parent="HUD/RunStatus/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Echo 1: empty slot"
+theme_override_constants/separation = 0
+
+[node name="Rule" type="ColorRect" parent="HUD/RunStatus/Content/Echo"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 2)
+color = Color(0.20, 0.22, 0.34, 1)
+
+[node name="Details" type="HBoxContainer" parent="HUD/RunStatus/Content/Echo"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="EchoPortrait" type="Control" parent="HUD/RunStatus/Content/Echo/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(48, 48)
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("8_icon")
+
+[node name="Stats" type="VBoxContainer" parent="HUD/RunStatus/Content/Echo/Details"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="EchoValue" type="Label" parent="HUD/RunStatus/Content/Echo/Details/Stats"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Covered"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
+
+[node name="EchoCommandValue" type="Label" parent="HUD/RunStatus/Content/Echo/Details/Stats"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Caption"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
+
+[node name="Intent" type="HBoxContainer" parent="HUD/RunStatus/Content/Echo/Details/Stats"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="EchoGlyph" type="Control" parent="HUD/RunStatus/Content/Echo/Details/Stats/Intent"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(16, 16)
+mouse_filter = 2
+
+[node name="EchoIntentValue" type="Label" parent="HUD/RunStatus/Content/Echo/Details/Stats/Intent"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
+
+[node name="EchoCooldownsValue" type="Label" parent="HUD/RunStatus/Content/Echo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GuideText"
+theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 
-[node name="EchoCommandValue" type="Label" parent="HUD/RunStatus/Content"]
+[node name="Echo2" type="VBoxContainer" parent="HUD/RunStatus/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Command: —"
-horizontal_alignment = 1
+theme_override_constants/separation = 0
 
-[node name="EchoIntentValue" type="Label" parent="HUD/RunStatus/Content"]
+[node name="Rule" type="ColorRect" parent="HUD/RunStatus/Content/Echo2"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Intent: —"
-horizontal_alignment = 1
+custom_minimum_size = Vector2(0, 2)
+color = Color(0.20, 0.22, 0.34, 1)
 
-[node name="EchoCooldownsValue" type="Label" parent="HUD/RunStatus/Content"]
+[node name="Details" type="HBoxContainer" parent="HUD/RunStatus/Content/Echo2"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Cooldowns: —"
-horizontal_alignment = 1
+theme_override_constants/separation = 4
 
-[node name="Echo2Value" type="Label" parent="HUD/RunStatus/Content"]
-visible = false
+[node name="Echo2Portrait" type="Control" parent="HUD/RunStatus/Content/Echo2/Details"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Echo 2: empty slot"
-horizontal_alignment = 1
+custom_minimum_size = Vector2(48, 48)
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("8_icon")
 
-[node name="Echo2CommandValue" type="Label" parent="HUD/RunStatus/Content"]
-visible = false
+[node name="Stats" type="VBoxContainer" parent="HUD/RunStatus/Content/Echo2/Details"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Command: —"
-horizontal_alignment = 1
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
 
-[node name="Echo2IntentValue" type="Label" parent="HUD/RunStatus/Content"]
-visible = false
+[node name="Echo2Value" type="Label" parent="HUD/RunStatus/Content/Echo2/Details/Stats"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Intent: —"
-horizontal_alignment = 1
+theme_type_variation = &"Covered"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
 
-[node name="Echo2CooldownsValue" type="Label" parent="HUD/RunStatus/Content"]
-visible = false
+[node name="Echo2CommandValue" type="Label" parent="HUD/RunStatus/Content/Echo2/Details/Stats"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.78, 0.88, 1)
-theme_override_font_sizes/font_size = 13
-text = "Cooldowns: —"
+theme_type_variation = &"Caption"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
+
+[node name="Intent" type="HBoxContainer" parent="HUD/RunStatus/Content/Echo2/Details/Stats"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Echo2Glyph" type="Control" parent="HUD/RunStatus/Content/Echo2/Details/Stats/Intent"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(16, 16)
+mouse_filter = 2
+
+[node name="Echo2IntentValue" type="Label" parent="HUD/RunStatus/Content/Echo2/Details/Stats/Intent"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
+
+[node name="Echo2CooldownsValue" type="Label" parent="HUD/RunStatus/Content/Echo2"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GuideText"
+theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 
 [node name="Trial" type="PanelContainer" parent="HUD"]
-anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -200.0
-offset_top = 20.0
-offset_right = 200.0
-offset_bottom = 20.0
+offset_left = -200
+offset_top = 8
+offset_right = 200
+offset_bottom = 8
 grow_horizontal = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme = ExtResource("7_theme")
+theme_type_variation = &"HudPanel"
 
-[node name="Margin" type="MarginContainer" parent="HUD/Trial"]
+[node name="Content" type="VBoxContainer" parent="HUD/Trial"]
 layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 8
+theme_override_constants/separation = 4
 
-[node name="Content" type="VBoxContainer" parent="HUD/Trial/Margin"]
+[node name="Header" type="HBoxContainer" parent="HUD/Trial/Content"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Title" type="Label" parent="HUD/Trial/Margin/Content"]
+[node name="Title" type="Label" parent="HUD/Trial/Content/Header"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
-theme_override_font_sizes/font_size = 16
-text = "TRIAL · Bell Court · Lv 5"
-horizontal_alignment = 1
+size_flags_horizontal = 3
+theme_type_variation = &"Heading"
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 0
 
-[node name="Chips" type="HBoxContainer" parent="HUD/Trial/Margin/Content"]
+[node name="Status" type="Label" parent="HUD/Trial/Content/Header"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_type_variation = &"Caption"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 0
 
-[node name="Status" type="Label" parent="HUD/Trial/Margin/Content"]
+[node name="Chips" type="HBoxContainer" parent="HUD/Trial/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.7, 0.78, 1)
-theme_override_font_sizes/font_size = 12
-text = "Reach Lv 5 to face the Court"
-horizontal_alignment = 1
+theme_override_constants/separation = 4
 
 [node name="TrialBanner" type="PanelContainer" parent="HUD"]
 visible = false
@@ -399,11 +475,11 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -200.0
-offset_top = 152.0
+offset_top = 116.0
 offset_right = 200.0
-offset_bottom = 152.0
+offset_bottom = 116.0
 grow_horizontal = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_banner")
+theme = ExtResource("7_theme")
 
 [node name="Margin" type="MarginContainer" parent="HUD/TrialBanner"]
 layout_mode = 2
@@ -418,21 +494,19 @@ theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="HUD/TrialBanner/Margin/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
+theme_type_variation = &"DisplayHeading"
 theme_override_font_sizes/font_size = 24
 text = "THE BELL COURT"
 horizontal_alignment = 1
 
 [node name="Needs" type="Label" parent="HUD/TrialBanner/Margin/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.87, 0.9, 0.95, 1)
 theme_override_font_sizes/font_size = 15
 text = "Needs: Interrupt · Area · Sustain"
 horizontal_alignment = 1
 
 [node name="Countdown" type="Label" parent="HUD/TrialBanner/Margin/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.7, 0.78, 1)
 theme_override_font_sizes/font_size = 14
 text = "Begins in 3.0 s"
 horizontal_alignment = 1
@@ -442,12 +516,12 @@ visible = false
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -340.0
+offset_left = -328.0
 offset_top = 116.0
-offset_right = -20.0
+offset_right = -8.0
 offset_bottom = 116.0
 grow_horizontal = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme = ExtResource("7_theme")
 
 [node name="Margin" type="MarginContainer" parent="HUD/TrialReport"]
 layout_mode = 2
@@ -462,7 +536,7 @@ theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="HUD/TrialReport/Margin/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
+theme_type_variation = &"Heading"
 theme_override_font_sizes/font_size = 15
 text = "TRIAL REPORT"
 horizontal_alignment = 1
@@ -470,12 +544,41 @@ horizontal_alignment = 1
 [node name="Body" type="Label" parent="HUD/TrialReport/Margin/Content"]
 custom_minimum_size = Vector2(296, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.87, 0.9, 0.95, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="RunNotice" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -240.0
+offset_top = -56.0
+offset_right = 240.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+theme = ExtResource("7_theme")
+
+[node name="Margin" type="MarginContainer" parent="HUD/RunNotice"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 6
+
+[node name="Text" type="Label" parent="HUD/RunNotice/Margin"]
+custom_minimum_size = Vector2(456, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="ChoiceModal" type="Control" parent="HUD"]
 process_mode = 3
+theme = ExtResource("7_theme")
 visible = false
 layout_mode = 3
 anchors_preset = 15
@@ -493,7 +596,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.02, 0.027, 0.043, 0.72)
+color = Color(0.035, 0.04, 0.11, 0.82)
+script = ExtResource("9_sky")
 
 [node name="Center" type="CenterContainer" parent="HUD/ChoiceModal"]
 layout_mode = 1
@@ -504,9 +608,8 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="HUD/ChoiceModal/Center"]
-custom_minimum_size = Vector2(560, 0)
+custom_minimum_size = Vector2(820, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="Margin" type="MarginContainer" parent="HUD/ChoiceModal/Center/Panel"]
 layout_mode = 2
@@ -519,71 +622,95 @@ theme_override_constants/margin_bottom = 22
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
+[node name="Header" type="HBoxContainer" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.87, 0.9, 0.95, 1)
-theme_override_font_sizes/font_size = 22
-text = "LEVEL 2 — CHOOSE AN ATTRIBUTE"
-horizontal_alignment = 1
+alignment = 1
+theme_override_constants/separation = 12
 
-[node name="Prompt" type="Label" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
+[node name="Subject" type="Control" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/Header"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.7, 0.78, 1)
-theme_override_font_sizes/font_size = 14
-text = "Combat is paused. Choose one permanent build step."
-horizontal_alignment = 1
+custom_minimum_size = Vector2(64, 64)
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("8_icon")
+
+[node name="Description" type="VBoxContainer" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/Header"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 3
+
+[node name="Title" type="Label" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description"]
+layout_mode = 2
+theme_type_variation = &"Heading"
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 0
+
+[node name="Prompt" type="Label" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description"]
+layout_mode = 2
+theme_type_variation = &"Caption"
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 0
 
 [node name="ChoiceOne" type="Button" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
-custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
+custom_minimum_size = Vector2(0, 102)
 focus_mode = 0
-theme_override_font_sizes/font_size = 17
-text = "[1] MIGHT\n+5 attack damage"
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ChoiceCard"
+alignment = 0
+
+[node name="Emblem" type="Control" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceOne"]
+layout_mode = 1
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 24.0
+offset_top = -32.0
+offset_right = 88.0
+offset_bottom = 32.0
+mouse_filter = 2
+script = ExtResource("8_icon")
 
 [node name="ChoiceTwo" type="Button" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
-custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
+custom_minimum_size = Vector2(0, 102)
 focus_mode = 0
-theme_override_font_sizes/font_size = 17
-text = "[2] VITALITY\n+20 max health and current health"
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ChoiceCard"
+alignment = 0
+
+[node name="Emblem" type="Control" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceTwo"]
+layout_mode = 1
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 24.0
+offset_top = -32.0
+offset_right = 88.0
+offset_bottom = 32.0
+mouse_filter = 2
+script = ExtResource("8_icon")
 
 [node name="ChoiceThree" type="Button" parent="HUD/ChoiceModal/Center/Panel/Margin/Content"]
-visible = false
-custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
+visible = false
+custom_minimum_size = Vector2(0, 102)
 focus_mode = 0
-theme_override_font_sizes/font_size = 17
-text = "[3] MENDER\nMace and Sling — Mend a wounded ally"
+mouse_default_cursor_shape = 2
+theme_type_variation = &"ChoiceCard"
+alignment = 0
 
-[node name="RunNotice" type="PanelContainer" parent="HUD"]
-visible = false
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -240.0
-offset_top = -206.0
-offset_right = 240.0
-offset_bottom = -160.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_banner")
+[node name="Emblem" type="Control" parent="HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceThree"]
+layout_mode = 1
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 24.0
+offset_top = -32.0
+offset_right = 88.0
+offset_bottom = 32.0
+mouse_filter = 2
+script = ExtResource("8_icon")
 
-[node name="Margin" type="MarginContainer" parent="HUD/RunNotice"]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 6
-
-[node name="Text" type="Label" parent="HUD/RunNotice/Margin"]
-custom_minimum_size = Vector2(456, 0)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.87, 0.9, 0.95, 1)
-theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
-autowrap_mode = 3
+[node name="PauseMenu" parent="HUD" instance=ExtResource("10_pause")]
 
 [node name="ResolutionScreen" parent="HUD" instance=ExtResource("6_resolution")]
 
