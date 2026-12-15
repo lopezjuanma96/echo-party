@@ -6,10 +6,10 @@
 [ext_resource type="Script" path="res://src/enemy/enemy_spawner.gd" id="4_spawner"]
 [ext_resource type="Script" path="res://src/encounter/encounter_director.gd" id="5_director"]
 [ext_resource type="PackedScene" path="res://src/main/resolution_screen.tscn" id="6_resolution"]
-
 [ext_resource type="Theme" path="res://assets/ui/echo_party_theme.tres" id="7_theme"]
 [ext_resource type="Script" path="res://src/main/roster_backdrop.gd" id="9_sky"]
 [ext_resource type="Script" path="res://src/main/court_icon.gd" id="8_icon"]
+[ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="10_pause"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_top"]
 size = Vector2(1824, 24)
@@ -31,6 +31,7 @@ border_width_bottom = 2
 border_color = Color(0.68, 0.35, 0.18, 1)
 
 [node name="Main" type="Node2D"]
+process_mode = 1
 script = ExtResource("1_main")
 
 [node name="Arena" type="Node2D" parent="."]
@@ -708,6 +709,8 @@ offset_right = 88.0
 offset_bottom = 32.0
 mouse_filter = 2
 script = ExtResource("8_icon")
+
+[node name="PauseMenu" parent="HUD" instance=ExtResource("10_pause")]
 
 [node name="ResolutionScreen" parent="HUD" instance=ExtResource("6_resolution")]
 

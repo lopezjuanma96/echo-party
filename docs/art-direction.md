@@ -125,12 +125,13 @@ $Hint.theme_type_variation = &"Caption"
   `Missing` with a check or cross and job text alongside the
   [Trial icons](../tools/art/roster_icons.gd). Keep labels usable without art.
 
-## Pause menu spec
+## Pause menu
 
 Let Main open an always-processing HUD panel during live play only. Dim the
-court, focus **Resume**, then offer **Controls** and **Return to title** in the
-title menu style. Going back from Controls restores the paused menu. Confirm
-returning to the title with a warning about losing unsaved run progress.
+court, focus **Resume**, then offer **Controls**, **Quit to title** and
+**Quit game** in the title menu style. Going back from Controls restores the
+paused menu. Confirm both exits with a warning about losing unsaved run
+progress and keep initial focus on **Back**.
 
 Level-up, echo extension and roster resolution each keep exclusive focus and
 their existing pause behaviour. Ignore pause requests during these modals,

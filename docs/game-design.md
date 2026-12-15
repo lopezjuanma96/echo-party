@@ -236,7 +236,8 @@ memorial records persist across launches. The save points are death after chosen
 extensions are committed and `pending` is set, confirmed resolution with
 `pending` cleared, and Trial clear with its unlock award. Reopening with a
 pending entry restores that resolution and its Anchor before the first run.
-Closing mid-run abandons the run and any unsaved extension choices.
+Closing mid-run abandons the run and any unsaved extension choices. Both
+pause menu exits follow this rule and leave the last save intact.
 
 ## Progression Layers
 
@@ -289,6 +290,19 @@ Skills use remappable action slots. A skill may execute immediately around the
 caster, use the actor's facing direction, wait for a ground coordinate, or
 require a valid unit target. Range and targeting rules belong to the skill,
 not to its keybinding. The exact default keys will be tested once skills exist.
+
+### Pause
+
+The `pause` action (Esc or controller Start) opens the menu during live play
+and resumes from its main page. Combat, movement and timers stop while the
+menu is open. Resume has initial focus. Controls shows the title menu guide.
+Esc, Start or controller B returns from the guide or a quit confirmation.
+Quit to title and Quit game each warn that unsaved progress will be lost
+and focus Back until the player chooses to leave.
+
+Level-up, job advancement, history extension and roster resolution retain
+exclusive input. Esc still cancels a roster selection. The three-second
+Trial warning continues uninterrupted and cannot open the pause menu.
 
 ### Basic Attacks
 

@@ -76,6 +76,7 @@ const DEFAULT_MOUSE_BINDINGS := {
 @onready var trial_report_body: Label = $HUD/TrialReport/Margin/Content/Body
 @onready var run_notice: Control = $HUD/RunNotice
 @onready var run_notice_text: Label = $HUD/RunNotice/Margin/Text
+@onready var pause_menu: Control = $HUD/PauseMenu
 @onready var resolution_screen: ResolutionScreen = $HUD/ResolutionScreen
 @onready var choice_modal: Control = $HUD/ChoiceModal
 @onready var choice_title: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description/Title
@@ -161,6 +162,8 @@ func _ready() -> void:
 		_intent_glyphs[slot].draw.connect(_draw_hud_intent.bind(slot))
 	_trial_chip_covered_style = _make_trial_chip_style(Color("153347"), Color("188c9b"))
 	_trial_chip_uncovered_style = _make_trial_chip_style(Color("391e38"), Color("a12543"))
+	pause_menu.resume_requested.connect(_resume_run)
+	pause_menu.exit_requested.connect(_quit_run)
 	resolution_screen.resolved.connect(_on_resolution_resolved)
 	_load_progress()
 	_apply_trial_rotation()
@@ -259,8 +262,47 @@ func _process(delta: float) -> void:
 		marker.target = current_echo.focused_target if is_instance_valid(current_echo) else null
 
 
+func _pause_blocked() -> bool:
+	return (
+		_defeat_transition_pending or resolution_screen.visible or choice_modal.visible
+		or not _pending_choice_subjects().is_empty()
+		or encounter_director.state == EncounterDirector.STATE_WARNING
+	)
+
+
+func _pause_run() -> void:
+	if get_tree().paused or _pause_blocked():
+		return
+	get_tree().paused = true
+	pause_menu.present()
+
+
+func _resume_run() -> void:
+	if not pause_menu.visible or _pause_blocked():
+		return
+	pause_menu.hide()
+	player.suppress_combat_input_until_released()
+	get_tree().paused = false
+
+
+func _quit_run(to_title: bool) -> void:
+	if not pause_menu.visible or _pause_blocked():
+		return
+	# Abandon the in-memory run exactly like closing the game. Neither exit
+	# path writes the document or starts a defeat transition.
+	pause_menu.hide()
+	get_tree().paused = false
+	if to_title:
+		get_tree().change_scene_to_file("res://src/ui/title_screen.tscn")
+	else:
+		get_tree().quit()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"address_previous"):
+	if event.is_action_pressed(&"pause"):
+		get_viewport().set_input_as_handled()
+		_pause_run()
+	elif event.is_action_pressed(&"address_previous"):
 		party_commander.cycle_address(-1, roster.party.size())
 		_update_run_hud()
 		get_viewport().set_input_as_handled()
@@ -1408,6 +1450,7 @@ func _mcp_state() -> Dictionary:
 		"run_notice_visible": run_notice.visible,
 		"run_notice_text": run_notice_text.text,
 		"paused": get_tree().paused,
+		"pause_menu_visible": pause_menu.visible,
 		"director_state": String(encounter_director.state),
 		"director": encounter_director._mcp_state(),
 		"room": room_runner._mcp_state(),
