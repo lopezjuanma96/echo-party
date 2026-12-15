@@ -212,8 +212,18 @@ anything into the current run.
 
 Choice flow: `_pending_choice_subjects()` orders the open choices (hero, then
 each living echo by slot, each with its next unchosen level) and
-`_show_next_choice_if_needed()` presents the first through the shared modal,
-pausing the tree. An echo choice goes through `_apply_echo_extension`, which
+`_pending_choice_count()` counts every unchosen level. XP never opens anything:
+`Main` refreshes a `LevelUpIndicator` (HUD node, count and key text only) and the
+player opens the panel with the `level_up` action, read by a `LevelUpHotkey`
+child that keeps working while the tree is paused (it also closes the panel with
+`Esc`, Start or `B`). `open_level_up()` / `close_level_up()` / `toggle_level_up()`
+gate on `LevelUpPolicy.can_open` (pure; optional "no enemies alive" rule, off by
+default, `Main.level_up_requires_clear`) and on the pause menu, roster screen and
+defeat transition. `_present_next_choice()` shows the first through the shared
+panel, pausing the tree, and `_apply_pending_choice` keeps presenting the next
+until the queue empties; choices answered with the panel closed (the matrices do
+this) never open it. The exit door and the pause menu ignore pending choices and
+only an open panel blocks them; the Trial trigger still requires none pending. An echo choice goes through `_apply_echo_extension`, which
 calls `EchoActor.apply_extension_choice`, then `Roster.replace_record` with the
 new record and refreshes `EchoActor.hero_record`; the roster changes in memory
 at once and is written at the next save point. A defeated echo or a defeated

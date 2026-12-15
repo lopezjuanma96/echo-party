@@ -398,10 +398,11 @@ func _echo_health(main: Node) -> String:
 	return "/".join(PackedStringArray(values))
 
 
-## The job at level 3 for the hero; option 1 (Might) for everything else.
+## The job at level 3 for the hero; option 1 (Might) for everything else. Level-ups
+## queue without a panel, so the bot answers the queue directly.
 func _resolve_choices(main: Node, hero_job: StringName) -> void:
 	var guard := 0
-	while bool(main.get("choice_modal").visible) and guard < 32:
+	while not main._pending_choice_subjects().is_empty() and guard < 32:
 		var subject: Dictionary = main._pending_choice_subjects()[0]
 		var is_job: bool = (
 			subject["kind"] == &"hero" and int(subject["level"]) == HeroProgression.ADVANCEMENT_LEVEL

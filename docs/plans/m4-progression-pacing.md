@@ -322,6 +322,16 @@ the scenario launcher, tests that read the modal; `README.md`, `docs/game-design
 panel; pending choices survive a room change; the require-clear flag blocks
 opening while an enemy lives; the matrices still answer every choice.
 
+**Deviations (slice 2).** The panel can also be closed with controller Start and
+`B` (Godot only adds `B` to `ui_cancel` when a pad is attached at startup, so `B`
+is matched directly). `Main.debug_grant_experience` stays silent; the scenario
+launcher opens the panel after its bonus XP unless `open_level_up_panel` is off
+(`tests/scenarios/level_up_indicator.tscn`). The indicator text is gold, not the
+theme's default light grey, so it reads at the pulse's low point. The Controls
+page row is left for the visual designer (the page has no spare height). Matrix
+tables are within a few hundredths of a second of slice 1: the old modal paused the
+bot for one frame, the queue does not.
+
 ### Slice 3: arena pressure and numbers
 
 **Goal:** P4, and a retune from the soak, so a capped party dies in the open arena

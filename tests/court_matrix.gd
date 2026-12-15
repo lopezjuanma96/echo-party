@@ -13,7 +13,7 @@ extends SceneTree
 ## `--fixed-fps 60` only makes the run fast (one 1/60 s step per frame, no
 ## real-time wait); without it the table is identical but takes minutes.
 ## `--hero-ability` remains available with `--idle` for the old ability-only mode.
-## Level-up and echo-extension modals are resolved with a fixed rule (always the
+## Level-up and echo-extension choices are answered with a fixed rule (always the
 ## first option: Might) so XP from the fight can never stall a row. Pass
 ## `--leave-choices` to leave them unanswered, which reproduces the M2 tables.
 ## `--echo-level=N` replaces every echo's recorded level before scenario setup;
@@ -417,12 +417,13 @@ func _format_echo_losses(lost_at: Array[float], had_echo: bool) -> String:
 	return "%d @ %.1fs" % [count, earliest]
 
 
-## Fixed rule for deterministic rows: take option 1 for every pending choice.
+## Fixed rule for deterministic rows: take option 1 for every pending choice
+## (level-ups queue without a panel, so this answers the queue itself).
 func _resolve_choice_modals(main: Node) -> void:
 	if _leave_choices:
 		return
 	var guard := 0
-	while bool(main.get("choice_modal").visible) and guard < 32:
+	while not main._pending_choice_subjects().is_empty() and guard < 32:
 		main._apply_pending_choice(0)
 		guard += 1
 

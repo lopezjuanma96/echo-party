@@ -1,0 +1,320 @@
+extends SceneTree
+## Deferred level-ups: XP raises the level at once, nothing opens by itself, and
+## the choice panel opens from an indicator and a key. Echo extensions and the
+## job choice go through the same queue.
+
+const MainScene := preload("res://src/main/main.tscn")
+
+var _failures: Array[String] = []
+
+
+func _init() -> void:
+	call_deferred(&"_run_tests")
+
+
+func _run_tests() -> void:
+	root.size = Vector2i(1280, 720)
+	_test_policy()
+	_test_indicator_text()
+	_test_xp_opens_nothing_and_shows_the_indicator()
+	_test_open_close_and_queue_order()
+	_test_hotkey_and_cancel_keys()
+	_test_echo_choices_share_the_queue()
+	_test_job_choice_waits_and_a_death_keeps_what_was_chosen()
+	_test_pending_survives_the_door_and_still_gates_the_trial()
+	_test_require_clear_rule()
+	_test_pause_menu_and_panel_do_not_overlap()
+	_test_mcp_state_fields()
+	if _failures.is_empty():
+		print("Deferred level-up tests passed (11 cases).")
+		quit(0)
+	else:
+		for failure in _failures:
+			push_error(failure)
+		quit(1)
+
+
+func _main(hero_level := 1, echo_jobs: Array[StringName] = [], echo_levels: Array[int] = []) -> Node:
+	var main := MainScene.instantiate()
+	main.party_slots = maxi(echo_jobs.size(), 1)
+	root.add_child(main)
+	current_scene = main
+	if hero_level > 1 or not echo_jobs.is_empty():
+		main.apply_scenario(&"vanguard", &"", hero_level, &"", echo_jobs, echo_levels)
+	_clear_enemies(main)
+	return main
+
+
+func _clear_enemies(main: Node) -> void:
+	(main.get_node("Enemies") as EnemySpawner).set_population(0)
+	for enemy in get_nodes_in_group(&"enemies"):
+		enemy.queue_free()
+
+
+func _finish(main: Node) -> void:
+	main.free()
+	current_scene = null
+	paused = false
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = true
+	root.push_input(event)
+	event.pressed = false
+	root.push_input(event)
+
+
+func _pad(code: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = code
+	event.device = 2
+	event.pressed = true
+	root.push_input(event)
+	event.pressed = false
+	root.push_input(event)
+
+
+func _test_policy() -> void:
+	_expect(not LevelUpPolicy.REQUIRE_CLEAR_DEFAULT, "the only-between-fights rule is off by default")
+	_expect(not LevelUpPolicy.can_open(0, false, 0), "nothing pending never opens")
+	_expect(LevelUpPolicy.can_open(2, false, 9), "with the rule off, enemies do not matter")
+	_expect(not LevelUpPolicy.can_open(2, true, 1), "with the rule on, one living enemy blocks it")
+	_expect(LevelUpPolicy.can_open(2, true, 0), "with the rule on, an empty room allows it")
+
+
+func _test_indicator_text() -> void:
+	_expect(LevelUpIndicator.text_for(1, "[C / RB]", "") == "LEVEL UP · [C / RB]", "one level reads LEVEL UP with the key")
+	_expect(LevelUpIndicator.text_for(3, "[C / RB]", "") == "LEVEL UP ×3 · [C / RB]", "several levels show the count")
+	_expect(
+		LevelUpIndicator.text_for(2, "[C]", "clear the room first") == "LEVEL UP ×2 · clear the room first",
+		"a blocked panel says why instead of the key"
+	)
+
+
+func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
+	var main := _main()
+	main.debug_grant_experience(200)
+	_expect(main.progression.level == 3, "XP still raises the level at once")
+	_expect(
+		not paused and not main.choice_modal.visible and not main.resolution_screen.visible,
+		"two levels gained open nothing and do not pause"
+	)
+	_expect(main._pending_choice_count() == 2, "both levels are queued")
+	_expect(
+		main.level_up_indicator.visible and main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP ×2 · [C / RB]",
+		"the indicator shows the count and both keys: %s" % main.level_up_indicator.get_node("Margin/Text").text
+	)
+	_expect(
+		main.player.attack_damage == float(HeroProgression.BASE_ATTACK_DAMAGE)
+		and main.player.max_health == float(HeroProgression.BASE_MAX_HEALTH),
+		"stats wait for the choice, as before"
+	)
+	main._on_enemy_defeated(50)
+	_expect(not paused and not main.choice_modal.visible, "an ordinary kill never opens the panel either")
+	_finish(main)
+
+
+func _test_open_close_and_queue_order() -> void:
+	var main := _main()
+	main.debug_grant_experience(200)
+	_expect(main.can_open_level_up() and main.open_level_up(), "the panel opens on request")
+	_expect(
+		paused and main.choice_modal.visible and main.choice_title.text == "LEVEL 2 — CHOOSE AN ATTRIBUTE"
+		and not main.level_up_indicator.visible,
+		"it shows the first pending level, pauses, and hides the indicator"
+	)
+	main.close_level_up()
+	_expect(
+		not paused and not main.choice_modal.visible and main._pending_choice_count() == 2
+		and main.level_up_indicator.visible,
+		"closing keeps both choices pending and brings the indicator back"
+	)
+	main.toggle_level_up()
+	_expect(paused and main.choice_modal.visible, "toggle opens it again")
+	main._apply_pending_choice(1)
+	_expect(
+		main.choice_modal.visible and main.choice_title.text == "LEVEL 3 — CHOOSE A JOB"
+		and main.choice_three_button.visible and paused,
+		"an answer shows the next level, and level 3 is the job"
+	)
+	main._apply_pending_choice(2)
+	_expect(
+		not paused and not main.choice_modal.visible and main._pending_choice_count() == 0
+		and not main.level_up_indicator.visible and main.progression.get_job_id() == HeroProgression.JOB_MENDER,
+		"answering the last one closes the panel and resumes play"
+	)
+	_expect(not main.open_level_up(), "nothing pending cannot open")
+	# Choices made with the panel closed (the matrices do this) leave it closed.
+	main.debug_grant_experience(HeroProgression.xp_to_next(3))
+	main._apply_pending_choice(0)
+	_expect(not paused and not main.choice_modal.visible and main._pending_choice_count() == 0, "answering without the panel does not open it")
+	_finish(main)
+
+
+func _test_hotkey_and_cancel_keys() -> void:
+	var main := _main()
+	main.debug_grant_experience(100)
+	_key(KEY_C)
+	_expect(paused and main.choice_modal.visible, "C opens the panel")
+	_key(KEY_C)
+	_expect(not paused and not main.choice_modal.visible and main._pending_choice_count() == 1, "C closes it again with nothing chosen")
+	_pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_expect(paused and main.choice_modal.visible, "the right shoulder button opens it")
+	_key(KEY_ESCAPE)
+	_expect(not paused and not main.choice_modal.visible and not main.pause_menu.visible, "Esc closes it without pausing")
+	_key(KEY_C)
+	_pad(JOY_BUTTON_B)
+	_expect(not paused and not main.choice_modal.visible, "controller B closes it")
+	_key(KEY_ESCAPE)
+	_expect(paused and main.pause_menu.visible, "with the panel shut, Esc is the pause menu again")
+	_key(KEY_C)
+	_expect(not main.choice_modal.visible, "C does nothing behind the pause menu")
+	main.pause_menu.hide()
+	paused = false
+	for action: StringName in InputMap.get_actions():
+		if action == &"level_up":
+			continue
+		for event in InputMap.action_get_events(action):
+			var key := event as InputEventKey
+			_expect(
+				key == null or key.physical_keycode != KEY_C,
+				"no other action uses C (%s)" % action
+			)
+	_finish(main)
+
+
+func _test_echo_choices_share_the_queue() -> void:
+	var main := _main(4, [&"mender", &"arcanist"] as Array[StringName], [4, 4] as Array[int])
+	main.debug_grant_experience(100)
+	_expect(not paused and not main.choice_modal.visible, "echo extension levels do not open anything either")
+	_expect(main._pending_choice_count() == 3, "the hero and both echoes are counted: %d" % main._pending_choice_count())
+	_expect(
+		main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP ×3 · [C / RB]",
+		"the indicator counts the echoes' levels too"
+	)
+	var titles: Array[String] = []
+	main.open_level_up()
+	var guard := 0
+	while main.choice_modal.visible and guard < 8:
+		titles.append(main.choice_title.text)
+		main._apply_pending_choice(0)
+		guard += 1
+	_expect(
+		titles == [
+			"LEVEL 5 — CHOOSE AN ATTRIBUTE",
+			"ECHO 1 · Hero 1 (Mender) · LEVEL 5 — CHOOSE AN ATTRIBUTE",
+			"ECHO 2 · Hero 2 (Arcanist) · LEVEL 5 — CHOOSE AN ATTRIBUTE",
+		],
+		"one panel drains the hero, then each echo in slot order: %s" % [titles]
+	)
+	# An echo that falls drops its pending levels from the count.
+	main.debug_grant_experience(HeroProgression.xp_to_next(5))
+	_expect(main._pending_choice_count() == 3, "a second round queues three more")
+	main.echoes[0].invulnerability_time_left = 0.0
+	main.echoes[0].take_damage(100000.0)
+	_expect(main._pending_choice_count() == 2, "a defeated echo's pending level leaves the queue")
+	_finish(main)
+
+
+func _test_job_choice_waits_and_a_death_keeps_what_was_chosen() -> void:
+	var main := _main(1)
+	main.debug_grant_experience(200)
+	main._apply_pending_choice(0)
+	# Level 3's job is left unchosen: the hero dies with it pending.
+	_expect(main._pending_choice_count() == 1, "the level-3 job is still waiting")
+	main._on_player_defeated()
+	main._start_next_run()
+	_expect(
+		main.roster.candidate == null and main.run_number == 2 and main._pending_choice_count() == 0,
+		"a hero who dies with the job unchosen is not a candidate and the queue is cleared"
+	)
+	main.resolve_default()
+	_finish(main)
+
+
+func _test_pending_survives_the_door_and_still_gates_the_trial() -> void:
+	var main := _main(1)
+	main.start_room_id = &""
+	main.apply_scenario(&"", &"", 1, &"", [] as Array[StringName], [] as Array[int], [] as Array[int], &"gate_yard")
+	main.debug_grant_experience(200)
+	main.room_runner.debug_clear_room()
+	main.room_runner.step()
+	main.player.position = RoomCatalog.get_exit(&"gate_yard").get_center()
+	main._on_room_exit_reached()
+	_expect(main.room_runner.index == 1, "the hero can leave a room with level-ups still pending")
+	_expect(main._pending_choice_count() == 2, "and they come along to the next room")
+	var director: EncounterDirector = main.encounter_director
+	_expect(
+		not director.can_trigger(5, true) and director.can_trigger(5, false),
+		"a Trial still waits for every choice at level 5"
+	)
+	_finish(main)
+
+
+func _test_require_clear_rule() -> void:
+	var main := _main()
+	main.debug_grant_experience(100)
+	main.level_up_requires_clear = true
+	var spawner := main.get_node("Enemies") as EnemySpawner
+	spawner.set_population(0)
+	var enemy := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor
+	enemy.position = Vector2(400.0, 0.0)
+	spawner.add_child(enemy)
+	_expect(not main.can_open_level_up() and not main.open_level_up() and not paused, "a living enemy blocks the panel with the rule on")
+	main._update_level_up_indicator()
+	_expect(
+		main.level_up_indicator.visible and main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP · clear the room first",
+		"the indicator says why: %s" % main.level_up_indicator.get_node("Margin/Text").text
+	)
+	_key(KEY_C)
+	_expect(not paused and not main.choice_modal.visible, "the key does nothing while an enemy lives")
+	enemy.queue_free()
+	_expect(main.can_open_level_up() and main.open_level_up() and paused, "an empty room lets it open")
+	main.level_up_requires_clear = false
+	main.close_level_up()
+	var other := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor
+	other.position = Vector2(400.0, 0.0)
+	spawner.add_child(other)
+	_expect(main.open_level_up(), "with the rule off an enemy does not matter")
+	other.queue_free()
+	_finish(main)
+
+
+func _test_pause_menu_and_panel_do_not_overlap() -> void:
+	var main := _main()
+	main.debug_grant_experience(100)
+	main._pause_run()
+	_expect(main.pause_menu.visible and not main.open_level_up(), "the panel cannot open behind the pause menu")
+	main.pause_menu.hide()
+	paused = false
+	main.open_level_up()
+	main._pause_run()
+	_expect(not main.pause_menu.visible, "the pause menu cannot open behind the panel")
+	_finish(main)
+
+
+func _test_mcp_state_fields() -> void:
+	var main := _main()
+	var idle: Dictionary = main._mcp_state()
+	_expect(
+		idle["level_up_pending"] == 0 and not idle["level_up_openable"]
+		and not idle["level_up_indicator_visible"] and not idle["level_up_requires_clear"],
+		"the state reports an empty queue"
+	)
+	main.debug_grant_experience(100)
+	var state: Dictionary = main._mcp_state()
+	_expect(
+		state["level_up_pending"] == 1 and state["level_up_openable"]
+		and state["level_up_indicator_visible"] and state["level_up_indicator_text"] == "LEVEL UP · [C / RB]"
+		and not state["choice_modal_visible"],
+		"and then one waiting level with its indicator text"
+	)
+	_finish(main)
+
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		_failures.append(message)

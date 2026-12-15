@@ -175,6 +175,7 @@ func _test_prompt_order_titles_and_stats() -> void:
 	var original: HeroRecord = main.roster.party[0]
 	var original_dict := original.to_dict()
 	main.debug_grant_experience(100)
+	main.open_level_up()
 	var state: Dictionary = main._mcp_state()
 	_expect(
 		state["pending_choice_subjects"] == [
@@ -231,6 +232,7 @@ func _test_prompt_order_titles_and_stats() -> void:
 func _test_multi_level_jump_and_no_lost_xp() -> void:
 	var main := _extension_main([&"mender"], [4])
 	main.debug_grant_experience(HeroProgression.xp_to_reach(7) - HeroProgression.xp_to_reach(4))
+	main.open_level_up()
 	var titles: Array[String] = []
 	var guard := 0
 	while main.choice_modal.visible and guard < 20:
@@ -264,6 +266,7 @@ func _test_multi_level_jump_and_no_lost_xp() -> void:
 func _test_defeated_echo_keeps_only_chosen_levels() -> void:
 	var main := _extension_main([&"mender"], [4])
 	main.debug_grant_experience(HeroProgression.xp_to_reach(6) - HeroProgression.xp_to_reach(4))
+	main.open_level_up()
 	main._apply_pending_choice(0)
 	main._apply_pending_choice(0)
 	_expect(
@@ -290,6 +293,7 @@ func _test_defeated_echo_keeps_only_chosen_levels() -> void:
 		"an echo defeated with a pending level keeps only the level it chose and stops prompting"
 	)
 	main.debug_grant_experience(HeroProgression.xp_to_reach(7) - HeroProgression.xp_to_reach(6))
+	main.open_level_up()
 	_expect(
 		main.choice_modal.visible
 		and main.choice_title.text == "LEVEL 7 — CHOOSE AN ATTRIBUTE"
@@ -304,6 +308,7 @@ func _test_hero_death_drops_pending_extension() -> void:
 	var main := _extension_main([&"mender"], [4])
 	var original: HeroRecord = main.roster.party[0]
 	main.debug_grant_experience(100)
+	main.open_level_up()
 	main._apply_pending_choice(0)
 	_expect(main.choice_title.text.begins_with("ECHO 1"), "the echo's choice is pending when the hero falls")
 	main._on_player_defeated()
@@ -330,6 +335,7 @@ func _test_hero_death_drops_pending_extension() -> void:
 
 	var main_two := _extension_main([&"mender"], [4])
 	main_two.debug_grant_experience(HeroProgression.xp_to_reach(6) - HeroProgression.xp_to_reach(4))
+	main_two.open_level_up()
 	main_two._apply_pending_choice(0)
 	main_two._apply_pending_choice(0)
 	main_two._apply_pending_choice(0)
@@ -351,6 +357,7 @@ func _test_hero_death_drops_pending_extension() -> void:
 func _test_extended_record_replays_next_run() -> void:
 	var main := _extension_main([&"mender"], [4])
 	main.debug_grant_experience(100)
+	main.open_level_up()
 	main._apply_pending_choice(0)
 	main._apply_pending_choice(1)
 	var extended: HeroRecord = main.roster.party[0]
@@ -387,6 +394,7 @@ func _test_extended_record_replays_next_run() -> void:
 func _test_two_echoes_prompt_by_slot() -> void:
 	var main := _extension_main([&"mender", &"arcanist"], [4, 4])
 	main.debug_grant_experience(100)
+	main.open_level_up()
 	var order: Array[String] = []
 	var guard := 0
 	while main.choice_modal.visible and guard < 10:
@@ -423,6 +431,7 @@ func _test_mcp_state_subjects_and_plain_types() -> void:
 		"with nothing pending the subjects list is empty and each echo reports its record level"
 	)
 	main.debug_grant_experience(250)
+	main.open_level_up()
 	var state: Dictionary = main._mcp_state()
 	_expect(
 		state["pending_choice_subjects"] == [

@@ -356,7 +356,7 @@ func _test_third_job_choice() -> void:
 	root.add_child(main)
 	main.progression.grant_experience(200)
 	main.progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	main._show_next_choice_if_needed()
+	main.open_level_up()
 	var shortcut_event := main.choice_three_button.shortcut.events[0] as InputEventKey
 	_expect(
 		main.choice_three_button.visible

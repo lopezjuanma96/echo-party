@@ -89,26 +89,39 @@ func _test_open_controls_and_resume() -> void:
 	main.free()
 
 
+## Esc and Start are the panel's way out while it is open: they close it without
+## choosing and never open the pause menu from behind it.
 func _expect_choice_blocked(main: Node, label: String) -> void:
 	var before: Array = main._pending_choice_subjects()
+	_expect(paused and main.choice_modal.visible and not before.is_empty(), "the panel is open for " + label)
 	_key(KEY_ESCAPE)
+	_expect(
+		not paused and not main.choice_modal.visible and not main.pause_menu.visible
+		and main._pending_choice_subjects() == before,
+		"Esc closes the panel for %s without choosing or pausing" % label
+	)
+	main.open_level_up()
 	_pad(JOY_BUTTON_START)
 	_expect(
-		paused and main.choice_modal.visible and not main.pause_menu.visible
-		and not before.is_empty() and main._pending_choice_subjects() == before,
-		"pause cannot bypass " + label
+		not paused and not main.choice_modal.visible and not main.pause_menu.visible
+		and main._pending_choice_subjects() == before,
+		"Start closes it too, for %s" % label
 	)
+	main.open_level_up()
+	_expect(paused and main.choice_modal.visible, "and the panel opens again for %s" % label)
 
 
 func _test_exclusive_modals() -> void:
 	var main := _main()
 	main.debug_grant_experience(200)
+	main.open_level_up()
 	_expect_choice_blocked(main, "attribute choice")
 	main.choice_one_button.pressed.emit()
 	_expect_choice_blocked(main, "job advancement")
 	main.choice_two_button.pressed.emit()
 	main.apply_scenario(&"vanguard", &"mender", 4, &"")
 	main.debug_grant_experience(100)
+	main.open_level_up()
 	main.choice_one_button.pressed.emit()
 	_expect(main.choice_title.text.begins_with("ECHO 1"), "extension fixture opens")
 	_expect_choice_blocked(main, "echo history extension")
@@ -155,6 +168,7 @@ func _test_quit_to_title() -> void:
 	main._save_progress(false)
 	var before := FileAccess.get_file_as_string(SAVE_PATH)
 	main.debug_grant_experience(100)
+	main.open_level_up()
 	main.choice_one_button.pressed.emit()
 	main.choice_two_button.pressed.emit()
 	_expect(main.roster.party[0].replay_progression().level == 5, "run has an unsaved extension")

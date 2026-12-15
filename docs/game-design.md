@@ -60,8 +60,8 @@ victory ending yet.
   grace.
 - When every wave is dead, a door opens on the east wall. The active hero walks
   into it to leave, so the player chooses when to go. It does nothing while the
-  game is paused or a level choice is pending. Echoes arrive with the hero at
-  their follow anchors.
+  game is paused (a pending level-up choice does not stop it; the choice comes
+  along). Echoes arrive with the hero at their follow anchors.
 - A transition clears bolts, darts, and effects, clears echo focus, hold, and
   regroup, and resets the command address to `All`. Cooldowns carry over, and a
   defeated echo stays defeated.
@@ -114,20 +114,20 @@ column is the same run with `--no-evade`, a bot that stands in every telegraph.
 
 | Party (hero + echoes) | No. | Gate Yard | Room 2 | Room 3 | Trial | Without evading |
 | --- | --- | --- | --- | --- | --- | --- |
-| Vanguard | 1 | 5.4 s, 90 | Pens 4.3 s, 100 | Vestry 8.4 s, 100 | cleared 16.7 s, 100 | dies in room 3 |
+| Vanguard | 1 | 5.4 s, 90 | Pens 4.3 s, 100 | Vestry 8.3 s, 100 | cleared 16.7 s, 92 | dies in room 3 |
 | Vanguard | 2 | 4.4 s, 90 | Walk 3.5 s, 100 | Yard 11.0 s, 100 | failed 16.2 s | dies in room 3 |
 | Arcanist | 1 | 5.4 s, 90 | Pens 3.2 s, 100 | Vestry 8.5 s, 100 | cleared 17.1 s, 100 | Trial cleared 17.1 s, 100 |
 | Arcanist | 2 | 4.4 s, 90 | Walk 3.0 s, 100 | Yard 7.7 s, 100 | cleared 25.5 s, 100 | Trial cleared 24.9 s, 45 |
 | Mender | 1 | 5.4 s, 90 | Pens 6.2 s, 100 | Vestry 9.6 s, 100 | cleared 22.4 s, 100 | Trial failed 27.2 s |
 | Mender | 2 | 4.4 s, 90 | Walk 5.8 s, 100 | Yard 10.4 s, 100 | cleared 26.8 s, 100 | Trial cleared 25.6 s, 80 |
-| Vanguard + Mender | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 5.8 s, 100 | cleared 16.7 s, 84 | Trial cleared 16.7 s, 42 |
+| Vanguard + Mender | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 5.8 s, 100 | cleared 16.8 s, 84 | Trial cleared 16.4 s, 42 |
 | Vanguard + Mender | 2 | 4.4 s, 90 | Walk 3.5 s, 100 | Yard 6.1 s, 100 | cleared 28.2 s, 50 | Trial cleared 28.2 s, 50 |
 | Mender + Vanguard | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 6.1 s, 100 | cleared 17.2 s, 100 | Trial cleared 16.9 s, 75 |
 | Mender + Vanguard | 2 | 4.4 s, 90 | Walk 3.9 s, 100 | Yard 6.0 s, 100 | cleared 30.9 s, 100 | Trial cleared 31.0 s, 55 |
-| Vanguard + Mender + Arcanist | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 4.8 s, 100 | cleared 17.4 s, 84 | Trial cleared 18.4 s, 34 |
-| Vanguard + Mender + Arcanist | 2 | 4.4 s, 90 | Walk 3.4 s, 100 | Yard 5.2 s, 100 | cleared 28.1 s, 100 | Trial cleared 27.7 s, 75 |
-| Mender + Vanguard + Arcanist | 1 | 5.2 s, 100 | Pens 3.5 s, 100 | Vestry 5.0 s, 100 | cleared 22.0 s, 100 | Trial cleared 18.4 s, 75 |
-| Mender + Vanguard + Arcanist | 2 | 4.4 s, 90 | Walk 3.6 s, 100 | Yard 5.2 s, 100 | cleared 24.7 s, 100 | Trial cleared 24.6 s, 100 |
+| Vanguard + Mender + Arcanist | 1 | 5.2 s, 100 | Pens 3.4 s, 100 | Vestry 4.8 s, 100 | cleared 17.3 s, 84 | Trial cleared 18.4 s, 34 |
+| Vanguard + Mender + Arcanist | 2 | 4.4 s, 90 | Walk 3.4 s, 100 | Yard 5.2 s, 100 | cleared 28.9 s, 60 | Trial cleared 28.4 s, 90 |
+| Mender + Vanguard + Arcanist | 1 | 5.2 s, 100 | Pens 3.5 s, 100 | Vestry 5.0 s, 100 | cleared 22.0 s, 100 | Trial cleared 18.0 s, 75 |
+| Mender + Vanguard + Arcanist | 2 | 4.4 s, 90 | Walk 3.6 s, 100 | Yard 5.3 s, 100 | cleared 24.7 s, 100 | Trial cleared 24.6 s, 100 |
 
 Every solo job reaches the Trial Hall and no combat room comes near the 90 s
 limit; a whole run is 31–47 s of fighting. A bot that never leaves a slam loses
@@ -302,8 +302,8 @@ If an echo exceeds the highest level in its build history, the player chooses
 its next attribute when it levels. That choice extends the echo's history for
 future runs. This is part of party progression, not a temporary run bonus.
 
-Extension is a live choice through the same level-up modal as the hero's. The
-title names the echo (`ECHO 1 · Hero 2 (Mender) · LEVEL 6 — CHOOSE AN
+Extension is a live choice through the same level-up panel as the hero's (see
+Level-Ups). The title names the echo (`ECHO 1 · Hero 2 (Mender) · LEVEL 6 — CHOOSE AN
 ATTRIBUTE`) and offers Might or Vitality; echoes always have a job, so
 extension levels are attributes. The hero's choice comes first, then each
 echo in slot order, one prompt per level gained, and no XP is lost. The choice
@@ -487,6 +487,39 @@ kill. Echoes earn half of each reward (see Current Echo Runtime), the hero all
 of it. Saves written under the flat curve are migrated by schema version 2: a
 record keeps its level and its choices.
 
+### Level-Ups
+
+**Changes an established rule.** Level-ups, the job choice and echo extension
+used to open a forced modal the moment XP crossed a threshold. At the user's
+request (playtest, 2026-12-15: levels came so fast the screen kept interrupting
+play) they are now deferred:
+
+- XP raises the level at once, but the choice waits. Nothing opens by itself and
+  nothing pauses; derived stats and the job change when the choice is made.
+- A **level-up indicator** appears at the bottom centre while any choice waits,
+  pulsing, with the count of all waiting levels (the hero's, plus each living
+  echo's) and the key: `LEVEL UP ×3 · [C / RB]`.
+- The `level_up` action (`C`, or the controller's right shoulder button `RB`)
+  opens the existing choice panel and pauses combat, as the modal did. It shows the
+  hero's first waiting level (the job at level 3), then each living echo's, one
+  prompt per level, and closes itself when the queue is empty. The same key,
+  `Esc`, controller Start or `B` closes it earlier without choosing; whatever is
+  left stays pending and play resumes. The panel cannot open behind the pause
+  menu, the roster screen or a defeat transition.
+- A waiting choice does not stop the exit door and goes with the hero into the next
+  room. It does stop the Trial from starting (level 5 with no choice pending), so
+  the job is chosen first. A hero who falls keeps only the levels it chose, as
+  before: dying with the job unchosen leaves no record to inherit, and an echo
+  that falls loses its waiting levels.
+- **Optional rule, off by default: levels only between fights.** With it on the
+  panel opens only while no enemy is alive, and the indicator reads
+  `LEVEL UP ×2 · clear the room first`. It is
+  `LevelUpPolicy.REQUIRE_CLEAR_DEFAULT` / `Main.level_up_requires_clear`; there is
+  no options menu or settings file yet, so nothing in the game sets it. When one
+  exists it becomes a persisted difficulty setting (with this constant as its
+  default). In the open arena the window is the moment between a full clear and
+  the next respawn.
+
 ## Encounter Philosophy
 
 Enemies should create explicit role checks rather than merely gaining health:
@@ -525,9 +558,10 @@ Esc, Start or controller B returns from the guide or a quit confirmation.
 Quit to title and Quit game each warn that unsaved progress will be lost
 and focus Back until the player chooses to leave.
 
-Level-up, job advancement, history extension and roster resolution retain
-exclusive input. Esc still cancels a roster selection. The three-second
-Trial warning continues uninterrupted and cannot open the pause menu.
+While the level-up panel (see Level-Ups) or roster resolution is open, the
+pause menu cannot open: `Esc` or controller Start/`B` closes the panel, and `Esc`
+still cancels a roster selection. The three-second Trial warning continues
+uninterrupted and cannot open the pause menu.
 
 ### Basic Attacks
 
@@ -611,7 +645,7 @@ its XP once to the current active run, regardless of whether the active hero
 or echo made the kill, and is replaced after a short delay. Spawn choices use
 fixed seeds, stay inside the arena, avoid the active hero, and prefer
 separation from existing enemies. Because spawning follows paused simulation
-time, replacements cannot appear behind a level-choice modal.
+time, replacements cannot appear behind the open level-up panel.
 
 It fills on arrival; a Skitter pack can take the first fill above seven.
 
@@ -786,10 +820,10 @@ report keeps the Gallery name when the next hero rotates to Bell Court.
 | --- | --- | --- |
 | Vanguard + Arcanist | clear | clears thinly at 25.3 s; hero 29 HP, echo 15 HP |
 | Arcanist + Vanguard | clear | clears at 22.6 s; hero 120 HP |
-| Vanguard + Mender | fail or clear thinly | **miss:** clears at 25.2 s, hero 45 HP (the Mender's Sling is ranged) |
+| Vanguard + Mender | fail or clear thinly | **miss:** clears at 25.1 s, hero 45 HP (the Mender's Sling is ranged) |
 | Mender + Vanguard | fail or clear thinly | **miss:** clears at 28.1 s, hero 75 HP (the Mender's Sling is ranged) |
-| Vanguard + Vanguard | fail or clear thinly | fails at 23.3 s |
-| Solo Vanguard | fail or clear thinly | fails at 13.0 s |
+| Vanguard + Vanguard | fail or clear thinly | fails at 25.7 s |
+| Solo Vanguard | fail or clear thinly | fails at 12.9 s |
 | Vanguard + Mender + Arcanist | clear | clears at 26.0 s; hero 95 HP |
 | Vanguard + Mender + Vanguard | fail or clear thinly | fails at 12.6 s |
 | Arcanist + Mender (no interrupt) | may clear, with meaningful pressure | clears at 21.4 s, hero 120 HP; comfortable |
