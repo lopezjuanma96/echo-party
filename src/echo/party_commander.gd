@@ -64,6 +64,24 @@ func toggle_hold(echoes: Array[EchoActor]) -> bool:
 	return should_hold and not targets.is_empty()
 
 
+## Brings living echoes into a new room with the hero: standing at their follow
+## anchors with no focus, hold, or regroup, and the address back on All.
+func arrive(echoes: Array[EchoActor], entry: Vector2) -> void:
+	address = ADDRESS_ALL
+	for echo in echoes:
+		if not _is_commandable(echo):
+			continue
+		var slot := mini(echo.slot_index, EchoActor.FOLLOW_ANCHOR_OFFSETS.size() - 1)
+		echo.position = entry + EchoActor.FOLLOW_ANCHOR_OFFSETS[slot]
+		echo.velocity = Vector2.ZERO
+		echo.focused_target = null
+		echo.current_target = null
+		echo.intent_target = null
+		echo.is_holding_position = false
+		echo.is_regrouping = false
+		echo.current_intent = &"idle"
+
+
 func address_label(echoes: Array[EchoActor]) -> String:
 	if address == ADDRESS_ALL:
 		return "All"

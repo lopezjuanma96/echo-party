@@ -12,6 +12,9 @@ const CHOICE_PROMPT_HERO := "Combat is paused. Choose one permanent build step."
 const CHOICE_PROMPT_ECHO := "Combat is paused. This extends the echo's saved history."
 const RUN_NOTICE_SECONDS := 6.0
 const DEFAULT_SAVE_PATH := "user://echo_party_save.json"
+## Rooms are seeded from the persisted hero number, so a run can be replayed.
+const RUN_SEED_BASE := 1000
+const RUN_SEED_STEP := 7919
 const TRIAL_CHIP_COVERED_TEXT := Color(0.72, 0.95, 0.8, 1.0)
 const TRIAL_CHIP_UNCOVERED_TEXT := Color(1.0, 0.72, 0.72, 1.0)
 const DEFAULT_KEY_BINDINGS := {
@@ -120,6 +123,21 @@ var _trial_chip_covered_style: StyleBoxFlat
 var _trial_chip_uncovered_style: StyleBoxFlat
 var _party_cache_key := ""
 var _party_cache_echo_jobs: Array[StringName] = []
+var room_runner: RoomRunner
+## Boot room for fixtures, set before add_child; empty boots the first tier.
+var start_room_id := &""
+## A non-negative value pins the run seed for tests.
+var run_seed_override := -1
+var _arena_population := -1
+
+
+## Nothing spawns until a room is chosen; the open arena restores the target.
+func _enter_tree() -> void:
+	if _arena_population >= 0:
+		return
+	var spawner := get_node("Enemies") as EnemySpawner
+	_arena_population = spawner.target_population
+	spawner.target_population = 0
 
 
 func _ready() -> void:
@@ -133,6 +151,7 @@ func _ready() -> void:
 	resolution_screen.resolved.connect(_on_resolution_resolved)
 	_load_progress()
 	_apply_trial_rotation()
+	_setup_rooms()
 	player.apply_progression(progression, true)
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -143,7 +162,9 @@ func _ready() -> void:
 	if document.pending:
 		_restore_pending_resolution()
 	else:
+		_enter_first_room(start_room_id)
 		_spawn_party()
+		_update_run_hud()
 
 
 func _load_progress() -> void:
@@ -363,6 +384,7 @@ func _start_next_run() -> void:
 	trial_report.hide()
 	# Before the party is freed, so a failed court still reports whether it lived.
 	encounter_director.reset_for_new_run()
+	room_runner.reset()
 	_clear_party()
 	run_number += 1
 	_apply_trial_rotation()
@@ -428,6 +450,7 @@ func _begin_run() -> void:
 	party_commander.address = PartyCommander.ADDRESS_ALL
 	player.reset_for_new_run(Vector2.ZERO)
 	player.suppress_combat_input_until_released()
+	_enter_first_room()
 	_spawn_party()
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -435,6 +458,80 @@ func _begin_run() -> void:
 	_update_run_hud()
 	_update_trial_hud()
 	_defeat_transition_pending = false
+
+
+func _setup_rooms() -> void:
+	room_runner = RoomRunner.new()
+	room_runner.name = "RoomRunner"
+	room_runner.spawner = get_node("Enemies") as EnemySpawner
+	room_runner.arena = get_node("Arena") as Node2D
+	room_runner.hero = player as HeroActor
+	room_runner.director = encounter_director
+	room_runner.arena_population = _arena_population
+	room_runner.exit_reached.connect(_on_room_exit_reached, CONNECT_DEFERRED)
+	add_child(room_runner)
+
+
+func _run_seed() -> int:
+	if run_seed_override >= 0:
+		return run_seed_override
+	return RUN_SEED_BASE + run_number * RUN_SEED_STEP
+
+
+## Starts a run's room sequence, or a fixture's chosen room.
+func _enter_first_room(room_id: StringName = &"") -> void:
+	var run_seed := _run_seed()
+	var first_id := room_id if not room_id.is_empty() else RoomCatalog.build_sequence(run_seed)[0]
+	_enter_room(first_id, run_seed, RoomCatalog.get_tier(first_id))
+
+
+func _enter_room(room_id: StringName, run_seed: int, index: int) -> void:
+	player.position = RoomCatalog.get_entry(room_id)
+	player.velocity = Vector2.ZERO
+	player.dodge_time_left = 0.0
+	(player.get_node("Camera2D") as Camera2D).reset_smoothing()
+	room_runner.enter(room_id, run_seed, index)
+
+
+func _on_room_exit_reached() -> void:
+	# Deferred, and several physics steps can queue it: check the door again.
+	if (
+		get_tree().paused
+		or _defeat_transition_pending
+		or not _pending_choice_subjects().is_empty()
+		or not room_runner.is_hero_at_exit()
+	):
+		return
+	_clear_transient_combat()
+	var next_id := room_runner.get_next_room_id()
+	_enter_room(next_id, room_runner.run_seed, room_runner.index + 1)
+	party_commander.arrive(echoes, player.position)
+	for marker in focus_markers:
+		if is_instance_valid(marker):
+			marker.target = null
+	_apply_entry_heal(RoomCatalog.get_entry_heal_fraction(next_id))
+	_update_run_hud()
+	_update_encounter(0.0)
+
+
+func _apply_entry_heal(fraction: float) -> void:
+	if fraction <= 0.0:
+		return
+	player.heal(player.max_health * fraction)
+	for current_echo in echoes:
+		if is_instance_valid(current_echo):
+			current_echo.heal(current_echo.max_health * fraction)
+
+
+func _room_line_suffix() -> String:
+	if room_runner.room_id.is_empty() or room_runner.index < 0:
+		return ""
+	if room_runner.index >= room_runner.sequence.size():
+		return " · Beyond the Trial"
+	var suffix := " · Room %d/%d" % [room_runner.index + 1, room_runner.sequence.size()]
+	if room_runner.is_exit_open():
+		suffix += " · Exit east ▶"
+	return suffix
 
 
 func _show_run_notice(text: String) -> void:
@@ -689,7 +786,7 @@ func _update_progression_hud() -> void:
 
 
 func _update_run_hud() -> void:
-	run_value.text = "Run %d" % run_number
+	run_value.text = "Run %d%s" % [run_number, _room_line_suffix()]
 	_update_echo_slot(0, echo_value, echo_command_value, echo_intent_value, echo_cooldowns_value)
 	_update_echo_slot(1, echo_2_value, echo_2_command_value, echo_2_intent_value, echo_2_cooldowns_value)
 
@@ -755,9 +852,10 @@ func _annotate_job_choice(base_text: String, job_id: StringName, uncovered_needs
 
 
 func _update_encounter(delta: float) -> void:
-	if not _defeat_transition_pending and encounter_director.can_trigger(
-		progression.level,
-		progression.has_pending_choice()
+	if (
+		not _defeat_transition_pending
+		and room_runner.allows_trial()
+		and encounter_director.can_trigger(progression.level, progression.has_pending_choice())
 	):
 		encounter_director.try_trigger(
 			progression.level,
@@ -859,9 +957,7 @@ func _trial_status_text() -> String:
 			return "Trial cleared in %d s" % int(encounter_director.elapsed)
 	if not encounter_director.armed:
 		return "Trial inactive"
-	return "Reach Lv %d to face the Trial" % EncounterCatalog.get_trigger_level(
-		encounter_director.encounter_id
-	)
+	return "Trial waits in room %d" % (RoomCatalog.get_tier(RoomCatalog.TRIAL_ROOM_ID) + 1)
 
 
 func _trial_panel_text() -> String:
@@ -980,9 +1076,12 @@ func apply_scenario(
 	encounter_id: StringName,
 	echo_jobs: Array[StringName] = [],
 	echo_levels: Array[int] = [],
-	echo_start_levels: Array[int] = []
+	echo_start_levels: Array[int] = [],
+	room_id: StringName = RoomCatalog.ARENA_ROOM_ID
 ) -> bool:
 	if not encounter_id.is_empty() and not EncounterCatalog.has_encounter(encounter_id):
+		return false
+	if not RoomCatalog.has_room(room_id):
 		return false
 	var jobs: Array[StringName] = echo_jobs.duplicate()
 	if jobs.is_empty() and not echo_job.is_empty():
@@ -1011,8 +1110,12 @@ func apply_scenario(
 	encounter_director.reset_for_new_run()
 	trial_report.hide()
 	_clear_party()
-	progression = player_progression
 	run_number = document.next_hero_number
+	if room_runner.room_id != room_id:
+		# Before the scenario's progression, so the arena fills at threat 1.
+		(get_node("Enemies") as EnemySpawner).threat_level = 1
+		_enter_first_room(room_id)
+	progression = player_progression
 	run_anchors = 0
 	document.pending = false
 	document.pending_anchors = 0
@@ -1024,7 +1127,7 @@ func apply_scenario(
 	party_commander.last_command = {}
 	_party_cache_key = ""
 	roster = Roster.new(party_slots, RosterCapacity.BASE_MEMORIAL_SLOTS)
-	player.reset_for_new_run(Vector2.ZERO)
+	player.reset_for_new_run(RoomCatalog.get_entry(room_id))
 	player.apply_progression(progression, true)
 	for index in echo_progressions.size():
 		roster.party.append(HeroRecord.capture(
@@ -1047,11 +1150,12 @@ func apply_scenario(
 	_update_progression_hud()
 	_update_run_hud()
 	_update_ability_hud()
-	# Scenarios are isolated: an un-armed director keeps level-5 scenarios from
-	# starting the court on their own.
+	# Open-arena scenarios are isolated: an un-armed director keeps level-5 ones
+	# from starting the court on their own. Rooms gate the trigger themselves.
 	if encounter_id.is_empty():
 		_apply_trial_rotation()
-		encounter_director.disarm()
+		if RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_ARENA:
+			encounter_director.disarm()
 	elif not encounter_director.start_encounter(_party_job_ids(), encounter_id):
 		return false
 	_update_trial_hud()
@@ -1246,6 +1350,7 @@ func _mcp_state() -> Dictionary:
 		"paused": get_tree().paused,
 		"director_state": String(encounter_director.state),
 		"director": encounter_director._mcp_state(),
+		"room": room_runner._mcp_state(),
 		"trial_panel_text": _trial_panel_text(),
 		"trial_banner_visible": trial_banner.visible,
 		"trial_banner_text": _trial_banner_text(),
