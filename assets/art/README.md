@@ -1,0 +1,29 @@
+# Original art
+
+All PNGs here are first-party Echo Party artwork under the repository's
+[MIT license](../../LICENSE). The pixel layouts are drawn by hand in text
+and rendered with Godot's Image API. No external images, fonts, models or
+packages are inputs.
+
+| Output | Editable source | Contents |
+| --- | --- | --- |
+| `bolt.png` | [generate.gd](../../tools/art/generate.gd) | Friendly comet, two flight frames |
+| `dart.png` | [generate.gd](../../tools/art/generate.gd) | Slinger dart, two flight frames |
+
+[Sheet](../../tools/art/sheet.gd) defines the shared palette, strokes exposed
+edges and packs frames left to right. Each character in a row paints one pixel.
+A dot skips the pixel. Layer positions are relative to the cell centre. See
+[art direction](../../docs/art-direction.md) for scale and animation order.
+
+Regenerate from the repository root with Godot 4.7.
+
+```sh
+godot --headless --path . --script res://tools/art/generate.gd
+godot --headless --editor --path . --quit
+git diff -- assets/art
+```
+
+Commit source, PNGs and Godot-generated `.png.import` files together. Use
+lossless compression and leave mipmap generation off. Godot 4 selects nearest
+sampling on the canvas item or through the project default. Leave generated
+import metadata to the editor.

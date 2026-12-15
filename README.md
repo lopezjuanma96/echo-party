@@ -26,6 +26,9 @@ Pre-production. The current combat prototype includes:
 - history extension: an echo that outlevels its record asks you to author its next attribute; and
 - persistent numbered heroes, Trial-clear slot unlocks, and one Echo Anchor per clear.
 
+Original pixel art follows the [art direction](docs/art-direction.md) and
+[reproducible sprite pipeline](assets/art/README.md).
+
 See [Game Design](docs/game-design.md), [Roadmap](docs/roadmap.md), and
 [Architecture](docs/architecture.md) for the current plan.
 
@@ -254,7 +257,7 @@ level after advancement continues to add an attribute choice.
 ## Licensing
 
 Project source code is available under the [MIT License](LICENSE).
-Third-party assets are not automatically covered by that license. Every asset
+Third-party assets are not automatically covered by that license. Every third-party asset
 added to the repository must be recorded in
 [THIRD_PARTY_ASSETS.md](assets/third_party/THIRD_PARTY_ASSETS.md) with its
 source and license.
