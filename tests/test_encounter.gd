@@ -398,9 +398,9 @@ func _test_gallery_main_flow() -> void:
 	_expect(
 		main.trial_title.text == "TRIAL · Slinger Gallery · Lv 5"
 		and main._trial_chip_labels[2].text == "✗ RANGE\nMissing"
-		and main.choice_two_button.text.ends_with("Fills Trial need: RANGE ★")
-		and not main.choice_one_button.text.contains("★")
-		and not main.choice_three_button.text.contains("★"),
+		and main.choice_modal.active.buttons[1].text.ends_with("Fills Trial need: RANGE ★")
+		and not main.choice_modal.active.buttons[0].text.contains("★")
+		and not main.choice_modal.active.buttons[2].text.contains("★"),
 		"hero 2's panel, coverage and level-3 annotations use Gallery needs"
 	)
 	main.apply_scenario(&"vanguard", &"arcanist", 4, &"")
@@ -874,32 +874,32 @@ func _test_modal_annotations() -> void:
 	main.open_level_up()
 	_expect(
 		main.choice_modal.visible
-		and main.choice_one_button.text.ends_with("\nFills Trial need: INTERRUPT · AREA ★")
-		and main.choice_two_button.text.ends_with("\nFills Trial need: AREA ★")
-		and not main.choice_three_button.text.contains("★"),
+		and main.choice_modal.active.buttons[0].text.ends_with("\nFills Trial need: INTERRUPT · AREA ★")
+		and main.choice_modal.active.buttons[1].text.ends_with("\nFills Trial need: AREA ★")
+		and not main.choice_modal.active.buttons[2].text.contains("★"),
 		"Mender echo: Vanguard and Arcanist get ★, Mender does not: %s | %s | %s" % [
-			main.choice_one_button.text.replace("\n", " / "),
-			main.choice_two_button.text.replace("\n", " / "),
-			main.choice_three_button.text.replace("\n", " / "),
+			main.choice_modal.active.buttons[0].text.replace("\n", " / "),
+			main.choice_modal.active.buttons[1].text.replace("\n", " / "),
+			main.choice_modal.active.buttons[2].text.replace("\n", " / "),
 		]
 	)
 	main.apply_scenario(&"vanguard", &"vanguard", 3, &"")
 	main.progression = _level_three_progression()
 	main.open_level_up()
 	_expect(
-		not main.choice_one_button.text.contains("★")
-		and not main.choice_two_button.text.contains("★")
-		and main.choice_three_button.text.ends_with("\nFills Trial need: SUSTAIN ★"),
+		not main.choice_modal.active.buttons[0].text.contains("★")
+		and not main.choice_modal.active.buttons[1].text.contains("★")
+		and main.choice_modal.active.buttons[2].text.ends_with("\nFills Trial need: SUSTAIN ★"),
 		"Vanguard echo: only Mender is starred"
 	)
 	main.apply_scenario(&"vanguard", &"", 3, &"")
 	main.progression = _level_three_progression()
 	main.open_level_up()
 	_expect(
-		main.choice_one_button.text.contains("INTERRUPT · AREA ★")
-		and main.choice_two_button.text.contains("AREA ★")
-		and main.choice_three_button.text.contains("SUSTAIN ★")
-		and main.choice_one_button.text.begins_with("[1] VANGUARD\nSword and Lance"),
+		main.choice_modal.active.buttons[0].text.contains("INTERRUPT · AREA ★")
+		and main.choice_modal.active.buttons[1].text.contains("AREA ★")
+		and main.choice_modal.active.buttons[2].text.contains("SUSTAIN ★")
+		and main.choice_modal.active.buttons[0].text.begins_with("[1] VANGUARD\nSword and Lance"),
 		"no echo: every option is starred for the needs it covers"
 	)
 	main.free()

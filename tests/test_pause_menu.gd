@@ -66,6 +66,22 @@ func _test_open_controls_and_resume() -> void:
 	_key(KEY_DOWN)
 	_pad(JOY_BUTTON_A)
 	_expect(paused and menu.guide.visible and menu.back.has_focus(), "Controls opens with Back focused")
+	await process_frame
+	await process_frame
+	var panel: Control = menu.guide.get_node("Panel")
+	var guide_rect := panel.get_global_rect()
+	var sheet_row := false
+	for label: Label in menu.columns.find_children("*", "Label", true, false):
+		if label.text == "Character sheets":
+			sheet_row = label.get_parent().get_child(0).text == "C / RB"
+		_expect(guide_rect.encloses(label.get_global_rect()), "Controls fits " + label.text)
+	_expect(sheet_row, "Controls lists both character sheet bindings")
+	_expect(
+		Rect2(Vector2.ZERO, root.size).encloses(guide_rect)
+		and guide_rect.encloses(menu.back.get_global_rect())
+		and menu.columns.get_global_rect().end.y < menu.back.get_global_rect().position.y,
+		"Controls and Back fit in the viewport without overlap"
+	)
 	_key(KEY_ESCAPE)
 	_expect(paused and not menu.guide.visible and menu.controls.has_focus(), "Esc backs out of Controls")
 	menu.get_node("Menu/Quit").pressed.emit()
@@ -116,16 +132,16 @@ func _test_exclusive_modals() -> void:
 	main.debug_grant_experience(200)
 	main.open_level_up()
 	_expect_choice_blocked(main, "attribute choice")
-	main.choice_one_button.pressed.emit()
+	main.choice_modal.active.buttons[0].pressed.emit()
 	_expect_choice_blocked(main, "job advancement")
-	main.choice_two_button.pressed.emit()
+	main.choice_modal.active.buttons[1].pressed.emit()
 	main.apply_scenario(&"vanguard", &"mender", 4, &"")
 	main.debug_grant_experience(100)
 	main.open_level_up()
-	main.choice_one_button.pressed.emit()
-	_expect(main.choice_title.text.begins_with("ECHO 1"), "extension fixture opens")
+	main.choice_modal.active.buttons[0].pressed.emit()
+	_expect(main.choice_modal.title.text.begins_with("ECHO 1"), "extension fixture opens")
 	_expect_choice_blocked(main, "echo history extension")
-	main.choice_two_button.pressed.emit()
+	main.choice_modal.active.buttons[1].pressed.emit()
 	_expect(not paused and not main.choice_modal.visible, "answering all choices resumes combat")
 	main._on_player_defeated()
 	_key(KEY_ESCAPE)
@@ -169,8 +185,8 @@ func _test_quit_to_title() -> void:
 	var before := FileAccess.get_file_as_string(SAVE_PATH)
 	main.debug_grant_experience(100)
 	main.open_level_up()
-	main.choice_one_button.pressed.emit()
-	main.choice_two_button.pressed.emit()
+	main.choice_modal.active.buttons[0].pressed.emit()
+	main.choice_modal.active.buttons[1].pressed.emit()
 	_expect(main.roster.party[0].replay_progression().level == 5, "run has an unsaved extension")
 	_key(KEY_ESCAPE)
 	var menu: Control = main.pause_menu

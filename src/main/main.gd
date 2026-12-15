@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const QUEUE_HEAD := -2  # Slot -1 identifies the player, slots 0 and above identify echoes.
 const ECHO_SCENE := preload("res://src/echo/echo.tscn")
 const FOCUS_MARKER_SCRIPT := preload("res://src/combat/focus_target_marker.gd")
 const FOCUS_CLICK_RADIUS := 96.0
@@ -8,8 +9,6 @@ const FOCUS_CLICK_RADIUS := 96.0
 ## always means "cooling down".
 const WEAPON_READY_FILL_COLOR := Color(0.72, 0.78, 0.88, 1.0)
 const TRIAL_REPORT_SECONDS := 10.0
-const CHOICE_PROMPT_HERO := "Combat is paused. Choose one permanent build step."
-const CHOICE_PROMPT_ECHO := "Combat is paused. This extends the echo's saved history."
 const RUN_NOTICE_SECONDS := 6.0
 const DEFAULT_SAVE_PATH := "user://echo_party_save.json"
 ## Rooms are seeded from the persisted hero number, so a run can be replayed.
@@ -78,13 +77,8 @@ const DEFAULT_MOUSE_BINDINGS := {
 @onready var run_notice_text: Label = $HUD/RunNotice/Margin/Text
 @onready var pause_menu: Control = $HUD/PauseMenu
 @onready var resolution_screen: ResolutionScreen = $HUD/ResolutionScreen
-@onready var choice_modal: Control = $HUD/ChoiceModal
+@onready var choice_modal: CharacterSheets = $HUD/ChoiceModal
 @onready var level_up_indicator: LevelUpIndicator = $HUD/LevelUp
-@onready var choice_title: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description/Title
-@onready var choice_prompt: Label = $HUD/ChoiceModal/Center/Panel/Margin/Content/Header/Description/Prompt
-@onready var choice_one_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceOne
-@onready var choice_two_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceTwo
-@onready var choice_three_button: Button = $HUD/ChoiceModal/Center/Panel/Margin/Content/ChoiceThree
 
 var progression := HeroProgression.new()
 var run_number := 1
@@ -113,9 +107,6 @@ var focus_marker: Node2D:
 		return focus_markers[0] if not focus_markers.is_empty() else null
 var _defeat_transition_pending := false
 var _clear_rewarded_this_run := false
-## The subject the open choice modal is asking about: {} when closed, otherwise
-## {"kind": &"hero"|&"echo", "slot": int (-1 for the hero), "level": int}.
-var _choice_subject := {}
 var _defeated_echo_slots := {}
 var _ability_feedback_time_left := 0.0
 var _weapon_cooling_fill: StyleBox
@@ -163,7 +154,8 @@ func _ready() -> void:
 	_weapon_ready_fill = _weapon_cooling_fill.duplicate() as StyleBoxFlat
 	_weapon_ready_fill.bg_color = WEAPON_READY_FILL_COLOR
 	_setup_default_bindings()
-	_setup_choice_shortcuts()
+	choice_modal.chosen.connect(_apply_pending_choice)
+	choice_modal.close_requested.connect(close_level_up)
 	for panel in _hud_panels:
 		panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	# Top-level containers grow to fit, but need to shrink again after a
@@ -465,7 +457,6 @@ func _on_player_defeated() -> void:
 	if _defeat_transition_pending:
 		return
 	_defeat_transition_pending = true
-	_choice_subject = {}
 	choice_modal.hide()
 	get_tree().paused = false
 	call_deferred(&"_start_next_run")
@@ -477,7 +468,6 @@ func _on_player_defeated() -> void:
 func _start_next_run() -> void:
 	if resolution_screen.visible:
 		return
-	_choice_subject = {}
 	choice_modal.hide()
 	get_tree().paused = false
 	var fallen_number := run_number
@@ -899,20 +889,6 @@ func _on_player_weapon_changed(weapon_id: StringName) -> void:
 	weapon_value.text = WeaponCatalog.get_display_name(weapon_id)
 
 
-func _setup_choice_shortcuts() -> void:
-	_set_button_shortcut(choice_one_button, KEY_1)
-	_set_button_shortcut(choice_two_button, KEY_2)
-	_set_button_shortcut(choice_three_button, KEY_3)
-
-
-func _set_button_shortcut(button: Button, keycode: Key) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = keycode
-	var shortcut := Shortcut.new()
-	shortcut.events = [event]
-	button.shortcut = shortcut
-
-
 func _on_enemy_defeated(experience_reward: int) -> void:
 	if _defeat_transition_pending:
 		return
@@ -947,7 +923,7 @@ func debug_grant_experience(amount: int) -> void:
 	_update_level_up_indicator()
 
 
-## Pending choices in the order they are asked: the hero first, then each living
+## Pending choices in default focus order: the hero first, then each living
 ## echo in slot order. Each entry is {"kind", "slot", "level"} for that subject's
 ## next unchosen level.
 func _pending_choice_subjects() -> Array[Dictionary]:
@@ -1015,7 +991,6 @@ func open_level_up() -> bool:
 ## Closes the panel without choosing: everything stays pending and play resumes.
 func close_level_up() -> void:
 	var was_open := choice_modal.visible
-	_choice_subject = {}
 	choice_modal.hide()
 	if was_open and not pause_menu.visible and not resolution_screen.visible:
 		get_tree().paused = false
@@ -1041,7 +1016,18 @@ func _update_level_up_indicator() -> void:
 	var reason := ""
 	if visible_now and level_up_requires_clear and _enemies_alive() > 0:
 		reason = "clear the room first"
-	level_up_indicator.present(count if visible_now else 0, _level_up_key_hint(), reason)
+	if not visible_now:
+		level_up_indicator.present(0, "", "", false)
+		return
+	var echo_pending := count > progression.get_pending_choice_levels().size()
+	level_up_indicator.present(count, _level_up_key_hint(), reason, echo_pending)
+	var callout := Rect2()
+	if is_instance_valid(_loot_callout) and not _loot_callout.is_queued_for_deletion():
+		var origin := _loot_callout.get_global_transform_with_canvas().origin
+		callout = Rect2(origin - Vector2(LootCallout.WIDTH * 0.5, LootCallout.RISE),
+			Vector2(LootCallout.WIDTH, 24 + LootCallout.RISE)).grow(6)
+	level_up_indicator.place(run_notice.position.y if run_notice.visible else INF,
+		player.get_global_transform_with_canvas().origin, callout)
 
 
 func _level_up_key_hint() -> String:
@@ -1055,85 +1041,36 @@ func _level_up_key_hint() -> String:
 	return "[%s]" % " / ".join(PackedStringArray(hints))
 
 
-## Shows the first pending prompt in the choice panel and pauses the tree, or
-## closes the panel when nothing is pending. Only the player's own key, or a
-## choice already being answered, gets here: nothing opens it by itself.
+## Show the live party. Queue order supplies initial focus and the default for
+## callers without a selected sheet (including the deterministic matrices).
 func _present_next_choice() -> void:
 	var subjects := _pending_choice_subjects()
 	if subjects.is_empty():
 		close_level_up()
 		return
-	_choice_subject = subjects[0]
-	var choice_level: int = _choice_subject["level"]
-	var is_echo_choice: bool = _choice_subject["kind"] == &"echo"
-	choice_prompt.text = CHOICE_PROMPT_ECHO if is_echo_choice else CHOICE_PROMPT_HERO
-	choice_three_button.visible = choice_level == HeroProgression.ADVANCEMENT_LEVEL
-	if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-		choice_title.text = "LEVEL %d — CHOOSE A JOB" % choice_level
-		var uncovered_needs := PartyNeeds.uncovered(
-			_party_job_ids(),
-			EncounterCatalog.get_needs(encounter_director.encounter_id)
-		)
-		choice_one_button.text = _annotate_job_choice(
-			"[1] VANGUARD\nSword and Lance — medium arc or long thrust",
-			HeroProgression.JOB_VANGUARD,
-			uncovered_needs
-		)
-		choice_two_button.text = _annotate_job_choice(
-			"[2] ARCANIST\nWand and Staff — quick short or slow long bolts",
-			HeroProgression.JOB_ARCANIST,
-			uncovered_needs
-		)
-		choice_three_button.text = _annotate_job_choice(
-			"[3] MENDER\nMace and Sling — Mend a wounded ally",
-			HeroProgression.JOB_MENDER,
-			uncovered_needs
-		)
-	else:
-		choice_title.text = "LEVEL %d — CHOOSE AN ATTRIBUTE" % choice_level
-		if is_echo_choice:
-			choice_title.text = "%s · %s" % [_echo_choice_subject_text(int(_choice_subject["slot"])), choice_title.text]
-		choice_one_button.text = "[1] MIGHT\n+5 attack damage"
-		choice_two_button.text = "[2] VITALITY\n+20 max health and current health"
-	var subject_job := progression.get_job_id()
-	if is_echo_choice:
-		subject_job = echoes[int(_choice_subject["slot"])].job_id
-	%Subject.present(subject_job, is_echo_choice)
-	var ids := HeroProgression.JOB_IDS if choice_three_button.visible else HeroProgression.ATTRIBUTE_IDS
-	var buttons := [choice_one_button, choice_two_button, choice_three_button]
-	for i in ids.size():
-		buttons[i].get_node("Emblem").present(ids[i])
-	choice_modal.show()
 	get_tree().paused = true
+	var needs := PartyNeeds.uncovered(
+		_party_job_ids(), EncounterCatalog.get_needs(encounter_director.encounter_id)
+	)
+	choice_modal.present(player, progression, "Hero %d" % run_number, echoes,
+		needs, _pending_choice_count(), subjects[0]["slot"])
 
 
-## "ECHO 1 · Hero 2 (Mender)": the echo's slot, record name, and recorded job.
-func _echo_choice_subject_text(slot: int) -> String:
-	var current_echo := echoes[slot]
-	return "ECHO %d · %s (%s)" % [
-		slot + 1,
-		current_echo.hero_record.display_name,
-		_job_display_name(current_echo.job_id),
-	]
-
-
-func _on_choice_one_pressed() -> void:
-	_apply_pending_choice(0)
-
-
-func _on_choice_two_pressed() -> void:
-	_apply_pending_choice(1)
-
-
-func _on_choice_three_pressed() -> void:
-	_apply_pending_choice(2)
-
-
-func _apply_pending_choice(option_index: int) -> void:
+func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) -> void:
 	var subjects := _pending_choice_subjects()
 	if subjects.is_empty() or option_index < 0:
 		return
 	var subject := subjects[0]
+	if slot != QUEUE_HEAD:
+		if not choice_modal.visible:
+			return
+		# Check both the slot and the displayed level against the live queue.
+		for entry in subjects:
+			if entry["slot"] == slot:
+				subject = entry
+				break
+		if subject["slot"] != slot or subject["level"] != level:
+			return
 	var choice_level: int = subject["level"]
 	var applied := false
 	if subject["kind"] == &"echo":
@@ -1265,11 +1202,6 @@ func _party_job_ids() -> Array[StringName]:
 	var jobs := _party_cache_echo_jobs.duplicate()
 	jobs.append(progression.get_job_id())
 	return jobs
-
-
-func _annotate_job_choice(base_text: String, job_id: StringName, uncovered_needs: Array) -> String:
-	var annotation := PartyNeeds.fill_annotation(job_id, uncovered_needs)
-	return base_text if annotation.is_empty() else "%s\n%s" % [base_text, annotation]
 
 
 func _update_encounter(delta: float) -> void:
@@ -1522,7 +1454,6 @@ func apply_scenario(
 			return false
 		echo_progressions.append(echo_progression)
 
-	_choice_subject = {}
 	choice_modal.hide()
 	get_tree().paused = false
 	encounter_director.reset_for_new_run()
@@ -1744,7 +1675,7 @@ func _mcp_state() -> Dictionary:
 		"job_id": String(progression.get_job_id()),
 		"pending_choice_levels": progression.get_pending_choice_levels(),
 		"pending_choice_subjects": _pending_choice_subject_states(),
-		"choice_title_text": choice_title.text,
+		"choice_title_text": choice_modal.title.text,
 		"choice_modal_visible": choice_modal.visible,
 		"level_up_pending": _pending_choice_count(),
 		"level_up_openable": can_open_level_up(),
@@ -1752,8 +1683,8 @@ func _mcp_state() -> Dictionary:
 		"arena_seconds": _arena_seconds,
 		"arena_extra_enemies": _arena_extra,
 		"level_up_indicator_visible": level_up_indicator.visible,
-		"level_up_indicator_text": level_up_indicator.get_node("Margin/Text").text,
-		"choice_three_visible": choice_three_button.visible,
+		"level_up_indicator_text": level_up_indicator.accessibility_name,
+		"choice_three_visible": choice_modal.visible and choice_modal.sheets[0].advancing,
 		"ability_hud_visible": ability_value.visible,
 		"ability_hud_text": ability_value.text,
 		"weapon_cooldown_hud_text": weapon_cooldown_value.text,

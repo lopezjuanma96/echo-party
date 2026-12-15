@@ -87,10 +87,12 @@ tester without a mouse can read the result from `_mcp_state`. The
 free memorial slot), `resolution_full_anchor` (everything full, one Anchor),
 `resolution_swap_only` (no candidate), and `resolution_two_slots` (all five rows
 and an Anchor). `vanguard_mender_4_extend` grants 100 XP at start so the
-hero's level-5 panel opens, then the Mender echo's extension prompt;
-`vanguard_mender_arcanist_4_extend2` starts both echoes at level 4 (records at
-levels 4 and 6) and grants 225 XP: the hero and Echo 1 are asked twice, while
-Echo 2 stays inside its record and never prompts. `persist_new_slot` and
+hero and Mender sheets each show one choice. `vanguard_mender_arcanist_4_extend2`
+starts both echoes at level 4 (records at levels 4 and 6) and grants 225 XP.
+The hero and Echo 1 have two choices each, while Echo 2 is read-only.
+`character_sheets.tscn` opens a four-echo UI fixture with Echoes 2 and 4
+waiting to extend their histories. The live party limit remains two echoes.
+`persist_new_slot` and
 `persist_reload_slot` share the isolated `user://playtest_saves/pw1.json` slot;
 the former resets it, while the latter loads it without scenario overrides.
 `vanguard_mender_5_court_clear_slot` uses isolated slot `pw2` and clears the
@@ -186,8 +188,10 @@ Mid-run positions, health and level are not saved. A save from before the XP cur
 
 The command address returns to `All` after every command and when the addressed
 echo falls.
-- Open the level-up panel (shown when the `LEVEL UP` indicator is on screen): `C` or controller right shoulder (`RB`); the same key, `Esc`, Start or `B` closes it, leaving choices pending
-- Choose an attribute or job in that panel: `1` / `2` / `3` or the buttons
+
+- Press `C` or `RB` while the level-up indicator is visible to open character sheets and pause play. Close with the same button, `Esc`, Start, `B` or **Close**.
+- Move between sheets and options with arrows or the D-pad. Click a `+` or job, press Enter or A, or use `1` / `2` / `3` on the focused sheet. Each choice takes effect immediately.
+- With more than two echoes, page using the on-screen arrows, Page Up / Page Down, the D-pad across the page edge or `LB` to cycle. The hero stays pinned.
 - Roster screen (modal, only while it is open): `1`-`5` pick a row, `Backspace` or `Esc` cancels a selection, `X` discards the fallen hero with an Echo Anchor, `Enter` confirms a pending loss or discard (otherwise starts the run), plus a mouse button for each action
 
 **Pause menu.** Resume returns to play. Controls opens the same guide as the
@@ -263,10 +267,10 @@ runs and ordinary scenarios use memory-only storage unless an isolated test or
 playtest slot is explicitly selected.
 
 **History extension.** Echoes keep gaining XP past the end of their record. Each
-level beyond it joins the same level-up queue and is answered in the same panel, titled with the echo
-(`ECHO 1 · Hero 2 (Mender) · LEVEL 6 — CHOOSE AN ATTRIBUTE`) and offering Might
-or Vitality; the hero's choices come first, then echoes in slot order, with one
-prompt per level and no XP lost. The echo's world label shows `ECHO 1 · Lv 6*`
+level beyond it offers Might or Vitality on that echo's sheet. Focus starts
+on the hero if a choice is pending, then moves through echoes in slot order.
+You can spend points on any waiting character. Each character's levels resolve
+in order. The echo's world label shows `ECHO 1 · Lv 6*`
 while a choice is pending. A chosen level extends the echo's record in the
 roster at once and becomes durable at the next save point; the echo replays it
 from level 1 next run. A defeated echo, or one whose hero falls with a choice
@@ -339,12 +343,11 @@ and every level from 5 costs more (leaving level 5 costs 125, level 10 costs 1,0
 level 20 costs 6,500), and kill XP fades from level 8 to nothing at level 20, so
 a party can no longer level forever in the open arena. Level 2 offers Might or
 Vitality, level 3 (200 total XP) offers Vanguard, Arcanist, or Mender with no
-attribute choice, and level 4 onward returns to attributes. A level gained opens
-nothing: a pulsing `LEVEL UP ×N` indicator counts the choices waiting (the hero's,
-then each echo's), and `C` (or `RB`) opens the centered choice panel, which pauses
-combat while remaining interactive. If several levels were gained, choices are
-resolved in order; the same key or `Esc` closes the panel and leaves the rest
-pending. Choices carry into later rooms but a Trial will not start while one is
+attribute choice, and level 4 onward returns to attributes. Gaining a level
+keeps combat running. The gold badge beside `LEVEL UP` counts all waiting
+choices. A sea-glass diamond means an echo has a choice too. Press `C` or `RB`
+to pause combat and open the party's character sheets. The last choice resumes
+play. Closing early leaves the rest pending. Choices carry into later rooms but a Trial will not start while one is
 waiting, and a hero who dies with one unanswered loses that level (and the job,
 if it was the job). Progression is temporarily unlimited, so every level after
 advancement continues to add an attribute choice.

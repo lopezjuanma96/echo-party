@@ -302,11 +302,10 @@ If an echo exceeds the highest level in its build history, the player chooses
 its next attribute when it levels. That choice extends the echo's history for
 future runs. This is part of party progression, not a temporary run bonus.
 
-Extension is a live choice through the same level-up panel as the hero's (see
-Level-Ups). The title names the echo (`ECHO 1 · Hero 2 (Mender) · LEVEL 6 — CHOOSE AN
-ATTRIBUTE`) and offers Might or Vitality; echoes always have a job, so
-extension levels are attributes. The hero's choice comes first, then each
-echo in slot order, one prompt per level gained, and no XP is lost. The choice
+Extension is a live choice on the echo's character sheet (see Level-Ups).
+The sheet shows the live job, recorded job and recorded level. Only levels
+beyond the record offer Might or Vitality. An echo cannot change equipment,
+reassign earlier choices or choose another job. Each new choice
 replaces the echo's record in the roster immediately and becomes durable at the
 next save point. A defeated echo, or one whose hero falls while its choice is
 open, keeps only the levels it chose. Failure still counts as progression.
@@ -497,23 +496,29 @@ play) they are now deferred:
 - XP raises the level at once, but the choice waits. Nothing opens by itself and
   nothing pauses; derived stats and the job change when the choice is made.
 - A **level-up indicator** appears at the bottom centre while any choice waits,
-  pulsing, with the count of all waiting levels (the hero's, plus each living
-  echo's) and the key: `LEVEL UP ×3 · [C / RB]`.
+  with pulsing gold chevrons, a count of all waiting levels and the shortcut
+  `[C / RB]`. A sea-glass diamond marks a pending echo extension.
 - The `level_up` action (`C`, or the controller's right shoulder button `RB`)
-  opens the existing choice panel and pauses combat, as the modal did. It shows the
-  hero's first waiting level (the job at level 3), then each living echo's, one
-  prompt per level, and closes itself when the queue is empty. The same key,
-  `Esc`, controller Start or `B` closes it earlier without choosing; whatever is
-  left stays pending and play resumes. The panel cannot open behind the pause
-  menu, the roster screen or a defeat transition.
+  opens character sheets while choices are waiting and pauses combat. The hero
+  stays on the left. Up to two living echoes appear beside the hero, pending
+  first in slot order. Larger parties page through pairs of echoes. The order
+  stays fixed until the sheets close.
+- Each badge counts the character's waiting levels. Start on the first pending
+  character in queue order (hero, then echoes by slot). Choose any character
+  with a pending level. Its next choice applies immediately and in level order.
+  At hero level 3 the three jobs replace the attribute buttons. A sheet with
+  no choice pending is read-only. The last choice closes the sheets.
+- Press the same key, `Esc`, controller Start or `B` to close early. Unspent
+  choices stay pending and play resumes. The sheets cannot open behind the
+  pause menu, roster screen or defeat transition.
 - A waiting choice does not stop the exit door and goes with the hero into the next
   room. It does stop the Trial from starting (level 5 with no choice pending), so
   the job is chosen first. A hero who falls keeps only the levels it chose, as
   before: dying with the job unchosen leaves no record to inherit, and an echo
   that falls loses its waiting levels.
 - **Optional rule, off by default: levels only between fights.** With it on the
-  panel opens only while no enemy is alive, and the indicator reads
-  `LEVEL UP ×2 · clear the room first`. It is
+  panel opens only while no enemy is alive. A padlock and `clear the room first`
+  replace the pulse and key until then. The switch is
   `LevelUpPolicy.REQUIRE_CLEAR_DEFAULT` / `Main.level_up_requires_clear`; there is
   no options menu or settings file yet, so nothing in the game sets it. When one
   exists it becomes a persisted difficulty setting (with this constant as its
@@ -861,7 +866,7 @@ Testers must be able to see the need before they choose a job:
   replay their choices, because the panel is for planning the active hero's job. While resolution is
   open, the fallen hero's job does not count toward the next Trial's coverage;
   the roster screen updates its own coverage after each move.
-- **Job modal.** At level 3 each job button lists the uncovered needs it fills,
+- **Job choice.** At level 3 each job button lists the uncovered needs it fills,
   e.g. `Fills Trial need: SUSTAIN ★`. Every option that fills a need gets the ★.
 - **Trial report.** For 10 seconds after a clear, or at the start of the next
   run after a failure, a panel lists casts landed and broken, damage taken per

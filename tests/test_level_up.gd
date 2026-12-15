@@ -16,6 +16,7 @@ func _run_tests() -> void:
 	root.size = Vector2i(1280, 720)
 	_test_policy()
 	_test_indicator_text()
+	_test_indicator_placement()
 	_test_xp_opens_nothing_and_shows_the_indicator()
 	_test_open_close_and_queue_order()
 	_test_hotkey_and_cancel_keys()
@@ -25,8 +26,10 @@ func _run_tests() -> void:
 	_test_require_clear_rule()
 	_test_pause_menu_and_panel_do_not_overlap()
 	_test_mcp_state_fields()
+	_test_sheet_navigation()
+	_test_sheet_pages()
 	if _failures.is_empty():
-		print("Deferred level-up tests passed (11 cases).")
+		print("Deferred level-up tests passed (14 cases).")
 		quit(0)
 	else:
 		for failure in _failures:
@@ -94,6 +97,26 @@ func _test_indicator_text() -> void:
 	)
 
 
+func _test_indicator_placement() -> void:
+	var main := _main()
+	main.debug_grant_experience(100)
+	var cue: LevelUpIndicator = main.level_up_indicator
+	var center := cue.get_rect().get_center()
+	_expect(not cue.has_echo and not cue.locked, "a hero point has no echo marker or lock")
+	cue.place(640.0, center, Rect2(930, 550, 230, 100))
+	_expect(
+		cue.get_rect().end.y <= 632 and cue.get_rect().end.x < center.x
+		and Rect2(Vector2.ZERO, root.size).encloses(cue.get_rect()),
+		"the cue clears a tall notice, the hero's feet and a callout on the right"
+	)
+	cue.place(INF, Vector2.ZERO, Rect2())
+	_expect(cue.get_rect().get_center() == center, "the indicator returns to bottom centre")
+	cue.modulate.a = 0.24
+	cue._process(0.5)
+	_expect(is_equal_approx(cue.modulate.a, 0.24), "the pulse preserves the HUD fade")
+	_finish(main)
+
+
 func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
 	var main := _main()
 	main.debug_grant_experience(200)
@@ -104,8 +127,8 @@ func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
 	)
 	_expect(main._pending_choice_count() == 2, "both levels are queued")
 	_expect(
-		main.level_up_indicator.visible and main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP ×2 · [C / RB]",
-		"the indicator shows the count and both keys: %s" % main.level_up_indicator.get_node("Margin/Text").text
+		main.level_up_indicator.visible and main.level_up_indicator.accessibility_name == "LEVEL UP ×2 · [C / RB]",
+		"the indicator shows the count and both keys: %s" % main.level_up_indicator.accessibility_name
 	)
 	_expect(
 		main.player.attack_damage == float(HeroProgression.BASE_ATTACK_DAMAGE)
@@ -122,7 +145,7 @@ func _test_open_close_and_queue_order() -> void:
 	main.debug_grant_experience(200)
 	_expect(main.can_open_level_up() and main.open_level_up(), "the panel opens on request")
 	_expect(
-		paused and main.choice_modal.visible and main.choice_title.text == "LEVEL 2 — CHOOSE AN ATTRIBUTE"
+		paused and main.choice_modal.visible and main.choice_modal.title.text == "LEVEL 2 — CHOOSE AN ATTRIBUTE"
 		and not main.level_up_indicator.visible,
 		"it shows the first pending level, pauses, and hides the indicator"
 	)
@@ -136,10 +159,16 @@ func _test_open_close_and_queue_order() -> void:
 	_expect(paused and main.choice_modal.visible, "toggle opens it again")
 	main._apply_pending_choice(1)
 	_expect(
-		main.choice_modal.visible and main.choice_title.text == "LEVEL 3 — CHOOSE A JOB"
-		and main.choice_three_button.visible and paused,
+		main.choice_modal.visible and main.choice_modal.title.text == "LEVEL 3 — CHOOSE A JOB"
+		and main.choice_modal.active.advancing and paused,
 		"an answer shows the next level, and level 3 is the job"
 	)
+	var sheet: CharacterSheet = main.choice_modal.active
+	for i in sheet.buttons.size():
+		var rect := sheet.buttons[i].get_rect()
+		_expect(Rect2(Vector2.ZERO, sheet.size).encloses(rect), "the job stays inside its column")
+		if i > 0:
+			_expect(not rect.intersects(sheet.buttons[i - 1].get_rect()), "Trial annotations fit each job")
 	main._apply_pending_choice(2)
 	_expect(
 		not paused and not main.choice_modal.visible and main._pending_choice_count() == 0
@@ -192,14 +221,15 @@ func _test_echo_choices_share_the_queue() -> void:
 	_expect(not paused and not main.choice_modal.visible, "echo extension levels do not open anything either")
 	_expect(main._pending_choice_count() == 3, "the hero and both echoes are counted: %d" % main._pending_choice_count())
 	_expect(
-		main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP ×3 · [C / RB]",
+		main.level_up_indicator.has_echo and main.level_up_indicator.count == 3
+		and main.level_up_indicator.accessibility_name == "LEVEL UP ×3 · [C / RB] · Echo choice pending",
 		"the indicator counts the echoes' levels too"
 	)
 	var titles: Array[String] = []
 	main.open_level_up()
 	var guard := 0
 	while main.choice_modal.visible and guard < 8:
-		titles.append(main.choice_title.text)
+		titles.append(main.choice_modal.title.text)
 		main._apply_pending_choice(0)
 		guard += 1
 	_expect(
@@ -266,8 +296,9 @@ func _test_require_clear_rule() -> void:
 	_expect(not main.can_open_level_up() and not main.open_level_up() and not paused, "a living enemy blocks the panel with the rule on")
 	main._update_level_up_indicator()
 	_expect(
-		main.level_up_indicator.visible and main.level_up_indicator.get_node("Margin/Text").text == "LEVEL UP · clear the room first",
-		"the indicator says why: %s" % main.level_up_indicator.get_node("Margin/Text").text
+		main.level_up_indicator.visible and main.level_up_indicator.locked
+		and main.level_up_indicator.accessibility_name == "LEVEL UP · clear the room first",
+		"the indicator says why: %s" % main.level_up_indicator.accessibility_name
 	)
 	_key(KEY_C)
 	_expect(not paused and not main.choice_modal.visible, "the key does nothing while an enemy lives")
@@ -313,6 +344,89 @@ func _test_mcp_state_fields() -> void:
 		"and then one waiting level with its indicator text"
 	)
 	_finish(main)
+
+
+func _test_sheet_navigation() -> void:
+	for count in 3:
+		var jobs: Array[StringName] = []
+		jobs.resize(count)
+		jobs.fill(&"mender")
+		var main := _main(4, jobs)
+		main.debug_grant_experience(100)
+		_key(KEY_C)
+		var panel: CharacterSheets = main.choice_modal
+		_expect(panel.sheets.size() == count + 1 and not panel.pages.visible, "small parties fit on one page")
+		_expect(panel.active.slot == -1 and panel.active.buttons[0].has_focus(), "player receives initial focus")
+		if count > 0:
+			var old: HeroRecord = main.roster.party[0]
+			_pad(JOY_BUTTON_DPAD_RIGHT)
+			_pad(JOY_BUTTON_DPAD_DOWN)
+			_expect(panel.active.slot == 0 and panel.active.buttons[1].has_focus(), "D-pad focuses Echo 1 Vitality")
+			_pad(JOY_BUTTON_A)
+			_expect(
+				main.roster.party[0] != old and main.echo.max_health == 120
+				and main.progression.has_pending_choice() and panel.sheets[1].buttons[0].disabled,
+				"pad extends the selected echo first and disables the spent sheet"
+			)
+			_key(KEY_RIGHT)
+			_key(KEY_1)
+			_expect(panel.active.slot == 0 and main.progression.has_pending_choice(), "read-only sheets ignore shortcuts")
+			_key(KEY_LEFT)
+		_key(KEY_DOWN)
+		_key(KEY_ENTER)
+		_expect(main.player.max_health == 120 and not main.progression.has_pending_choice(), "Enter takes the focused option")
+		if count == 2:
+			_expect(panel.active.slot == 1 and panel.sheets[0].buttons[0].disabled, "focus moves to the remaining echo")
+			_key(KEY_1)
+		_expect(not paused and not panel.visible, "last choice resumes play")
+		_finish(main)
+
+
+func _test_sheet_pages() -> void:
+	var fixture := preload("res://tests/scenarios/character_sheets.tscn").instantiate()
+	root.add_child(fixture)
+	var main := fixture.get_node("Main")
+	var panel: CharacterSheets = main.choice_modal
+	var hero_x := panel.sheets[0].position.x
+	_expect(
+		panel.pages.visible and panel.sheets.size() == 5 and panel.sheets[1].slot == 1
+		and panel.sheets[2].slot == 3 and not panel.sheets[3].visible,
+		"pending echoes 2 and 4 lead page one in slot order"
+	)
+	_pad(JOY_BUTTON_LEFT_SHOULDER)
+	_expect(
+		panel.page == 1 and panel.active.slot == 0 and panel.sheets[4].slot == 2
+		and not panel.sheets[1].visible and panel.sheets[4].visible
+		and panel.sheets[0].visible and panel.sheets[0].position.x == hero_x,
+		"LB pages echoes without moving the hero"
+	)
+	_pad(JOY_BUTTON_A)
+	_expect(main._pending_choice_count() == 4, "a replaying echo cannot spend a point")
+	_key(KEY_PAGEUP)
+	_pad(JOY_BUTTON_DPAD_RIGHT)
+	_key(KEY_2)
+	_expect(
+		panel.active.slot == 3 and panel.active.level == 5 and main.echoes[3].max_health == 120
+		and main._pending_choice_count() == 3, "a numbered choice extends the correct record in level order"
+	)
+	panel.chosen.emit(0, 3, 4)
+	_expect(main._pending_choice_count() == 3, "a stale request cannot spend the next level")
+	_pad(JOY_BUTTON_DPAD_RIGHT)
+	_expect(panel.page == 1, "D-pad crosses the page boundary")
+	panel.get_node("Pages/Previous").pressed.emit()
+	_expect(panel.page == 0, "previous arrow returns to the first two echoes")
+	var button := panel.sheets[1].buttons[0]
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = button.get_global_rect().get_center()
+	click.pressed = true
+	root.push_input(click)
+	click.pressed = false
+	root.push_input(click)
+	_expect(main.echoes[1].get_record_level() == 5, "a click reaches the correct plus button")
+	_pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_expect(not paused and not panel.visible and main._pending_choice_count() == 2, "RB closes even with pages")
+	_finish(fixture)
 
 
 func _expect(condition: bool, message: String) -> void:

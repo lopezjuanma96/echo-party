@@ -122,11 +122,11 @@ func get_job_id() -> StringName:
 
 
 func get_attack_damage() -> int:
-	return BASE_ATTACK_DAMAGE + _count_attribute(ATTRIBUTE_MIGHT) * MIGHT_ATTACK_BONUS
+	return BASE_ATTACK_DAMAGE + get_attribute_points(ATTRIBUTE_MIGHT) * MIGHT_ATTACK_BONUS
 
 
 func get_max_health() -> int:
-	return BASE_MAX_HEALTH + _count_attribute(ATTRIBUTE_VITALITY) * VITALITY_HEALTH_BONUS
+	return BASE_MAX_HEALTH + get_attribute_points(ATTRIBUTE_VITALITY) * VITALITY_HEALTH_BONUS
 
 
 func get_choices() -> Array[Dictionary]:
@@ -214,7 +214,7 @@ static func from_dict(data: Variant) -> HeroProgression:
 	return progression
 
 
-func _count_attribute(attribute_id: StringName) -> int:
+func get_attribute_points(attribute_id: StringName) -> int:
 	var count := 0
 	for choice in _choices:
 		if choice.has("attribute_id") and StringName(choice["attribute_id"]) == attribute_id:

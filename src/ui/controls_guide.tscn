@@ -9,13 +9,13 @@ color = Color(0.035, 0.04, 0.11, 0.88)
 
 [node name="Panel" type="PanelContainer" parent="."]
 offset_left = 76.0
-offset_top = 54.0
+offset_top = 36.0
 offset_right = 1204.0
-offset_bottom = 666.0
+offset_bottom = 684.0
 
 [node name="Content" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 16
 alignment = 1
 
 [node name="Heading" type="Label" parent="Panel/Content"]
