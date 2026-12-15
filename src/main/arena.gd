@@ -17,6 +17,9 @@ const PILLAR_EDGE_WIDTH := 4.0
 ## The walls' layer, so pillars stop actors, bolts, and darts the same way.
 const PILLAR_COLLISION_LAYER := 1
 
+const ThresholdLight := preload("res://src/main/threshold_light.gd")
+const LIFT_TIME := 0.24
+const JAMB := 8.0
 const COURT_PATH := "res://assets/art/court.png"
 const ART_SCALE := Vector2(2, 2)
 const PAVING := Rect2(0, 0, 256, 128)
@@ -47,14 +50,26 @@ var _pillar_body: StaticBody2D
 var _court: Texture2D
 var _floor_tint := Color.WHITE
 var _pointer: Sprite2D
+var _grille: Sprite2D
+var _arrival := ThresholdLight.new()
+var _lift_left := 0.0
 
 
 func _ready() -> void:
 	set_process(false)
+	add_child(_arrival)
+	_arrival.stop()
 	if ResourceLoader.exists(COURT_PATH):
 		_court = load(COURT_PATH) as Texture2D
 	if _court == null:
 		return
+	_grille = Sprite2D.new()
+	_grille.texture = _court
+	_grille.centered = false
+	_grille.region_enabled = true
+	_grille.scale = ART_SCALE
+	_grille.visible = false
+	add_child(_grille)
 	_pointer = Sprite2D.new()
 	_pointer.texture = _court
 	_pointer.region_enabled = true
@@ -65,15 +80,35 @@ func _ready() -> void:
 	set_process(exit_open)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _lift_left > 0.0:
+		_lift_left = maxf(0.0, _lift_left - delta)
+		_lift_gate()
 	# The east threshold is always within the camera's vertical range.
 	var right := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect().end
 	_pointer.visible = right.x < exit_rect.get_center().x
-	_pointer.position = Vector2(roundf(right.x) - 40.0, exit_rect.get_center().y)
+	var slide := snappedf(20.0 * _lift_left / LIFT_TIME, 2.0)
+	_pointer.position = Vector2(roundf(right.x) - 40.0 - slide, exit_rect.get_center().y)
+
+
+func _lift_gate() -> void:
+	# Slide the grille behind the lintel. Both stone ends of the open portal
+	# stay fixed, and the light shows through from the first frame.
+	var height := GATE.size.y - 2.0 * JAMB
+	var remaining := floorf(height * 0.9 * smoothstep(0.0, LIFT_TIME, _lift_left))
+	_grille.visible = remaining > 0.0
+	var start := GATE.position + Vector2(0, JAMB + height - remaining)
+	_grille.region_rect = Rect2(start, Vector2(GATE.size.x, remaining))
+	_grille.position = exit_rect.position + Vector2(0, JAMB * ART_SCALE.y)
+
+
+func light_entry(entry: Vector2) -> void:
+	_arrival.play(entry)
 
 
 ## Takes the current room's geometry from RoomCatalog; an empty ID has none.
 func apply_room(room_id: StringName) -> void:
+	_arrival.stop()
 	exit_rect = RoomCatalog.get_exit(room_id)
 	_floor_tint = FLOOR_TINT.get(room_id, Color.WHITE)
 	set_exit_open(false)
@@ -103,8 +138,15 @@ func _build_pillars(rects: Array[Rect2]) -> void:
 
 
 func set_exit_open(open: bool) -> void:
+	var lifting := open and not exit_open and exit_rect.has_area()
 	exit_open = open
 	if _pointer != null:
+		if lifting:
+			_lift_left = LIFT_TIME
+			_lift_gate()
+		elif not open:
+			_lift_left = 0.0
+			_grille.visible = false
 		_pointer.visible = false
 		set_process(open and exit_rect.has_area())
 	queue_redraw()

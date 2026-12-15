@@ -601,6 +601,7 @@ func _on_room_exit_reached() -> void:
 	_clear_loot()
 	var next_id := room_runner.get_next_room_id()
 	_enter_room(next_id, room_runner.run_seed, room_runner.index + 1)
+	room_runner.arena.light_entry(player.position)
 	party_commander.arrive(echoes, player.position)
 	for marker in focus_markers:
 		if is_instance_valid(marker):

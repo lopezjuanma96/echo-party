@@ -102,10 +102,12 @@ silhouette of the castle in the shadows along the walls. Each pillar fits its
 square collider, including the bright cap and fluted base. Draw the court
 before ground fields so a slam crossing a pillar keeps its full outline.
 
-The east gate trades its iron teeth and keyhole for sea-glass light and gold
-chevrons on clear. Repeat the chevrons at the screen edge until the threshold
-comes into view. Keep the grid, solid blocks and bar or lit exit available
-when the atlas cannot load.
+On clear, lift the iron grille and keyhole behind the east gate's lintel over
+0.24 s. Show sea-glass light at once and slide the gold chevrons toward the
+screen edge when the threshold is offscreen. The exit works from the first
+frame. On crossing, let a shaft of light close behind the party at the new
+entry over 0.28 s. Keep it below actors, fields and the HUD. The grid, blocks,
+bar or lit exit and arrival light still work without the atlas.
 
 ## Combat effects
 

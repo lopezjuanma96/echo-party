@@ -28,6 +28,12 @@ pixels. Keep these rectangles in sync with the origins in `Court.draw()`.
 The paving repeats every eight by four tiles. The walls and battlement
 shadows repeat every two tiles and rotate around the court.
 
+The gate lift reuses the 32×96 closed gate at (96, 128). Leave eight rows
+at each end for fixed stonework. The remaining 80 rows slide up over the
+open portal at (128, 128) in whole art pixels. The
+[entry light](../../src/main/threshold_light.gd) draws its own sea-glass
+bands, motes and gold chevrons, so it needs no additional texture.
+
 [Sheet](../../tools/art/sheet.gd) defines the shared palette, strokes exposed
 edges and packs frames left to right. Each character in a row paints one pixel.
 A dot skips the pixel. Layer positions are relative to the cell centre. See
