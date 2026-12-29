@@ -1,7 +1,9 @@
 extends Node2D
 
 
+const CourtEffects := preload("res://src/combat/court_effects.gd")
 const LIFETIME := 0.14
+var _id: StringName
 var thrust := false
 var time_left := LIFETIME
 var arc_radius := 72.0
@@ -14,6 +16,7 @@ func _ready() -> void:
 
 
 func configure(attack_range: float, arc_degrees: float, weapon_id: StringName) -> void:
+	_id = weapon_id
 	thrust = weapon_id == &"lance"
 	arc_radius = attack_range
 	arc_half_angle = deg_to_rad(arc_degrees / 2.0)
@@ -22,6 +25,8 @@ func configure(attack_range: float, arc_degrees: float, weapon_id: StringName) -
 
 func _process(delta: float) -> void:
 	time_left -= delta
+	if _id in [&"greatsword_whirl", &"storm_burst", &"shield"]:
+		queue_redraw()
 	modulate.a = maxf(time_left / LIFETIME, 0.0)
 	if time_left <= 0.0:
 		queue_free()
@@ -41,6 +46,9 @@ func _draw() -> void:
 		return
 	# Stamp a tapered crescent on the world grid, irrespective of aim angle.
 	draw_set_transform(Vector2.ZERO, -rotation)
+	if _id in [&"greatsword_whirl", &"storm_burst", &"shield"]:
+		CourtEffects.swing(self, _id, rotation, arc_half_angle, arc_radius, 1.0 - time_left / LIFETIME)
+		return
 	var steps := maxi(1, ceili(arc_radius * 2.0 * arc_half_angle))
 	for i in steps + 1:
 		var t := float(i) / steps

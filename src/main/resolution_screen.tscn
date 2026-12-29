@@ -85,7 +85,7 @@ size_flags_horizontal = 3
 [node name="Details" type="Button" parent="Center/Panel/Margin/Content/Strip"]
 layout_mode = 2
 size_flags_vertical = 4
-focus_mode = 0
+focus_mode = 2
 flat = true
 text = "Details [D]"
 
@@ -115,7 +115,7 @@ theme_override_constants/separation = 8
 [node name="Row1" type="Button" parent="Center/Panel/Margin/Content/Rows"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-focus_mode = 0
+focus_mode = 2
 mouse_default_cursor_shape = 2
 alignment = 0
 clip_text = true
@@ -125,7 +125,7 @@ script = ExtResource("3_card")
 [node name="Row2" type="Button" parent="Center/Panel/Margin/Content/Rows"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-focus_mode = 0
+focus_mode = 2
 mouse_default_cursor_shape = 2
 alignment = 0
 clip_text = true
@@ -135,7 +135,7 @@ script = ExtResource("3_card")
 [node name="Row3" type="Button" parent="Center/Panel/Margin/Content/Rows"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-focus_mode = 0
+focus_mode = 2
 mouse_default_cursor_shape = 2
 alignment = 0
 clip_text = true
@@ -145,7 +145,7 @@ script = ExtResource("3_card")
 [node name="Row4" type="Button" parent="Center/Panel/Margin/Content/Rows"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-focus_mode = 0
+focus_mode = 2
 mouse_default_cursor_shape = 2
 alignment = 0
 clip_text = true
@@ -155,7 +155,7 @@ script = ExtResource("3_card")
 [node name="Row5" type="Button" parent="Center/Panel/Margin/Content/Rows"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-focus_mode = 0
+focus_mode = 2
 mouse_default_cursor_shape = 2
 alignment = 0
 clip_text = true
@@ -178,7 +178,7 @@ theme_override_constants/separation = 12
 custom_minimum_size = Vector2(196, 48)
 layout_mode = 2
 size_flags_vertical = 4
-focus_mode = 0
+focus_mode = 2
 text = "Return to title [T]"
 
 [node name="DiscardBox" type="VBoxContainer" parent="Center/Panel/Margin/Content/Buttons"]
@@ -189,7 +189,7 @@ theme_override_constants/separation = 2
 [node name="Discard" type="Button" parent="Center/Panel/Margin/Content/Buttons/DiscardBox"]
 custom_minimum_size = Vector2(500, 48)
 layout_mode = 2
-focus_mode = 0
+focus_mode = 2
 text = "Discard [X]"
 
 [node name="DiscardNote" type="Label" parent="Center/Panel/Margin/Content/Buttons/DiscardBox"]
@@ -202,7 +202,7 @@ visible = false
 custom_minimum_size = Vector2(258, 48)
 layout_mode = 2
 size_flags_vertical = 4
-focus_mode = 0
+focus_mode = 2
 theme_type_variation = &"DangerButton"
 text = "Confirm loss [Enter]"
 
@@ -214,12 +214,12 @@ size_flags_horizontal = 3
 custom_minimum_size = Vector2(150, 48)
 layout_mode = 2
 size_flags_vertical = 4
-focus_mode = 0
+focus_mode = 2
 text = "Cancel [Esc]"
 
 [node name="Start" type="Button" parent="Center/Panel/Margin/Content/Buttons"]
 custom_minimum_size = Vector2(224, 48)
 layout_mode = 2
 size_flags_vertical = 4
-focus_mode = 0
+focus_mode = 2
 text = "Start run [Enter]"

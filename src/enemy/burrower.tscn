@@ -1,0 +1,35 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/enemy/burrower.gd" id="1_burrower"]
+[ext_resource type="Script" path="res://src/enemy/telegraph.gd" id="2_telegraph"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_burrower"]
+radius = 20.0
+
+[node name="Burrower" type="CharacterBody2D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_burrower")
+enemy_id = &"burrower"
+enemy_name = "Burrower"
+move_speed = 95.0
+contact_damage = 0.0
+max_health = 160.0
+experience_reward = 75
+
+[node name="Telegraph" type="Node2D" parent="."]
+script = ExtResource("2_telegraph")
+
+[node name="Body" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(26, 0, 22.5, 7, 13, 12, 0, 14, -13, 12, -22.5, 7, -26, 0, -22.5, -7, -13, -12, 0, -14, 13, -12, 22.5, -7)
+color = Color(0.478431, 0.360784, 0.227451, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_burrower")
+
+[node name="ContactArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactArea"]
+shape = SubResource("CircleShape2D_burrower")

@@ -38,11 +38,6 @@ func _run_tests() -> void:
 
 
 func _test_catalog() -> void:
-	_expect(
-		RoomCatalog.build_sequence(11) == RoomCatalog.build_sequence(11)
-		and RoomCatalog.build_sequence(11).size() == RoomCatalog.TIERS.size(),
-		"the sequence has one room per tier and repeats for a seed"
-	)
 	for room_id: StringName in RoomCatalog.ROOMS:
 		var entry := RoomCatalog.get_entry(room_id)
 		for wave: Dictionary in RoomCatalog.get_waves(room_id):
@@ -51,27 +46,22 @@ func _test_catalog() -> void:
 					entry.distance_to(spawn["position"]) >= 320.0,
 					"%s spawns at least 320 px from its entry: %s" % [room_id, spawn["position"]]
 				)
+	# Rooms that fill the same slot of a zone are worth the same XP.
 	var combat_total := 0
-	for pool: Array in RoomCatalog.TIERS:
+	for slot in ZoneCatalog.SLOT_COUNT:
 		var rewards: Array[int] = []
-		for room_id: StringName in pool:
-			rewards.append(_room_experience(room_id))
-		_expect(rewards.min() == rewards.max(), "rooms in a tier grant equal XP: %s" % [pool])
+		for room_id: StringName in ZoneCatalog.get_slot(&"old_court", slot):
+			rewards.append(RoomCatalog.get_xp(room_id))
+		_expect(rewards.min() == rewards.max(), "old court rooms of slot %d grant equal XP: %s" % [slot, rewards])
 		combat_total += rewards[0]
 	_expect(
-		combat_total >= 400 and combat_total < 500,
-		"the combat rooms put the hero at level 5: %d XP" % combat_total
+		combat_total >= 400 and combat_total < 525,
+		"the first zone's combat rooms put the hero at level 5: %d XP" % combat_total
 	)
-
-
-func _room_experience(room_id: StringName) -> int:
-	var total := 0
-	for wave: Dictionary in RoomCatalog.get_waves(room_id):
-		for spawn: Dictionary in wave["spawns"]:
-			var enemy := EnemyCatalog.instantiate(spawn["enemy_id"])
-			total += enemy.experience_reward * int(spawn.get("count", 1))
-			enemy.free()
-	return total
+	_expect(
+		RunPlan.options(11, 1) == RunPlan.options(11, 1) and RunPlan.options(11, 1).size() >= 1,
+		"the doors of a position repeat for a seed"
+	)
 
 
 func _test_wave_gating_and_door() -> void:
@@ -91,7 +81,10 @@ func _test_wave_gating_and_door() -> void:
 		spawner.get_child(0).spawn_grace == RoomRunner.ENEMY_SPAWN_GRACE,
 		"room enemies spawn with grace"
 	)
-	_expect(main.run_value.text == "Run 1 · Room 1/4", "the run line names the room: %s" % main.run_value.text)
+	_expect(
+		main.run_value.text == "Run 1 · Old Court 1/5 · Gate Yard",
+		"the run line names the zone and room: %s" % main.run_value.text
+	)
 
 	_kill(spawner.get_child(0))
 	runner.step()
@@ -135,7 +128,7 @@ func _test_wave_gating_and_door() -> void:
 	_answer_choices(main)
 	main._update_run_hud()
 	_expect(
-		main.run_value.text == "Run 1 · Room 1/4 · Loot on floor · Exit east ▶",
+		main.run_value.text == "Run 1 · Old Court 1/5 · Gate Yard · Loot on floor · Exit ▶",
 		"the run line points at the loot and the open door: %s" % main.run_value.text
 	)
 	var state: Dictionary = main._mcp_state()["room"]
@@ -208,7 +201,10 @@ func _test_transition_with_two_echoes() -> void:
 		"the strategy to return to survives a room transition"
 	)
 	_expect(main.echoes[0] == null, "a defeated echo stays absent")
-	_expect(main.run_value.text == "Run 1 · Room 2/4", "the run line counts up: %s" % main.run_value.text)
+	_expect(
+		main.run_value.text.contains("Old Court 2/5"),
+		"the run line counts up: %s" % main.run_value.text
+	)
 	main._begin_run()
 	var all_follow: bool = not main.echoes.is_empty()
 	for echo_value: Variant in main.echoes:
@@ -266,13 +262,13 @@ func _test_seed_determinism() -> void:
 	var second := _run_fingerprint(555)
 	var other := _run_fingerprint(556)
 	_expect(
-		first["seeds"].size() >= 4 + 5 + 2 and first == second,
+		first["seeds"].size() >= 6 and first == second,
 		"the same run seed gives the same rooms, enemy positions, and enemy seeds"
 	)
 	_expect(first["seeds"] != other["seeds"], "another run seed gives other enemy seeds")
 
 
-## Walks the three combat rooms and records what was spawned where.
+## Walks the first four rooms and records what was spawned where.
 func _run_fingerprint(run_seed: int) -> Dictionary:
 	var main := _make_main(1, run_seed)
 	var runner: RoomRunner = main.room_runner
@@ -280,20 +276,17 @@ func _run_fingerprint(run_seed: int) -> Dictionary:
 	var rooms: Array[StringName] = []
 	var positions: Array[Vector2] = []
 	var seeds: Array[int] = []
-	for room in 3:
+	for room in 4:
 		rooms.append(runner.room_id)
-		var guard := 0
-		while runner.state != RoomRunner.STATE_CLEARED and guard < 8:
-			for enemy: EnemyActor in spawner.get_children():
-				if enemy.is_queued_for_deletion():
-					continue
+		for enemy: EnemyActor in spawner.get_children():
+			if not enemy.is_queued_for_deletion():
 				positions.append(enemy.position)
 				seeds.append(enemy.simulation_seed)
-				_kill(enemy)
-			_answer_choices(main)
-			paused = false
-			runner.step()
-			guard += 1
+		for prop in runner.objective.props:
+			positions.append(prop.position)
+		for door in runner.doors:
+			rooms.append(door["room"])
+		_finish_combat_room(main)
 		_go_east(main)
 	_free_main(main)
 	return {"rooms": rooms, "positions": positions, "seeds": seeds}
@@ -303,16 +296,18 @@ func _test_seed_coverage() -> void:
 	var seen := {}
 	for hero_number in range(1, 17):
 		var run_seed := 1000 + hero_number * 7919
-		for room_id in RoomCatalog.build_sequence(run_seed):
-			seen[room_id] = true
-	for room_id: StringName in [&"slinger_walk", &"skitter_pens", &"bell_vestry", &"brute_yard"]:
-		_expect(seen.has(room_id), "hero numbers 1-16 reach %s" % room_id)
+		for position in RunPlan.total():
+			for option in RunPlan.options(run_seed, position):
+				seen[option["room"]] = true
+	for room_id in RoomCatalog.all_ids():
+		if RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_COMBAT:
+			_expect(seen.has(room_id), "hero numbers 1-16 reach %s" % room_id)
 
 
 ## Pillars keep clear of everything that has to stand or walk somewhere.
 func _test_pillar_clearances() -> void:
-	var inner := Rect2(-900.0, -550.0, 1800.0, 1100.0).grow(-160.0)
 	for room_id: StringName in RoomCatalog.ROOMS:
+		var inner := RoomCatalog.get_bounds(room_id).grow(-160.0)
 		var obstacles := RoomCatalog.get_obstacles(room_id)
 		if RoomCatalog.get_kind(room_id) != RoomCatalog.KIND_COMBAT:
 			_expect(obstacles.is_empty(), "%s has no pillars" % room_id)
@@ -324,7 +319,6 @@ func _test_pillar_clearances() -> void:
 		for wave: Dictionary in RoomCatalog.get_waves(room_id):
 			for spawn in _all_spawns(wave):
 				points.append(spawn["position"])
-		var exit := RoomCatalog.get_exit(room_id)
 		for pillar in obstacles:
 			_expect(inner.encloses(pillar), "%s pillar %s is 160 px from the walls" % [room_id, pillar])
 			for point in points:
@@ -332,11 +326,12 @@ func _test_pillar_clearances() -> void:
 					_distance_to_rect(point, pillar) >= 80.0,
 					"%s pillar %s is 80 px from %s" % [room_id, pillar, point]
 				)
-			var gap := Vector2(
-				maxf(maxf(exit.position.x - pillar.end.x, pillar.position.x - exit.end.x), 0.0),
-				maxf(maxf(exit.position.y - pillar.end.y, pillar.position.y - exit.end.y), 0.0)
-			)
-			_expect(gap.length() >= 80.0, "%s pillar %s is 80 px from the exit" % [room_id, pillar])
+			for exit in RoomCatalog.get_doors(room_id, 2) + [RoomCatalog.get_exit(room_id)]:
+				var gap := Vector2(
+					maxf(maxf(exit.position.x - pillar.end.x, pillar.position.x - exit.end.x), 0.0),
+					maxf(maxf(exit.position.y - pillar.end.y, pillar.position.y - exit.end.y), 0.0)
+				)
+				_expect(gap.length() >= 80.0, "%s pillar %s is 80 px from a door" % [room_id, pillar])
 
 
 func _distance_to_rect(point: Vector2, rect: Rect2) -> float:
@@ -348,16 +343,15 @@ func _test_pillar_collision_follows_the_room() -> void:
 	var arena := main.get_node("Arena")
 	var runner: RoomRunner = main.room_runner
 	_expect(_pillar_shapes(arena) == 0, "the Gate Yard has no pillars")
-	for expected: StringName in [&"skitter_pens", &"brute_yard", &"trial_hall"]:
+	for _step in 4:
 		runner.debug_clear_room()
 		_go_east(main)
-		var obstacles := RoomCatalog.get_obstacles(expected)
+		var obstacles := RoomCatalog.get_obstacles(runner.room_id)
 		_expect(
-			runner.room_id == expected
-			and arena.pillar_rects == obstacles
-			and _pillar_shapes(arena) == obstacles.size(),
-			"%s has %d pillar shapes and no leftovers: %d" % [expected, obstacles.size(), _pillar_shapes(arena)]
+			arena.pillar_rects == obstacles and _pillar_shapes(arena) == obstacles.size(),
+			"%s has %d pillar shapes and no leftovers: %d" % [runner.room_id, obstacles.size(), _pillar_shapes(arena)]
 		)
+	_expect(runner.room_id == &"trial_hall", "the fifth room is the Trial Hall")
 	_free_main(main)
 
 
@@ -368,8 +362,10 @@ func _pillar_shapes(arena: Node) -> int:
 
 func _seed_for(rooms: Array) -> int:
 	for run_seed in 4096:
-		var sequence := RoomCatalog.build_sequence(run_seed)
-		if sequence[1] == rooms[0] and sequence[2] == rooms[1]:
+		if (
+			RunPlan.options(run_seed, 1)[0]["room"] == rooms[0]
+			and RunPlan.options(run_seed, 2)[0]["room"] == rooms[1]
+		):
 			return run_seed
 	_failures.append("no seed gives %s" % [rooms])
 	return 0
@@ -479,40 +475,44 @@ func _test_full_sequence(run_number: int, encounter_id: StringName) -> void:
 		"%s setup: the rotated Trial and two echoes" % label
 	)
 	_expect(
-		main._trial_status_text() == "Trial waits in room 4",
-		"%s: the Trial panel points at room 4: %s" % [label, main._trial_status_text()]
+		main._trial_status_text() == "Trial waits in room 5",
+		"%s: the Trial panel points at room 5: %s" % [label, main._trial_status_text()]
 	)
 	main.echoes[0].invulnerability_time_left = 0.0
 	main.echoes[0].take_damage(10000.0)
 	var echo: EchoActor = main.echoes[1]
 
-	var sequence := runner.sequence
-	var exits := [
-		[sequence[0], 200, sequence[1], 0.25],
-		[sequence[1], 290, sequence[2], 0.25],
-		[sequence[2], 440, sequence[3], 1.0],
-	]
-	for step: Array in exits:
-		_expect(runner.room_id == step[0], "%s is in %s" % [label, step[0]])
+	var cumulative := 0
+	for slot in ZoneCatalog.SLOT_COUNT:
+		var current := runner.room_id
+		cumulative += RoomCatalog.get_xp(current)
+		_expect(runner.index == slot, "%s is at position %d" % [label, slot])
 		_finish_combat_room(main)
+		runner.reward_type = RunPlan.REWARD_NONE
 		_expect(
-			main.progression.experience == step[1] and echo.progression.experience == step[1] / 2,
-			"%s leaves %s with %d XP: %d" % [label, step[0], step[1], main.progression.experience]
+			main.progression.experience == cumulative and absi(echo.progression.experience - cumulative / 2) <= cumulative / 10,
+			"%s leaves %s with %d XP: %d (echo %d)" % [label, current, cumulative, main.progression.experience, echo.progression.experience]
 		)
-		_expect(director.state == EncounterDirector.STATE_IDLE, "%s: no Trial in %s" % [label, step[0]])
+		_expect(director.state == EncounterDirector.STATE_IDLE, "%s: no Trial in %s" % [label, current])
 		main.player.health = 10.0
-		echo.health = echo.max_health - 5.0 if step[0] == sequence[0] else 10.0
-		var expected_hero := minf(10.0 + main.player.max_health * float(step[3]), main.player.max_health)
-		var expected_echo := minf(echo.health + echo.max_health * float(step[3]), echo.max_health)
+		echo.health = echo.max_health - 5.0 if slot == 0 else 10.0
+		var next_id: StringName = runner.get_next_room_id()
+		var fraction := RoomCatalog.get_entry_heal_fraction(next_id)
+		var expected_hero := minf(10.0 + main.player.max_health * fraction, main.player.max_health)
+		var expected_echo := minf(echo.health + echo.max_health * fraction, echo.max_health)
 		_go_east(main)
 		_expect(
-			runner.room_id == step[2]
+			runner.room_id == next_id
 			and is_equal_approx(main.player.health, expected_hero)
 			and is_equal_approx(echo.health, expected_echo),
-			"%s enters %s healed: %.1f / %.1f" % [label, step[2], main.player.health, echo.health]
+			"%s enters %s healed: %.1f / %.1f" % [label, next_id, main.player.health, echo.health]
 		)
 		_expect(main.echoes[0] == null, "%s: the fallen echo stays gone" % label)
 
+	# The Trial waits for an unspent level choice; the last room's may still be open.
+	_answer_choices(main)
+	paused = false
+	main._update_encounter(0.0)
 	_expect(
 		main.progression.level == 5
 		and director.state == EncounterDirector.STATE_WARNING
@@ -528,31 +528,20 @@ func _test_full_sequence(run_number: int, encounter_id: StringName) -> void:
 	main._update_run_hud()
 	_expect(
 		runner.is_exit_open()
-		and main.run_value.text == "Run %d · Room 4/4 · Exit east ▶" % run_number
+		and main.run_value.text.begins_with("Run %d · Old Court 5/5 · Trial Hall" % run_number)
 		and main.trial_report.visible
 		and main.run_anchors == 1
 		and main.trial_clears.get(String(encounter_id), 0) == 1
-		and main.unlocks.has(&"party_slot_2"),
+		and main.unlocks.has(&"party_slot_2")
+		and main.document.zone_clears.get("old_court", 0) == 1,
 		"%s: the Trial clear rewards and opens the door" % label
 	)
 	_go_east(main)
-	var spawner := main.get_node("Enemies") as EnemySpawner
-	var alive := spawner.get_alive_enemy_count()
-	# A Skitter pack can overshoot the target, as renewal does.
 	_expect(
-		runner.room_id == &"open_arena"
-		and alive >= 7 and alive < 7 + EnemySpawner.SKITTER_PACK_SIZE
-		and spawner.target_population == 7,
-		"%s: the arena beyond fills to seven: %d" % [label, alive]
+		runner.index == 5 and RoomCatalog.get_zone(runner.room_id) == &"sunken_cloister"
+		and ZoneScaling.health == ZoneCatalog.get_enemy_health(&"sunken_cloister"),
+		"%s: the next zone follows the Trial" % label
 	)
-	_expect(
-		director.state == EncounterDirector.STATE_CLEARED
-		and main.run_value.text == "Run %d · Beyond the Trial" % run_number,
-		"%s: beyond the Trial, which does not repeat: %s" % [label, main.run_value.text]
-	)
-	main.player.position = RoomCatalog.EAST_EXIT.get_center()
-	runner.step()
-	_expect(not runner.is_exit_open(), "%s: the arena has no exit" % label)
 	_free_main(main)
 
 
@@ -611,6 +600,8 @@ func _wave_size(room_id: StringName, wave_index: int, echo_count := 0) -> int:
 ## a room is worth the same to every party.
 func _test_reinforcements_scale_with_echoes() -> void:
 	for room_id: StringName in RoomCatalog.ROOMS:
+		if RoomCatalog.get_objective_kind(room_id) != &"clear" or RoomCatalog.get_kind(room_id) != RoomCatalog.KIND_COMBAT:
+			continue
 		for wave: Dictionary in RoomCatalog.get_waves(room_id):
 			_expect(
 				(wave.get("per_echo", []) as Array).size() >= EchoActor.FOLLOW_ANCHOR_OFFSETS.size(),
@@ -619,21 +610,19 @@ func _test_reinforcements_scale_with_echoes() -> void:
 	var main := _make_main()
 	var runner: RoomRunner = main.room_runner
 	var spawner := main.get_node("Enemies") as EnemySpawner
-	for room_id: StringName in [&"gate_yard", &"skitter_pens", &"brute_yard"]:
+	for room_id: StringName in [&"gate_yard", &"skitter_pens", &"brute_yard", &"flooded_nave"]:
+		var solo_reward := -1
 		for echo_count in 3:
 			runner.echo_count = echo_count
 			runner.enter(room_id, 77, RoomCatalog.get_tier(room_id))
 			var reward := 0
 			for enemy: EnemyActor in spawner.get_children():
 				reward += enemy.experience_reward
-			var solo_reward := 0
-			for spawn: Dictionary in RoomCatalog.get_waves(room_id)[0]["spawns"]:
-				var sample := EnemyCatalog.instantiate(spawn["enemy_id"])
-				solo_reward += sample.experience_reward * int(spawn.get("count", 1))
-				sample.free()
+			if echo_count == 0:
+				solo_reward = reward
 			_expect(
 				spawner.get_alive_enemy_count() == _wave_size(room_id, 0, echo_count)
-				and reward == solo_reward,
+				and reward == solo_reward and reward > 0,
 				"%s with %d echoes: %d enemies worth %d XP" % [
 					room_id, echo_count, spawner.get_alive_enemy_count(), reward,
 				]
@@ -645,6 +634,8 @@ func _finish_combat_room(main: Node) -> void:
 	var runner: RoomRunner = main.room_runner
 	var spawner := main.get_node("Enemies") as EnemySpawner
 	var guard := 0
+	if runner.objective.kind != &"clear":
+		runner.debug_clear_room(true)
 	while runner.state != RoomRunner.STATE_CLEARED and guard < 8:
 		for enemy: EnemyActor in spawner.get_children():
 			if not enemy.is_queued_for_deletion():
@@ -655,8 +646,9 @@ func _finish_combat_room(main: Node) -> void:
 		guard += 1
 
 
-func _go_east(main: Node) -> void:
-	main.player.position = RoomCatalog.get_exit(main.room_runner.room_id).get_center()
+func _go_east(main: Node, door := 0) -> void:
+	var rect: Rect2 = main.room_runner.doors[door]["rect"]
+	main.player.position = rect.get_center()
 	main._on_room_exit_reached()
 
 

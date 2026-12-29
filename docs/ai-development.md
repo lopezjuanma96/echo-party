@@ -88,6 +88,13 @@ Notes:
   2. The coordinator collects each slice as a binary patch, applies it to the
      main checkout with `git apply --3way`, resolves conflicts, and unstages.
   3. All suites run after every merge, before the next one.
+- With many slices at once (seven in M5), three things paid off: a foundation slice first
+  that fixes shared names and data shapes; a "hooks in shared files" list in every
+  child's report; and connecting art as a separate step after the rules merged. Numbers
+  tuned against stand-ins are worthless once the real content lands, so plan a balance
+  pass after the merge.
+- `/tmp` here is memory. Copy the project to a scratch folder for long matrix runs, so
+  edits do not change a run halfway, and delete films after viewing them.
 - A test script can exit with 0 after a runtime `SCRIPT ERROR`. Search the
   output for `SCRIPT ERROR` and `Parse Error` as well as checking the exit
   code.

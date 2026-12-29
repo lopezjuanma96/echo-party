@@ -2,12 +2,15 @@ class_name SaveDocument
 extends RefCounted
 
 
-const CURRENT_VERSION := 2
+const CURRENT_VERSION := 3
 const TOP_LEVEL_KEYS := [
 	"version",
 	"next_hero_number",
 	"unlocks",
 	"trial_clears",
+	"zone_clears",
+	"owned_equipment",
+	"hero_equipment",
 	"roster",
 	"memorial",
 	"pending",
@@ -16,6 +19,12 @@ const TOP_LEVEL_KEYS := [
 var next_hero_number := 1
 var unlocks: Array[StringName] = []
 var trial_clears: Dictionary = {}
+## Times each zone was cleared, by zone ID.
+var zone_clears: Dictionary = {}
+## Equipment unlocked for the whole party, in catalog order.
+var owned_equipment: Array[StringName] = EquipmentCatalog.starter_ids()
+## What the next hero (or the one now running) wears.
+var hero_equipment := HeroEquipment.new()
 var roster: Roster
 var pending := false
 var pending_anchors := 0
@@ -45,6 +54,11 @@ func to_dict() -> Dictionary:
 		"next_hero_number": next_hero_number,
 		"unlocks": unlock_data,
 		"trial_clears": trial_clears.duplicate(true),
+		"zone_clears": zone_clears.duplicate(true),
+		"owned_equipment": EquipmentCatalog.all_ids().filter(
+			func(id: StringName) -> bool: return owned_equipment.has(id)
+		).map(func(id: StringName) -> String: return String(id)),
+		"hero_equipment": hero_equipment.to_dict(),
 		"roster": roster_data["party"],
 		"memorial": roster_data["memorial"],
 		"pending": pending_data,
@@ -80,15 +94,21 @@ static func from_dict(data: Variant) -> SaveDocument:
 		if seen_unlocks.has(unlock_id):
 			canonical_unlocks.append(unlock_id)
 
-	if not dictionary["trial_clears"] is Dictionary:
+	var normalized_clears: Variant = _parse_counts(dictionary["trial_clears"], EncounterCatalog.has_encounter)
+	var normalized_zones: Variant = _parse_counts(dictionary["zone_clears"], ZoneCatalog.has_zone)
+	if normalized_clears == null or normalized_zones == null:
 		return null
-	var normalized_clears: Dictionary = {}
-	for key: Variant in dictionary["trial_clears"]:
-		if not key is String or not EncounterCatalog.has_encounter(StringName(key)):
+
+	if not dictionary["owned_equipment"] is Array:
+		return null
+	var owned: Array[StringName] = []
+	for value: Variant in dictionary["owned_equipment"]:
+		if not value is String or not EquipmentCatalog.has_item(StringName(value)) or owned.has(StringName(value)):
 			return null
-		if not _is_nonnegative_integer(dictionary["trial_clears"][key]):
-			return null
-		normalized_clears[key] = int(dictionary["trial_clears"][key])
+		owned.append(StringName(value))
+	var worn := HeroEquipment.from_dict(dictionary["hero_equipment"])
+	if worn == null:
+		return null
 
 	var is_pending := dictionary["pending"] != null
 	var candidate_data: Variant = null
@@ -125,10 +145,25 @@ static func from_dict(data: Variant) -> SaveDocument:
 	document.next_hero_number = counter
 	document.unlocks = canonical_unlocks
 	document.trial_clears = normalized_clears
+	document.zone_clears = normalized_zones
+	document.owned_equipment = owned
+	document.hero_equipment = worn
 	document.roster = parsed_roster
 	document.pending = is_pending
 	document.pending_anchors = anchors
 	return document
+
+
+## {id: count} with every ID known and every count whole, or null.
+static func _parse_counts(value: Variant, is_known: Callable) -> Variant:
+	if not value is Dictionary:
+		return null
+	var counts := {}
+	for key: Variant in value:
+		if not key is String or not is_known.call(StringName(key)) or not _is_nonnegative_integer(value[key]):
+			return null
+		counts[key] = int(value[key])
+	return counts
 
 
 static func _counter_exceeds_records(counter: int, parsed_roster: Roster) -> bool:

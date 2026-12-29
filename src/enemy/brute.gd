@@ -91,9 +91,7 @@ func _chase_target() -> void:
 	velocity = Vector2.ZERO
 	if not is_instance_valid(target):
 		return
-	var to_target := target.global_position - global_position
-	if not to_target.is_zero_approx():
-		velocity = to_target.normalized() * move_speed
+	velocity = EnemyChase.velocity(self, target, move_speed)
 
 
 func get_threat() -> Dictionary:

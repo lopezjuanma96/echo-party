@@ -91,14 +91,18 @@ func _tick_kite() -> void:
 	velocity = Vector2.ZERO
 	if not is_instance_valid(target):
 		return
-	if cast_cooldown_left <= 0.0:
+	var in_view := EnemyTargeting.in_hero_view(self)
+	if cast_cooldown_left <= 0.0 and in_view:
 		_start_cast()
 		return
 	var to_target := target.global_position - global_position
 	var distance := to_target.length()
 	if to_target.is_zero_approx():
 		return
-	if distance < flee_distance:
+	if not in_view:
+		# Off screen it keeps closing in until the player could see it.
+		velocity = to_target.normalized() * move_speed
+	elif distance < flee_distance:
 		velocity = -to_target.normalized() * move_speed
 	elif distance > keep_distance:
 		velocity = to_target.normalized() * move_speed

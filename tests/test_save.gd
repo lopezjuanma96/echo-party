@@ -67,7 +67,7 @@ func _test_top_level_rejections() -> void:
 	var extra := _valid_dict()
 	extra["settings"] = {}
 	_expect(SaveDocument.from_dict(extra) == null, "extra top-level key is rejected")
-	for version: Variant in [0, 1, 3, 1.5, "2"]:
+	for version: Variant in [0, 1, 2, 4, 1.5, "3"]:
 		var wrong := _valid_dict()
 		wrong["version"] = version
 		_expect(SaveDocument.from_dict(wrong) == null, "invalid current version %s is rejected" % version)
@@ -164,18 +164,18 @@ func _test_migration_chain() -> void:
 	_expect(result["status"] == &"migrated" and result["from_version"] == 1, "fake v1-to-v2 migration reports its origin")
 	_expect(result["data"]["version"] == 2 and result["data"]["migrated_marker"] == "v2", "migration step runs and advances the version")
 	_expect(SaveMigrations.migrate_with({}, 2, {"version": 1})["status"] == &"invalid", "missing migration step is invalid")
-	_expect(SaveMigrations.migrate({"version": 2.0})["status"] == &"ok", "current whole-float version needs no migration")
+	_expect(SaveMigrations.migrate({"version": 3.0})["status"] == &"ok", "current whole-float version needs no migration")
 	_expect(SaveMigrations.migrate({"version": 0})["status"] == &"invalid", "version zero is invalid")
 	_expect(SaveMigrations.migrate({"version": 999})["status"] == &"too_new", "future version is too new")
 
 
 func _test_golden_fixture() -> void:
-	var path := "res://tests/fixtures/save_v2.json"
+	var path := "res://tests/fixtures/save_v3.json"
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var text := bytes.get_string_from_utf8()
 	var parsed: Variant = JSON.parse_string(text)
 	var document := SaveDocument.from_dict(parsed)
-	_expect(document != null, "golden v2 fixture loads")
+	_expect(document != null, "golden v3 fixture loads")
 	if document != null:
 		var encoded := JSON.stringify(document.to_dict(), "\t", true)
 		_expect(encoded.to_utf8_buffer() == bytes, "golden fixture round-trips byte-for-byte")
@@ -186,15 +186,15 @@ func _test_golden_fixture() -> void:
 ## levels 1 to 5, where the new curve agrees, so migrating changes only the version.
 func _test_v1_fixture_migrates_unchanged() -> void:
 	var v1_text := FileAccess.get_file_as_string("res://tests/fixtures/save_v1.json")
-	var v2_text := FileAccess.get_file_as_string("res://tests/fixtures/save_v2.json")
+	var v3_text := FileAccess.get_file_as_string("res://tests/fixtures/save_v3.json")
 	var migration := SaveMigrations.migrate(JSON.parse_string(v1_text))
 	_expect(migration["status"] == &"migrated" and migration["from_version"] == 1, "the v1 fixture reports a migration")
 	var document := SaveDocument.from_dict(migration["data"])
-	_expect(document != null, "the migrated v1 fixture is a valid v2 document")
+	_expect(document != null, "the migrated v1 fixture is a valid v3 document")
 	if document != null:
 		_expect(
-			JSON.stringify(document.to_dict(), "\t", true) == v2_text,
-			"a v1 save with records up to level 5 becomes the v2 golden fixture exactly"
+			JSON.stringify(document.to_dict(), "\t", true) == v3_text,
+			"a v1 save with records up to level 5 becomes the v3 golden fixture exactly"
 		)
 
 
@@ -267,7 +267,7 @@ func _test_store_migrates_and_keeps_old_file() -> void:
 	_expect(FileAccess.get_file_as_string(path) == v1_text, "loading alone does not rewrite the save")
 	_expect(store.save_document(loaded["document"]), "the next save succeeds")
 	var reloaded := SaveStore.new(path).load_document()
-	_expect(reloaded["status"] == &"ok", "after a save the file is a plain v2 document")
+	_expect(reloaded["status"] == &"ok", "after a save the file is a plain v3 document")
 	_expect(FileAccess.get_file_as_string(path + ".v1") == v1_text, "the kept copy survives later saves")
 	_cleanup(path)
 	DirAccess.remove_absolute(path + ".v1")
@@ -288,6 +288,7 @@ func _v1_record_dict(number: int, level: int, into_level: int) -> Dictionary:
 			)
 	var progression_data := progression.to_dict()
 	progression_data["experience"] = (level - 1) * 100 + into_level
+	progression_data.erase("skills")
 	return {
 		"runtime_id": "hero-%d" % number,
 		"display_name": "Hero %d" % number,
@@ -376,6 +377,9 @@ func _valid_dict() -> Dictionary:
 		"next_hero_number": 5,
 		"unlocks": ["party_slot_2"],
 		"trial_clears": {"bell_court": 2},
+		"zone_clears": {"old_court": 1},
+		"owned_equipment": ["iron_helm", "sword_lance"],
+		"hero_equipment": HeroEquipment.new().to_dict(),
 		"roster": [_record(3, &"vanguard", 4).to_dict()],
 		"memorial": [_record(2, &"mender", 3).to_dict()],
 		"pending": {"candidate": _record(4, &"arcanist", 5).to_dict(), "anchors": 1},

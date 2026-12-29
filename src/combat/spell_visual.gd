@@ -3,6 +3,7 @@ extends Node2D
 ## Presentation only. Positions passed by the spell system are in world space.
 
 const HealPulse := preload("res://src/combat/heal_pulse_effect.gd")
+const CourtEffects := preload("res://src/combat/court_effects.gd")
 const GRID := Vector2(2, 2)
 const MINT := Color("5bd98a")
 const GOLD := Color("ffe376")
@@ -10,6 +11,7 @@ const BLUE := Color("71b9ff")
 const VIOLET := Color("c9a1ff")
 const IMPACT_SECONDS := 0.26
 
+var _path := PackedVector2Array()
 var _id: StringName
 var _radius: float
 var _duration: float
@@ -43,6 +45,16 @@ static func spawn(
 	return fx
 
 
+## Snapshot the resolved chain. No target selection or tracking during the flash.
+static func chain(parent: Node, points: PackedVector2Array, duration := 0.22) -> SpellVisual:
+	if points.size() < 2:
+		return null
+	var fx := spawn(parent, &"chain_spark", points[0], 0, duration)
+	for point in points:
+		fx._path.append(point - points[0])
+	return fx
+
+
 func set_progress(p: float) -> void:
 	_progress = clampf(p, 0.0, 1.0)
 	queue_redraw()
@@ -68,6 +80,17 @@ func _draw() -> void:
 		return
 	var p := _elapsed / _duration
 	match _id:
+		&"chain_spark":
+			modulate.a = minf(1.0, (1.0 - p) * 3)
+			for i in range(1, _path.size()):
+				CourtEffects.spark(self, _path[i - 1], _path[i], int(p * 5))
+			if _path.is_empty():
+				CourtIcon.draw_spell(self, _id, Vector2.ZERO, 2)
+		&"challenge", &"bell_breaker", &"ember_wall", &"blessing", &"still_air", &"bell_toll", &"censer_smoke":
+			modulate.a = minf(1.0, (1.0 - p) * 8)
+			if _radius > 4:
+				_rim(PixelFX.SEA, Color("174964"))
+			CourtEffects.field(self, _id, _radius, _elapsed, p)
 		&"sanctuary":
 			_sanctuary(p)
 		&"guard":
@@ -80,6 +103,8 @@ func _draw() -> void:
 			_meteor(_progress if _progress >= 0.0 else p)
 		&"meteor_impact":
 			_impact(p)
+		&"still_air_stop":
+			_still_air_stop(p)
 
 
 func _rim(color: Color, shadow: Color) -> void:
@@ -200,6 +225,13 @@ func _impact(p: float) -> void:
 		var axis := Vector2.from_angle(i * PI / 4)
 		_glint(axis * front, PixelFX.LIGHT, 10 if i % 2 else 6)
 		_chip(axis.rotated(PI / 8) * front * 0.8, VIOLET)
+
+
+func _still_air_stop(p: float) -> void:
+	modulate.a = 1.0 - p
+	PixelFX.ring(self, 6 + 16 * p, 4, PixelFX.INK)
+	PixelFX.ring(self, 6 + 16 * p, 2, Color.WHITE)
+	_glint(Vector2.ZERO, Color("b8dcff"), 8)
 
 
 func _chip(point: Vector2, color: Color) -> void:

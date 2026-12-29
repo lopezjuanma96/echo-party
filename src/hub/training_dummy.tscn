@@ -1,0 +1,39 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/hub/training_dummy.gd" id="1_dummy"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_dummy"]
+radius = 26.0
+
+[node name="TrainingDummy" type="CharacterBody2D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_dummy")
+enemy_id = &"training_dummy"
+enemy_name = "Training Dummy"
+move_speed = 0.0
+contact_damage = 0.0
+max_health = 1000000.0
+experience_reward = 0
+
+[node name="Body" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-8, -34, 8, -34, 10, 30, -10, 30)
+color = Color(0.72, 0.56, 0.36, 1)
+
+[node name="Arms" type="Polygon2D" parent="Body"]
+polygon = PackedVector2Array(-28, -18, 28, -18, 28, -8, -28, -8)
+color = Color(0.62, 0.46, 0.28, 1)
+
+[node name="Head" type="Polygon2D" parent="Body"]
+polygon = PackedVector2Array(-12, -52, 12, -52, 12, -32, -12, -32)
+color = Color(0.82, 0.66, 0.44, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_dummy")
+
+[node name="ContactArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactArea"]
+shape = SubResource("CircleShape2D_dummy")

@@ -25,6 +25,8 @@ const CAPTURE_DIR := "user://playtest_captures"
 ## checks so incidental kills cannot open the level-up modal mid-test.
 @export var enemy_population := -1
 @export var debug_enemies: Array[StringName] = []
+## Elite modifier for the debug enemy at the same index (empty or short: none).
+@export var debug_modifiers: Array[StringName] = []
 ## Exact experience granted through `Main.debug_grant_experience` after setup
 ## (hero and every living echo, no echo rate or fade), then opens the level-up
 ## panel so level-up and extension choices are on screen immediately.
@@ -164,18 +166,22 @@ func _set_enemy_population(spawner: EnemySpawner, population: int) -> void:
 func _spawn_debug_enemies(spawner: EnemySpawner) -> Node2D:
 	var first_enemy: Node2D
 	for index in debug_enemies.size():
-		var enemy := EnemyCatalog.instantiate(debug_enemies[index])
-		if enemy == null:
+		var group := EnemyCatalog.instantiate_group(debug_enemies[index])
+		if group.is_empty():
 			push_error("Unknown debug enemy ID: %s" % debug_enemies[index])
 			continue
-		enemy.name = "Debug%s%d" % [String(debug_enemies[index]).capitalize(), index + 1]
-		enemy.stable_spawn_order = 10000 + index
 		var angle := TAU * float(index) / float(debug_enemies.size())
-		enemy.position = Vector2.RIGHT.rotated(angle) * 320.0
-		enemy.defeated.connect(spawner._on_enemy_defeated)
-		spawner.add_child(enemy)
-		if first_enemy == null:
-			first_enemy = enemy
+		for member in group.size():
+			var enemy := group[member]
+			enemy.name = "Debug%s%d_%d" % [String(debug_enemies[index]).capitalize(), index + 1, member]
+			enemy.stable_spawn_order = 10000 + index * 2 + member
+			enemy.position = Vector2.RIGHT.rotated(angle) * 320.0 + Vector2(56.0, 0.0) * float(member)
+			if index < debug_modifiers.size() and not debug_modifiers[index].is_empty():
+				enemy.apply_modifier(debug_modifiers[index])
+			enemy.defeated.connect(spawner._on_enemy_defeated)
+			spawner.add_child(enemy)
+			if first_enemy == null:
+				first_enemy = enemy
 	return first_enemy
 
 

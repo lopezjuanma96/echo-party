@@ -36,119 +36,56 @@ does the party need me to leave behind?"
 
 ## Run Loop
 
-1. Start as a level-one novice with the selected echoes.
-2. Explore and fight encounters designed around party roles.
-3. Gain levels and choose attributes and skills.
-4. At the advancement level, select a first job.
-5. Find equipment and consumables that last for this run.
-6. Defeat a milestone encounter or die.
-7. Record the active hero's ordered build history.
-8. Compose the next party: add or replace an echo, use a preservation item,
-   or move a hero through a memorial slot.
-9. Begin again with a new novice.
+1. Walk the [hub](design/hub.md): place a fallen hero, choose the echoes, change
+   equipment, try things on the dummy.
+2. Leave by the Gate as a level-one Novice with those echoes.
+3. Cross three zones of four rooms and a Trial, choosing doors by what the next room is
+   and what it pays.
+4. Gain levels: attributes, a job at level 3, and skill points from level 4.
+5. Pick up charms and consumables for this run, and unlock equipment for good.
+6. Die, or win the third Trial and go home. Either way the hero becomes a candidate echo.
+7. Wake in the hub.
 
 ## Rooms
 
-A run walks a short sequence of authored rooms: three combat rooms, then the
-**Trial Hall**, whose door leads to the open arena (see Prototype Enemy
-Population), where the run continues until the active hero dies. There is no
-victory ending yet.
+A run crosses the Old Court, the Sunken Cloister and the Ember Foundry, each four rooms and
+a Trial. The full rules are in [Zones, Rooms And Objectives](design/rooms.md): room shapes,
+the six objectives, water and vents, doors and rewards, bonus goals, and what happens after
+the third Trial. What stays true in every room:
 
-- A combat room has finite waves and no replacement enemies. The next wave
-  arrives only when the living enemy count falls to that wave's limit (zero
-  unless stated); there are no wave timers. Room enemies have 1 second of spawn
-  grace.
-- Each living echo that walks in brings one authored **reinforcement** group per
-  wave (`per_echo` in `RoomCatalog`: a Drifter, a pair of Skitters, a Slinger, a
-  Hexcaller or a Brute, by room and slot). Reinforcements give no XP, so a room is
-  worth the same to every party and a solo run is unchanged. Without them a party
-  of three ended these rooms before the hero could act (playtest, 2026-12-28).
-- When every wave is dead, a door opens on the east wall. The active hero walks
-  into it to leave, so the player chooses when to go. It does nothing while the
-  game is paused (a pending level-up choice does not stop it; the choice comes
-  along). Echoes arrive with the hero at their follow anchors.
-- A transition clears bolts, darts, and effects, clears echo focus and regroup,
-  and resets the command address to `All`. Each echo keeps its strategy (a
-  holding echo holds at its arrival spot). Cooldowns carry over, and a
-  defeated echo stays defeated.
-- Health carries over, then walking into a room heals the hero and each living
-  echo by a share of maximum health: 25% in rooms 2 and 3, 100% in the Trial
-  Hall, so a Trial is always met at full health.
-- The Trial starts on entering the Trial Hall. The door stays closed until it
-  is cleared.
-- The closed gate has bars and a keyhole. When it opens, gold chevrons mark
-  the lit threshold or point east from the screen edge if it is out of view.
-  The run line shows the room number (`Run 3 · Room 2/4`), `Loot on floor`
-  while a pickup waits (see [Run Loot](#run-loot)), `Exit east ▶` while
-  the door is open, and `Beyond the Trial` in the open arena.
-- Each run's room choices and enemy seeds come from the persisted hero number
+- Enemies have 1 second of spawn grace. The door opens when the objective is done, and the
+  player chooses when to walk through it. An unspent level choice does not stop it.
+- In rooms that ask to clear waves, each living echo brings one reinforcement group per
+  wave, worth no XP, so a room pays the same to every party.
+- A transition clears shots and effects, echo focus and regroup, and resets the command
+  address to `All`. Strategies and cooldowns carry over. A defeated echo stays defeated.
+- Health carries over. Walking in heals a share of maximum health: 50% in a later zone's
+  first room, 25% in the others, 100% in a Trial Hall.
+- Room choices, enemy seeds, rewards and bonus goals come from the persisted hero number
   (`1000 + number × 7919`), so relaunching mid-run repeats them.
-
-| # | Room | Entry | Waves | Pillars | Exit XP |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Gate Yard | (-360, 0) | Drifters at (60, ±180), then at (220, ±60) | none | 200 (level 3, job choice) |
-| 2 | Slinger Walk | (-360, 0) | Slinger at (220, -120), then a Skitter pack at (180, 140) | two, left of centre | 290 |
-| 2 | Skitter Pens | (-360, 0) | Skitter pack at (220, 100), then a Slinger at (240, -80) | three, centre and east | 290 |
-| 3 | Bell Vestry | (-360, 0) | Hexcaller at (140, -20), then a Brute at (140, 40) | four, around the spawns | 440 (level 5) |
-| 3 | Brute Yard | (-360, 0) | Brute at (200, -160), then a Hexcaller at (220, 160) | one large block in the centre | 440 (level 5) |
-| 4 | Trial Hall | (0, 0) | this run's Trial | none | plus Trial XP |
-
-The run seed picks one room from each of tiers 2 and 3. Both rooms of a tier
-grant the same XP, and every enemy in a combat room must die, so the hero
-enters each tier with the same XP in every run. These are the hero's totals;
-each echo has half.
-
-Every room uses the same 1800×1100 outer walls; rooms differ by entry point and
-pillars. Pillars are small squares (64 px, or one 96 px block) that block
-actors, bolts, and darts. Melee reaches past them, and no one has
-line-of-sight checks or pathfinding, so a shot can be spent on a pillar. Room
-enemies and echoes slide along a pillar face at any angle instead of stopping.
-Spawn centres are at least 320 pixels from the room's entry. Pillars are at
-least 80 pixels from every spawn centre, entry, echo anchor, and exit, and 160
-pixels from the walls; the Trial Hall and the open arena have none.
+- Pillars and large blocks stop actors, bolts and darts. There are no line-of-sight checks
+  or pathfinding; room enemies and echoes slide along a face instead of stopping.
 
 ### Run matrix
 
-`tests/run_matrix.gd` plays whole runs with a deterministic bot, using the
-seeds of hero numbers 1 (Skitter Pens, Bell Vestry, Bell Court) and 2 (Slinger
-Walk, Brute Yard, Slinger Gallery). Echoes replay level-5 records and, earning half the XP, arrive at the Trial
-at level 3 or 4. The bot
-walks out of a Brute slam or Hexcaller circle 0.3 s after it appears; it never
-dodge-rolls or sidesteps darts. Each cell is the clear time and the hero's HP
-when the room ends. The hero entered every room at 100 of 100 HP. The last
-column is the same run with `--no-evade`, a bot that stands in every telegraph.
+`tests/run_matrix.gd` plays whole runs with a deterministic bot: four parties, two hero
+numbers each. The bot walks out of slams and circles but never dodges, reads darts or uses
+charms, so a person should do better. With `--skills --spells`, recorded 2026-12-29:
 
-| Party (hero + echoes) | No. | Gate Yard | Room 2 | Room 3 | Trial | Without evading |
-| --- | --- | --- | --- | --- | --- | --- |
-| Vanguard | 1 | 5.4 s, 90 | Pens 4.3 s, 100 | Vestry 8.3 s, 100 | cleared 16.7 s, 94 | Trial failed 7.9 s |
-| Vanguard | 2 | 4.4 s, 90 | Walk 3.5 s, 100 | Yard 11.0 s, 100 | failed 17.9 s | Trial failed 15.9 s |
-| Arcanist | 1 | 5.4 s, 90 | Pens 3.2 s, 100 | Vestry 8.5 s, 100 | cleared 17.1 s, 100 | Trial cleared 17.1 s, 100 |
-| Arcanist | 2 | 4.4 s, 90 | Walk 3.0 s, 100 | Yard 7.7 s, 100 | cleared 25.5 s, 100 | Trial cleared 24.9 s, 45 |
-| Mender | 1 | 5.4 s, 90 | Pens 6.2 s, 100 | Vestry 9.6 s, 100 | cleared 22.4 s, 100 | Trial failed 27.2 s |
-| Mender | 2 | 4.4 s, 90 | Walk 5.8 s, 100 | Yard 10.4 s, 100 | cleared 26.8 s, 100 | Trial cleared 25.6 s, 80 |
-| Vanguard + Mender | 1 | 5.8 s, 100 | Pens 4.5 s, 100 | Vestry 6.5 s, 100 | cleared 16.5 s, 100 | Trial cleared 16.4 s, 94 |
-| Vanguard + Mender | 2 | 6.4 s, 100 | Walk 5.1 s, 100 | Yard 7.7 s, 94 | cleared 28.3 s, 80 | Trial cleared 28.3 s, 80 |
-| Mender + Vanguard | 1 | 5.8 s, 100 | Pens 5.4 s, 100 | Vestry 8.2 s, 100 | cleared 16.9 s, 100 | Trial cleared 16.9 s, 78 |
-| Mender + Vanguard | 2 | 6.4 s, 100 | Walk 6.0 s, 100 | Yard 9.2 s, 100 | cleared 24.9 s, 70 | Trial cleared 29.9 s, 62 |
-| Vanguard + Mender + Arcanist | 1 | 6.9 s, 90 | Pens 5.9 s, 100 | Vestry 7.8 s, 89 | cleared 17.9 s, 100 | Trial cleared 17.4 s, 71 |
-| Vanguard + Mender + Arcanist | 2 | 5.5 s, 90 | Walk 5.5 s, 100 | Yard 10.1 s, 82 | cleared 27.8 s, 100 | Trial cleared 27.9 s, 80 |
-| Mender + Vanguard + Arcanist | 1 | 6.9 s, 90 | Pens 7.3 s, 100 | Vestry 8.6 s, 100 | cleared 17.8 s, 100 | Trial cleared 17.9 s, 83 |
-| Mender + Vanguard + Arcanist | 2 | 5.5 s, 90 | Walk 5.7 s, 100 | Yard 12.6 s, 100 | cleared 24.9 s, 100 | Trial cleared 24.9 s, 100 |
+| Party (hero + echoes) | No. | Old Court | Sunken Cloister | Ember Foundry |
+| --- | --- | --- | --- | --- |
+| Vanguard | 1 | cleared | died in the Trial | |
+| Vanguard | 2 | cleared, 13% HP | died in room 2 | |
+| Arcanist | 1 | cleared | died in room 2 | |
+| Arcanist | 2 | cleared | died in room 1 | |
+| Vanguard + Mender | 1 | cleared | cleared | home |
+| Vanguard + Mender | 2 | cleared | cleared | home |
+| Mender + Vanguard + Arcanist | 1 | cleared | cleared | home |
+| Mender + Vanguard + Arcanist | 2 | cleared | cleared | home |
 
-Every solo job reaches the Trial Hall and no combat room comes near the 90 s
-limit; a whole run is 33–49 s of fighting. A bot that never leaves a slam or
-circle takes a solo Vanguard into the Trial nearly dead and loses there.
-
-Recorded 2026-12-28, after echo tactics, echo spells, Vanguard armour and the
-early-room reinforcements. Solo rows moved only through armour. Parties of two
-and three spend 1 to 7 s longer in most rooms than before, which is what the
-reinforcements are for, and no echo dies in any row. Open balance questions:
-
-- the evading bot still clears both Trials solo as an Arcanist or a Mender, and
-  Bell Court as a Vanguard, although Trials are meant to need a party;
-- echoes may now be too safe. Before this pass they died in telegraphs, which is
-  what the playtest complained about, so nothing was tuned back before a human
-  tries it.
+That is the intended shape: alone the first zone is winnable, two reach the second or third,
+and a covering party gets home. Open question for a playtest: the two solo Arcanist rows
+fall at once in zone two, which may be the bot standing still or may be a real wall.
 
 ## Run Loot
 
@@ -167,20 +104,13 @@ Loot lasts for one run and belongs to the active hero only. The hero has a
 | `rally_flask` | Rally Flask | Restores 40% of maximum health to the hero and to each living echo within 240 px. |
 | `hush_powder` | Hush Powder | Interrupts every casting enemy within 320 px, dealing 1 damage to each. |
 
-| Cleared room | Offer (take at most one) |
-| --- | --- |
-| 1, Gate Yard | two charms |
-| 2, either room | one consumable |
-| 3, either room | the third charm, or the other consumable |
-| Trial Hall, open arena | nothing |
+A room's door says what clearing the next room pays (see [doors](design/rooms.md)). A Charm
+door offers two charms, a Consumable door both consumables; take one. The first room always
+pays the charm pair.
 
-- Each run rotates the charm pool and the consumable pool by the run seed, and
-  offers follow that order. They never depend on what was picked and draw no
-  random numbers, so a hero number always offers the same items, room 3 never
-  repeats a room 1 charm, and its consumable is never the one room 2 offered.
-  Consecutive heroes are offered a different pair of charms in room 1, and six
-  in a row see every pair with either consumable first. Nothing drops if the
-  hero is dying.
+- Each run rotates the charm pool and the consumable pool by the run seed and the room's
+  place, and draws no random numbers, so a hero number always offers the same items.
+  Nothing drops if the hero is dying.
 - **Stand on a pickup for 0.75 s to take it.** Leaving the 36 px circle resets
   the meter, and a pickup that appears under the hero waits until they step off.
   There is no key and no inventory. Taking into a full slot destroys the old
@@ -219,82 +149,6 @@ Loot lasts for one run and belongs to the active hero only. The hero has a
   helps interrupt, Salve sustain, and Splinter area. Salve is named only while
   the party has a living echo, because it never heals the hero. Consumables are
   not named on the panel.
-
-### Loot results
-
-Recorded 2026-12-28 with the run matrix above. Both matrices take loot with a
-flag (see `README.md`). These are bot results, a tuning proxy and not a
-playtest. Party letters are the hero first, then the echoes: **V**anguard,
-**A**rcanist, **M**ender. No item number was changed after this run.
-
-The bot goes for a casting enemy while a Clapper is ready, throws Hush 0.3 s
-into a cast in range, and drinks the Flask when anyone in range is at 40% health
-or less.
-
-**Trial scenarios** (`court_matrix.gd`, both Trials at level 5). A cell is hero
-HP, then echo HP, at the clear, or `fail` and the time. Bold marks an outcome
-that differs from the run without loot.
-
-| Bell Court | None | Clapper | Salve | Splinter | Rally | Hush |
-| --- | --- | --- | --- | --- | --- | --- |
-| A+A+V | 10 · 120/101 | 43 · 120/107 | 10 · 120/107 | 10 · 120/101 | 58 · 120/114 | 10 · 120/101 |
-| A+M | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 |
-| A+M+V | 98 · 120/101 | 120 · 120/107 | 98 · 120/113 | 98 · 120/101 | 98 · 120/101 | 98 · 120/101 |
-| M+A+A | 15 · 120/120 | 95 · 120/120 | 15 · 120/120 | 15 · 120/120 | 63 · 120/120 | 15 · 120/120 |
-| M+V | 98 · 107 | 120 · 114 | 98 · 114 | 98 · 114 | 98 · 107 | 98 · 107 |
-| V+A | 48 · 120 | 48 · 120 | 48 · 120 | 54 · 120 | 96 · 120 | 48 · 120 |
-| V+M | 108 · 120 | 108 · 120 | 108 · 120 | 108 · 120 | 108 · 120 | 108 · 120 |
-| V+M+A | 74 · 120/120 | 74 · 120/120 | 74 · 120/120 | 74 · 120/120 | 74 · 120/120 | 36 · 120/120 |
-| V+M+V | 112 · 120/120 | 112 · 120/120 | 112 · 120/120 | 59 · 120/120 | 93 · 120/120 | 70 · 120/120 |
-| V solo | fail 4.9 s | fail 4.9 s | fail 4.9 s | fail 4.9 s | fail 10.5 s | fail 4.9 s |
-| V+V | 118 · 120 | 118 · 120 | 118 · 120 | 118 · 120 | 118 · 120 | 72 · 114 |
-
-| Slinger Gallery | None | Clapper | Salve | Splinter | Rally | Hush |
-| --- | --- | --- | --- | --- | --- | --- |
-| A+M | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 | 120 · 120 |
-| A+V | 120 · 114 | 120 · 114 | 120 · 120 | 120 · 120 | 120 · 114 | 120 · 114 |
-| M+V | 75 · 72 | 75 · 72 | 50 · 116 | 50 · 92 | 75 · 72 | 75 · 72 |
-| V+A | 42 · 95 | 42 · 95 | 42 · 95 | 42 · 95 | 90 · 95 | 42 · 95 |
-| V+M | 74 · 120 | 74 · 120 | 74 · 120 | 54 · 95 | 74 · 120 | 74 · 120 |
-| V+M+A | 100 · 95/120 | 100 · 95/120 | 80 · 119/120 | 100 · 95/120 | 100 · 95/120 | 100 · 95/120 |
-| V+M+V | 84 · 120/120 | 84 · 120/120 | 84 · 120/120 | 84 · 120/120 | 84 · 120/120 | 78 · 120/100 |
-| V solo | fail 15.5 s | fail 15.5 s | fail 15.5 s | fail 15.5 s | fail 20.7 s | fail 15.3 s |
-| V+V | fail 21.4 s | fail 21.4 s | fail 21.4 s | fail 21.4 s | **4 · 112** | fail 21.4 s |
-
-**Whole runs** (`run_matrix.gd`). A cell is the Trial's clear time and hero HP.
-`Seeded` takes the first pickup of each room; the other columns give that one
-item when Gate Yard clears. A consumable can be spent before the Trial.
-
-| Party | No. | None | Seeded | Clapper | Salve | Splinter | Rally | Hush |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| V | 1 | 16.7 s, 94 | 16.3 s, 94 | 16.7 s, 94 | 16.7 s, 94 | 16.3 s, 100 | 16.7 s, 94 | 16.7 s, 94 |
-| V | 2 | fail 17.9 s | fail 24.2 s | fail 17.9 s | fail 17.9 s | fail 17.9 s | fail 24.2 s | fail 17.9 s |
-| A | 1 | 17.1 s, 100 | 16.5 s, 100 | 17.1 s, 100 | 17.1 s, 100 | 16.5 s, 100 | 17.1 s, 100 | 17.1 s, 100 |
-| A | 2 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 | 25.5 s, 100 |
-| M | 1 | 22.4 s, 100 | 20.0 s, 100 | 20.8 s, 84 | 22.4 s, 100 | 19.4 s, 100 | 22.4 s, 100 | 22.4 s, 100 |
-| M | 2 | 26.8 s, 100 | 26.8 s, 100 | 25.3 s, 75 | 26.8 s, 100 | 26.3 s, 100 | 26.8 s, 100 | 26.8 s, 100 |
-| V+M | 1 | 16.5 s, 100 | 16.5 s, 100 | 16.5 s, 100 | 16.5 s, 100 | 16.5 s, 100 | 16.5 s, 100 | 16.5 s, 100 |
-| V+M | 2 | 28.3 s, 80 | 28.3 s, 80 | 28.3 s, 80 | 28.3 s, 80 | 28.2 s, 92 | 28.3 s, 80 | 25.9 s, 100 |
-| M+V | 1 | 16.9 s, 100 | 16.6 s, 100 | 17.0 s, 100 | 16.9 s, 100 | 16.6 s, 100 | 16.9 s, 100 | 16.9 s, 100 |
-| M+V | 2 | 24.9 s, 70 | 24.9 s, 70 | 24.9 s, 70 | 24.9 s, 70 | 24.9 s, 70 | 24.9 s, 70 | 24.9 s, 70 |
-| V+M+A | 1 | 17.9 s, 100 | 17.5 s, 94 | 17.9 s, 100 | 17.9 s, 100 | 18.1 s, 94 | 17.9 s, 100 | 17.5 s, 94 |
-| V+M+A | 2 | 27.8 s, 100 | 28.1 s, 92 | 27.8 s, 100 | 27.8 s, 100 | 27.8 s, 100 | 28.1 s, 92 | 27.8 s, 100 |
-| M+V+A | 1 | 17.8 s, 100 | 17.7 s, 100 | 18.2 s, 100 | 17.8 s, 100 | 17.7 s, 100 | 17.8 s, 100 | 17.8 s, 100 |
-| M+V+A | 2 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 | 24.9 s, 100 |
-
-- **Rally Flask** is the only item that wins a lost Trial: Vanguard + Vanguard
-  in the Gallery, with the hero at 4 HP. That is within the guardrail (no failed
-  row cleared with more than half health). Solo Vanguard still fails, later.
-- **Hush Powder** changes no outcome. It changes which casts land and where
-  everyone stands afterwards, for better (Vanguard + Mender in run 2: 80 to
-  100 HP) or worse (Vanguard + Mender + Arcanist in the Court: 74 to 36 HP).
-- **Clapper Charm** never fires for a Lance hero, as designed, and changes no
-  outcome. It helps most where the hero ends low: Mender + Arcanist + Arcanist
-  in the Court goes from 15 to 95 HP. A Mender bot that chases casters with it
-  takes more damage in whole runs (100 HP to 84 and 75).
-- **Salve Knot** and **Splinter Bead** change no outcome. Echoes now stay near full
-  health, so Salve has little to heal. Splinter speeds up a solo Mender by up to
-  3 s.
 
 ### Field Drops
 
@@ -451,8 +305,9 @@ pillars, so an exit is blocked only by those.
 ### Echo Commands
 
 The mouse wheel cycles the command address `All → Echo 1 → Echo 2 → All`,
-limited to spawned slots. It returns to `All` after every command and when the
-addressed echo falls. Middle-click an enemy to focus the addressed echoes; the
+limited to spawned slots. An echo picked by hand stays addressed for 4 s after the
+last order to it, so two orders in a row need one pick; then, or when that echo
+falls, the address returns to `All`. Middle-click an enemy to focus the addressed echoes; the
 purple target ring identifies the selected enemy and shows each focusing echo's
 slot. Focus ends when that enemy dies, leaves the active hero's leash, or
 regroup is ordered.
@@ -524,15 +379,15 @@ healed ally also gets a green ring and a floating amount, not only the caster.
 
 ## Death And Roster Resolution
 
-When the active hero falls, the run ends and the roster screen can open before
-the next run. The rules as shipped:
+A run ends in the [hub](design/hub.md), by death or by going home. The roster screen is the
+Echo Stones station there. Its rules, unchanged by the hub:
 
 - **Who qualifies.** Only a hero who chose a job (level 3 or later) becomes the
   candidate. A hero that never advanced has no role, is not offered, and a
   one-line notice says so.
-- **When the screen opens.** It opens when there is a candidate or the memorial
-  holds at least one hero (so swapping stays reachable after a short run).
-  Otherwise the next run starts at once. The tree is paused while it is open.
+- **When the screen opens.** At the Echo Stones, whenever the player wants. The Gate stays
+  shut while a candidate waits. Scenarios and tests that start without the hub still open
+  it straight after a run.
 - **Placement is mandatory.** A candidate must be placed or discarded before the
   run can start. Capacity starts at 1 party slot and 1 memorial slot. The first
   Trial clear earns `party_slot_2`; the third total clear earns
@@ -622,8 +477,10 @@ damage:
 - new jobs, skills, enemies, regions, and encounter combinations; and
 - additions to the possible loot pool.
 
-Equipment is found, equipped, and lost within a run. Unlocks may add items to
-future drop pools, but should not guarantee stronger starting equipment.
+Armour and weapon sets are unlocked for good and chosen in the hub (see
+[Equipment](design/equipment.md)). Every piece is a trade, not a plain upgrade, so a bigger
+collection means more choices and not a stronger start. Charms and consumables are found and
+lost within a run.
 
 ### Prototype Attribute Rules
 
@@ -662,6 +519,10 @@ record keeps its level and its choices.
 
 ### Level-Ups
 
+A level gives an attribute, and from level 4 also a skill point, which arrives when
+that level's attribute is chosen and is spent on the sheet's Skills page (`Tab` or
+`Y`). Points can be kept. See [Skills](design/skills.md).
+
 **Changes an established rule.** Level-ups, the job choice and echo extension
 used to open a forced modal the moment XP crossed a threshold. At the user's
 request (playtest, 2026-12-15: levels came so fast the screen kept interrupting
@@ -671,9 +532,9 @@ play) they are now deferred:
   nothing pauses; derived stats and the job change when the choice is made.
 - A **level-up indicator** appears at the bottom centre while any choice waits,
   with pulsing gold chevrons, a count of all waiting levels and the shortcut
-  `[C / RB]`. A second line splits the count between the hero and each
+  `[C / Back]`. A second line splits the count between the hero and each
   pending echo by slot. A sea-glass diamond marks a pending echo extension.
-- The `level_up` action (`C`, or the controller's right shoulder button `RB`)
+- The `level_up` action (`C`, or Back on a controller)
   opens character sheets and pauses combat. They are character sheets first
   (stats, equipment, job, recorded history), so they open whenever play is live,
   with or without choices waiting; the indicator above only shows while
@@ -765,7 +626,9 @@ progress, echo commands, room and exit state and a loot reminder when
 relevant. At or below 30% health the hero also shows HP in the world.
 Full adds the run number, exact XP and fade, echo intent, targets, distances,
 individual cooldowns, Trial providers and reports. Pause also shows the run
-number. Moving under a panel can move the panel without fading vital numbers.
+number. Panels never move: one that covers
+an actor turns see-through until it is clear. With no echo in the party the order controls
+are hidden.
 
 Both modes show two attack slots (`LMB`, `RMB`) with independent cooldowns and
 mark interrupting attacks with “breaks casts”. The four spell slots (`1` to `4`)
@@ -792,8 +655,8 @@ and focus Back until the player chooses to leave.
 
 While the character sheets (see Level-Ups) or roster resolution is open, the
 pause menu cannot open: `Esc` or controller Start/`B` closes the panel, and `Esc`
-still cancels a roster selection. The three-second Trial warning continues
-uninterrupted and cannot open the pause menu.
+still cancels a roster selection. The three-second Trial countdown can be
+paused like any other moment.
 
 ### Basic Attacks
 
@@ -814,15 +677,15 @@ Basic attacks may be melee shapes such as an arc or thrust, or physical ranged
 attacks such as a bolt that travels until it hits something or reaches its
 maximum distance.
 
-The prototype has seven stable weapon IDs. Novices equip only `knife`, a short,
+Weapon IDs are stable and saved. Novices equip only `knife`, a short,
 quick melee arc; their right click therefore does nothing. Vanguards equip
 `sword`, a medium and wider melee arc, and `lance`, a long and narrow melee
 thrust. Arcanists equip `wand`, a shorter and quicker projectile, and `staff`,
 a longer and slower projectile. Menders equip `mace`, a wide melee arc, and
 `sling`, a medium-range projectile. Advancing changes the loadout immediately.
 Weapons use progression-derived attack damage
-multiplied by their `damage_multiplier`; both Mender weapons use the default
-0.8 multiplier, so 25 base damage deals 20.
+multiplied by their `damage_multiplier`. These are the starter sets; see [Equipment](design/equipment.md) for the
+other six and for the numbers.
 
 Two weapons carry role flags:
 
@@ -844,7 +707,8 @@ number below is provisional and lives in those resources.
 A job lists a spell for each of the four slots, and the hero's or echo's level
 decides whether it is known yet. Nothing is saved: the spells follow from job
 and level, so undoing a job choice removes them. The level used is the live level
-(a level whose attribute is still waiting counts). Slots 3 and 4 stay empty.
+(a level whose attribute is still waiting counts). Slots 3 and 4 hold spells learned in the
+job's [skill tree](design/skills.md); the numbers below are rank 1.
 
 | Job | Level 3, slot 1 | Level 6, slot 2 |
 |---|---|---|
@@ -887,7 +751,8 @@ area under the cursor and the chosen target are previewed, and the hotbar slot
 reads *targeting*. Releasing casts there, so a quick tap casts at once. Right
 click or `Esc` while held cancels; that input is consumed, so it neither attacks
 nor opens the pause menu, and a right button still held afterwards stays quiet
-until it is let go. `self` and `around_self` spells cast on press and keep
+until it is let go. This is Quick casting; the default is now
+[click casting](design/controls.md). `self` and `around_self` spells cast on press and keep
 showing their radius while the key is held. A spell that is cooling says how
 long; an invalid cast spends nothing and says why (`No one needs healing`,
 `No enemy in range`, `No enemies in range`).
@@ -930,7 +795,8 @@ The combat proof uses three first jobs:
 Jobs have exclusive weapon loadouts and grant spells by level (see
 [Spells](#spells)). Vanguard uses Sword/Lance and has Guard and Shield Bash,
 Arcanist uses Wand/Staff and has Frost Ring and Meteor, and Mender uses
-Mace/Sling and has Mend and Sanctuary. Mana and passives are not implemented yet.
+Mace/Sling and has Mend and Sanctuary. Two more spells and two passives per job are bought
+in its [skill tree](design/skills.md). There is no mana.
 
 Each job lists capability tags that Trials check: Vanguard provides
 `interrupt` and `area`, Arcanist provides `area` and `range`, and Mender
@@ -938,6 +804,23 @@ provides `sustain`. Novice provides none.
 
 Names and spells are placeholders. The jobs test whether recorded and newly
 controlled heroes form meaningfully different parties.
+
+### How hits feel
+
+Presentation only; no rule or timer reads any of it.
+
+- A hit of 30 or more, or an interrupting one, holds the target's sprite for 0.08 s and jolts
+  it. The simulation never stops.
+- The camera shakes for 0.2 s when the hero is hurt (more for a fifth of maximum health or
+  over), a little for a hit of 60 or more, and when a heavy enemy dies. Pause turns it off.
+- Enemies with 250 or more health, elites and hunted targets show a health bar once hurt.
+- With a mouse the pointer is a crosshair in play and an arrow in menus.
+
+### First-time tips
+
+One short line the first time each of these matters: what echoes are, the controls, the first
+level-up, the first breakable cast, the first pair of doors, the first run with echoes, the
+first skill point. They never pause the game. `settings.cfg` remembers which were seen.
 
 ## Prototype Enemy Population
 
@@ -958,7 +841,9 @@ total, and the clock starts over whenever a run enters the arena. It never adds 
 an arena a fixture emptied, nor while a Trial is warning or active. In
 `tests/arena_soak.gd` a Mender with two echoes at the level cap held out for about
 ten minutes; parties whose echoes fall early, and solo heroes, die in the first two
-minutes.
+minutes. Once the crowd is full, every further 30 s adds 12% to enemy health and
+10% to their damage instead, on top of the last zone's scaling, so no party can
+stand there forever.
 
 Enemy variants test specific party skills. The arena mix depends on the active
 hero's level, and a separate seeded type stream chooses each variant, so
@@ -1182,6 +1067,10 @@ Testers must be able to see the need before they choose a job:
 
 ## Open Design Questions
 
+- Should spells move to `Q` and `E`, next to the moving hand, with echo orders on
+  `1` to `3`? The user chose `1` to `4` for spells, so it is raised, not changed.
+- Should letting a fallen hero go be free? A discard costs an Echo Anchor, so with a
+  full roster and no Anchor a bad run has to replace a better hero.
 - Do repeated extension modals (up to three per level when both echoes are past
   their records) cause fatigue? If so, move extension choices to the roster
   screen; the domain call is the same.
@@ -1192,9 +1081,10 @@ Testers must be able to see the need before they choose a job:
 
 ## Explicit Non-Goals For The First Milestone
 
+Persistent equipment used to be on this list; the user asked for it on 2026-12-28.
+
 - imitation learning or reinforcement learning;
 - a large procedural world;
-- persistent equipment;
 - more than two echoes at a time;
 - advanced job tiers;
 - online multiplayer; and

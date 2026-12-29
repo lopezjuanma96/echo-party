@@ -134,8 +134,8 @@ func _test_focus_addressing_and_snap_back() -> void:
 		accepted == 1
 		and main.echoes[0].focused_target == target
 		and main.echoes[1].focused_target == null
-		and main.party_commander.address == PartyCommander.ADDRESS_ALL,
-		"addressed focus affects only Echo 1 and snaps back to All"
+		and main.party_commander.address == 0,
+		"addressed focus affects only Echo 1, which keeps hearing orders"
 	)
 	_expect(
 		main.party_commander.last_command.get("address") == 0
@@ -437,14 +437,18 @@ func _test_addressed_hold_toggles() -> void:
 	echoes[1].slot_index = 1
 	commander.cycle_address(1, 2)
 	commander.toggle_hold(echoes)
-	commander.cycle_address(1, 2)
+	_expect(commander.address == 0, "an echo picked by hand stays addressed for the next order")
 	var released := not commander.toggle_hold(echoes)
 	_expect(
 		released
 		and not echoes[0].is_holding_position
 		and not echoes[1].is_holding_position,
-		"addressing one echo twice with hold holds it and then releases it"
+		"two holds in a row reach the same echo: it holds and then releases"
 	)
+	commander.step(PartyCommander.RETURN_SECONDS - 0.5)
+	_expect(commander.address == 0, "still addressed just before the time is up")
+	commander.step(1.0)
+	_expect(commander.address == PartyCommander.ADDRESS_ALL, "then orders go to All again")
 	for echo in echoes:
 		echo.free()
 

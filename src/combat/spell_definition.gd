@@ -19,6 +19,12 @@ const EFFECT_GUARD := &"guard"
 const EFFECT_BASH := &"bash"
 const EFFECT_FREEZE := &"freeze"
 const EFFECT_METEOR := &"meteor"
+const EFFECT_CHALLENGE := &"challenge"
+const EFFECT_BELL_BREAKER := &"bell_breaker"
+const EFFECT_EMBER_WALL := &"ember_wall"
+const EFFECT_CHAIN_SPARK := &"chain_spark"
+const EFFECT_BLESSING := &"blessing"
+const EFFECT_STILL_AIR := &"still_air"
 
 @export var id: StringName
 @export var display_name: String
@@ -32,7 +38,8 @@ const EFFECT_METEOR := &"meteor"
 @export var icon: StringName
 @export var color := Color("5bd98a")
 @export var effect: StringName
-## Healing: Mend's amount, or Sanctuary's amount per second.
+## Healing: Mend's amount, or Sanctuary's amount per second. Blessing: the share of
+## attack damage it adds (0.25 is a quarter more).
 @export var amount := 0.0
 ## Share of `amount` a caster heals when it targets itself.
 @export var self_amount_fraction := 1.0
@@ -46,6 +53,15 @@ const EFFECT_METEOR := &"meteor"
 @export var interrupts := false
 ## Seconds between the cast and the effect landing, shown as a ground telegraph.
 @export var telegraph := 0.0
+## Chain Spark: how many more enemies it leaps to after the first, how far one leap
+## reaches, and the share of damage a leap keeps from the one before.
+@export var jumps := 0
+@export var jump_range := 0.0
+@export var jump_falloff := 0.75
+## Ember Wall: seconds between the burns of its lasting area.
+@export var tick_interval := 0.0
+## Blessing: the share of move speed it adds beside its damage.
+@export var speed_bonus := 0.0
 
 
 ## Whether the player picks the spot or target, so holding the key shows an aim.

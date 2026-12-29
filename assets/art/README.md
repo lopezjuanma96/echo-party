@@ -23,6 +23,15 @@ packages are inputs.
 | `slinger.png` | [enemies.gd](../../tools/art/enemies.gd) | Finned diamond |
 | `brute.png` | [enemies.gd](../../tools/art/enemies.gd) | Horns, rising fists and recovery |
 | `hexcaller.png` | [enemies.gd](../../tools/art/enemies.gd) | Split crown, cast and stun |
+| `shieldbearer.png`, `cinderling.png`, `bellringer.png`, `chanter.png`, `burrower.png`, `twin_wisp.png` | [depth_enemies.gd](../../tools/art/depth_enemies.gd) | The six enemies of the later zones, 32×32 cells |
+| `hex_totem.png`, `training_dummy.png` | [court_props.gd](../../tools/art/court_props.gd) | Destroy goal and the hub's dummy, 32×32 cells |
+| `elite_marks.png` | [depth_enemies.gd](../../tools/art/depth_enemies.gd) | Elite modifier marks in 16×16 cells |
+| `depth_icons.png` | [depth_icons.gd](../../tools/art/depth_icons.gd) | 52 emblems for skills, weapons, armour, goals and rewards in 16×16 cells |
+| `worn.png` | [worn.gd](../../tools/art/worn.gd) | Weapon sets and headwear drawn over the active hero |
+| `sunken_cloister.png`, `ember_foundry.png` | [zone_tiles.gd](../../tools/art/zone_tiles.gd) | Zone atlases with the same layout as `court.png` |
+| `court_props.png` | [court_props.gd](../../tools/art/court_props.gd) | Room and hub props in 64×64 cells |
+| `hub_hall.png` | [hub_hall.gd](../../tools/art/hub_hall.gd) | The hub room, 640×360 |
+| `storm_bolt.png`, `orb.png` | [generate.gd](../../tools/art/generate.gd) | Storm Rod bolt and slow orb, two flight frames each |
 
 [Arena](../../src/main/arena.gd) reads regions of the court atlas in art
 pixels. Keep these rectangles in sync with the origins in `Court.draw()`.

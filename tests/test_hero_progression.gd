@@ -75,7 +75,7 @@ func _test_xp_curve() -> void:
 	var replayed = HeroProgressionScript.from_dict(JSON.parse_string(JSON.stringify(record.to_dict())))
 	_expect(replayed != null and replayed.level == 9 and replayed.get_choices() == record.get_choices(), "a level-9 record survives a JSON round trip")
 	_expect(
-		HeroProgressionScript.from_dict({"level": 8, "experience": 700, "choices": []}) == null,
+		HeroProgressionScript.from_dict({"level": 8, "experience": 700, "choices": [], "skills": []}) == null,
 		"a stored level that disagrees with the curve is rejected"
 	)
 
@@ -171,12 +171,12 @@ func _test_dictionary_and_json_round_trip() -> void:
 
 func _test_invalid_documents() -> void:
 	_expect(HeroProgressionScript.from_dict({}) == null, "malformed root is rejected")
-	_expect(HeroProgressionScript.from_dict({"level": 2, "experience": 100, "choices": [{"level": 2, "attribute_id": "agility"}]}) == null, "unknown attribute ID is rejected")
-	_expect(HeroProgressionScript.from_dict({"level": 3, "experience": 200, "choices": [{"level": 2, "attribute_id": "might"}, {"level": 2, "attribute_id": "vitality"}]}) == null, "duplicate choice level is rejected")
-	_expect(HeroProgressionScript.from_dict({"level": 3, "experience": 200, "choices": [{"level": 2, "attribute_id": "might"}, {"level": 3, "attribute_id": "vitality"}]}) == null, "attribute entry at job level is rejected")
-	_expect(HeroProgressionScript.from_dict({"level": 3, "experience": 200, "choices": [{"level": 2, "attribute_id": "might"}, {"level": 3, "job_id": "vanguard", "attribute_id": "might"}]}) == null, "mixed job and attribute entry is rejected")
-	_expect(HeroProgressionScript.from_dict({"level": 2, "experience": 100, "choices": [{"level": 2, "job_id": "vanguard"}]}) == null, "job entry at attribute level is rejected")
-	_expect(HeroProgressionScript.from_dict({"level": 4, "experience": 200, "choices": []}) == null, "inconsistent level is rejected")
+	_expect(HeroProgressionScript.from_dict({"level": 2, "experience": 100, "choices": [{"level": 2, "attribute_id": "agility"}], "skills": []}) == null, "unknown attribute ID is rejected")
+	_expect(HeroProgressionScript.from_dict({"level": 3, "experience": 200, "choices": [{"level": 2, "attribute_id": "might"}, {"level": 2, "attribute_id": "vitality"}], "skills": []}) == null, "duplicate choice level is rejected")
+	_expect(HeroProgressionScript.from_dict({"level": 3, "experience": 200, "choices": [{"level": 2, "attribute_id": "might"}, {"level": 3, "attribute_id": "vitality"}], "skills": []}) == null, "attribute entry at job level is rejected")
+	_expect(HeroProgressionScript.from_dict({"level": 3, "experience": 200, "choices": [{"level": 2, "attribute_id": "might"}, {"level": 3, "job_id": "vanguard", "attribute_id": "might"}], "skills": []}) == null, "mixed job and attribute entry is rejected")
+	_expect(HeroProgressionScript.from_dict({"level": 2, "experience": 100, "choices": [{"level": 2, "job_id": "vanguard"}], "skills": []}) == null, "job entry at attribute level is rejected")
+	_expect(HeroProgressionScript.from_dict({"level": 4, "experience": 200, "choices": [], "skills": []}) == null, "inconsistent level is rejected")
 
 
 func _test_enemy_rewards_once() -> void:

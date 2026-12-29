@@ -7,6 +7,8 @@ signal chosen(option: int, slot: int, level: int)
 signal close_requested
 ## The newest choice made on this sheet during this visit, by slot (-1 is the hero).
 signal undo_requested(slot: int)
+## A skill node was bought on the sheet of `slot` (-1 is the hero).
+signal skill_requested(slot: int, skill_id: StringName)
 
 const PER_PAGE := 2
 const STEP := CharacterSheet.WIDTH + 16
@@ -18,6 +20,12 @@ var sheets: Array[CharacterSheet] = []
 var active: CharacterSheet
 var page := 0
 var _page_count := 1
+## The tab each sheet last showed, by slot, so a sheet comes back as it was left.
+var _tabs: Dictionary = {}
+var _hint_choose := false
+var _hint_undo := false
+var _hint_tabs := false
+var _prompt_revision := -1
 
 
 func _ready() -> void:
@@ -26,10 +34,35 @@ func _ready() -> void:
 	$Pages/Next.pressed.connect(turn_page.bind(1))
 
 
+func _process(_delta: float) -> void:
+	if visible and _prompt_revision != InputPrompt.revision:
+		_refresh_hint()
+
+
+## The footer and the Close button name the controls of the device used last.
+func _refresh_hint() -> void:
+	_prompt_revision = InputPrompt.revision
+	var pad := InputPrompt.device == InputPrompt.Device.GAMEPAD
+	var parts: Array[String] = ["D-pad   Move" if pad else "Arrows   Move"]
+	if _hint_choose:
+		parts.append("(A)   Choose" if pad else "1 / 2 / 3 / Enter   Choose")
+	parts.append("(B)   Close" if pad else "Esc   Close")
+	if _hint_tabs:
+		parts.append("(Y)   Build or Skills" if pad else "Tab   Build or Skills")
+	if pages.visible:
+		parts.append("(LB) (RB)   Echo pages" if pad else "PgUp / PgDn   Echo pages")
+	if _hint_undo:
+		parts.append("(X)   Undo" if pad else "Z / X   Undo")
+	$Hint.text = "      ·      ".join(PackedStringArray(parts))
+	$Close.text = "Close   %s" % InputPrompt.for_action(&"level_up")
+	for sheet in sheets:
+		sheet.refresh_prompts()
+
+
 func present(
 	player: HeroActor, build: HeroProgression, hero_name: String, echoes: Array[EchoActor],
 	needs: Array[StringName], total: int, next_slot: int, can_choose := true,
-	undoable: Array[int] = []
+	undoable: Array[int] = [], skill_views := {}
 ) -> void:
 	var order: Array[int] = []
 	var preferred := next_slot
@@ -57,28 +90,30 @@ func present(
 	sheets.clear()
 	active = null
 	_add_sheet().present(player, build, hero_name, -1, build.get_pending_choice_levels(), needs,
-		can_choose, undoable.has(-1))
+		can_choose, undoable.has(-1), skill_views.get(-1, {}), _tabs.get(-1, CharacterSheet.TAB_BUILD))
 	for slot in order:
 		var echo := echoes[slot]
 		if is_instance_valid(echo) and not echo.is_defeated:
 			_add_sheet().present(echo, echo.progression, echo.hero_record.display_name,
-				slot, echo.get_pending_extension_levels(), needs, can_choose, undoable.has(slot))
+				slot, echo.get_pending_extension_levels(), needs, can_choose, undoable.has(slot),
+				skill_views.get(slot, {}), _tabs.get(slot, CharacterSheet.TAB_BUILD))
 	_page_count = maxi(1, ceili(float(sheets.size() - 1) / PER_PAGE))
 	pages.visible = _page_count > 1
 	var noun := "choice" if total == 1 else "choices"
+	var points := 0
+	for view: Dictionary in skill_views.values():
+		points += SkillPoints.spendable(view["plan"])
+	var point_text := "" if points == 0 else "   ·   %d skill %s" % [points, "point" if points == 1 else "points"]
 	if total == 0:
-		$Summary.text = "Paused   ·   Everyone is up to date"
+		$Summary.text = "Paused   ·   %s" % ("Everyone is up to date" if points == 0 else point_text.trim_prefix("   ·   "))
 	elif can_choose:
-		$Summary.text = "Paused   ·   %d %s left%s" % [total, noun, _owners()]
+		$Summary.text = "Paused   ·   %d %s left%s%s" % [total, noun, _owners(), point_text]
 	else:
 		$Summary.text = "Paused   ·   %d %s waiting%s   ·   Clear the room first" % [total, noun, _owners()]
-	$Hint.text = "Arrows / D-pad   Move      ·      Enter / A   Choose      ·      Esc / B   Close"
-	if total == 0 or not can_choose:
-		$Hint.text = "Arrows / D-pad   Move      ·      Esc / B   Close"
-	if pages.visible:
-		$Hint.text += "      ·      PgUp / PgDn / LB   Echo pages"
-	if not undoable.is_empty():
-		$Hint.text += "      ·      Z / X   Undo"
+	_hint_choose = total > 0 and can_choose
+	_hint_undo = not undoable.is_empty()
+	_hint_tabs = not skill_views.is_empty()
+	_refresh_hint()
 	var target := 0
 	for i in sheets.size():
 		if sheets[i].slot == next_slot:
@@ -88,6 +123,8 @@ func present(
 			break
 	if target > 0:
 		page = floori(float(target - 1) / PER_PAGE)
+	if sheets[target].level > 0 and sheets[target].tab != CharacterSheet.TAB_BUILD:
+		sheets[target].set_tab(CharacterSheet.TAB_BUILD, false)
 	show()
 	_layout()
 	sheets[target].focus_option(row if sheets[target].slot == preferred else 0)
@@ -107,6 +144,8 @@ func _add_sheet() -> CharacterSheet:
 	$Columns.add_child(sheet)
 	sheet.chosen.connect(chosen.emit)
 	sheet.undo_requested.connect(undo_requested.emit)
+	sheet.skill_requested.connect(skill_requested.emit)
+	sheet.tab_changed.connect(func(for_slot: int, value: int) -> void: _tabs[for_slot] = value)
 	sheet.selected.connect(_select)
 	sheets.append(sheet)
 	return sheet
@@ -168,22 +207,38 @@ func _input(event: InputEvent) -> void:
 		code = key.keycode
 	var joy := pad.button_index if pad else JOY_BUTTON_INVALID
 	var row := _focused_row()
-	if code == KEY_PAGEUP:
+	if code == KEY_PAGEUP or joy == JOY_BUTTON_LEFT_SHOULDER:
 		turn_page(-1)
-	elif code == KEY_PAGEDOWN or joy == JOY_BUTTON_LEFT_SHOULDER:
+	elif code == KEY_PAGEDOWN or joy == JOY_BUTTON_RIGHT_SHOULDER:
 		turn_page(1)
+	elif code == KEY_TAB or joy == JOY_BUTTON_Y:
+		if not active.has_tree():
+			return
+		active.toggle_tab()
 	elif event.is_action_pressed(&"ui_left") or joy == JOY_BUTTON_DPAD_LEFT:
-		_move_column(-1)
+		if not (active.tab == CharacterSheet.TAB_SKILLS and active.skill_view.navigate(Vector2i(-1, 0))):
+			_move_column(-1)
 	elif event.is_action_pressed(&"ui_right") or joy == JOY_BUTTON_DPAD_RIGHT:
-		_move_column(1)
+		if not (active.tab == CharacterSheet.TAB_SKILLS and active.skill_view.navigate(Vector2i(1, 0))):
+			_move_column(1)
 	elif event.is_action_pressed(&"ui_up") or joy == JOY_BUTTON_DPAD_UP:
-		active.focus_option(posmod(row - 1, active.buttons.size()))
+		if active.tab == CharacterSheet.TAB_SKILLS:
+			active.skill_view.navigate(Vector2i(0, -1))
+		else:
+			active.focus_option(posmod(row - 1, active.buttons.size()))
 	elif event.is_action_pressed(&"ui_down") or joy == JOY_BUTTON_DPAD_DOWN:
-		active.focus_option(posmod(row + 1, active.buttons.size()))
+		if active.tab == CharacterSheet.TAB_SKILLS:
+			active.skill_view.navigate(Vector2i(0, 1))
+		else:
+			active.focus_option(posmod(row + 1, active.buttons.size()))
 	elif code == KEY_Z or joy == JOY_BUTTON_X:
 		if not active.can_undo:
 			return
 		undo_requested.emit(active.slot)
+	elif active.tab == CharacterSheet.TAB_SKILLS:
+		if joy != JOY_BUTTON_A:
+			return
+		active.skill_view.press_focused()
 	elif joy == JOY_BUTTON_A or (code >= KEY_1 and code <= KEY_9):
 		var option := row if pad else code - KEY_1
 		if active.choosable and option >= 0 and option < active.buttons.size():

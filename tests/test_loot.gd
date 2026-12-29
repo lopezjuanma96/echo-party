@@ -86,32 +86,41 @@ func _test_catalog_and_slots() -> void:
 
 func _test_offers_use_their_own_stream() -> void:
 	for run_seed: int in [0, 8919, 16838]:
-		for tier in RoomCatalog.TIERS.size():
-			seed(1)
-			var first := LootTable.offer(run_seed, tier)
-			seed(2)
-			_expect(
-				first == LootTable.offer(run_seed, tier),
-				"seed %d tier %d offers the same items" % [run_seed, tier]
-			)
-			for item_id in first:
-				_expect(ItemCatalog.get_item(item_id) != null, "offered ID resolves: %s" % item_id)
+		for position in RunPlan.total():
+			for reward: StringName in RunPlan.REWARD_TYPES:
+				seed(1)
+				var first := LootTable.offer(run_seed, position, reward)
+				seed(2)
+				_expect(
+					first == LootTable.offer(run_seed, position, reward),
+					"seed %d position %d %s offers the same items" % [run_seed, position, reward]
+				)
+				for item_id in first:
+					_expect(ItemCatalog.get_item(item_id) != null, "offered ID resolves: %s" % item_id)
 	var orders := {}
 	for hero_number in range(1, 30):
 		var run_seed := 1000 + hero_number * 7919
 		var offered := LootTable.offer(run_seed, 0)
-		offered.append(LootTable.offer(run_seed, 2)[0])
 		orders[str(offered)] = true
-		var distinct := {}
-		for item_id in offered:
-			distinct[item_id] = true
 		_expect(
-			offered.size() == 3 and distinct.size() == LootTable.CHARM_POOL.size(),
-			"rooms 1 and 3 offer each charm once: %s" % [offered]
+			offered.size() == 2 and offered[0] != offered[1] and offered[0] in LootTable.CHARM_POOL
+			and offered[1] in LootTable.CHARM_POOL,
+			"the first room offers two different charms: %s" % [offered]
+		)
+		var pair := LootTable.offer(run_seed, 3, RunPlan.REWARD_CONSUMABLE)
+		_expect(
+			pair.size() == 2 and pair[0] != pair[1] and pair[0] in LootTable.CONSUMABLE_POOL,
+			"a consumable reward offers both consumables: %s" % [pair]
+		)
+		_expect(
+			LootTable.offer(run_seed, 3, RunPlan.REWARD_CHARM, true).size() == 3
+			and LootTable.offer(run_seed, 3, RunPlan.REWARD_CHARM, true)[2] in LootTable.CONSUMABLE_POOL
+			and LootTable.offer(run_seed, 3, RunPlan.REWARD_CONSUMABLE, true)[2] in LootTable.CHARM_POOL,
+			"a met bonus goal adds an item of the other class"
 		)
 	_expect(orders.size() == 3, "seeds reach every rotation: %s" % [orders.keys()])
-	for tier: int in [-1, 3, 4]:
-		_expect(LootTable.offer(8919, tier).is_empty(), "tier %d offers nothing yet" % tier)
+	for reward: StringName in [RunPlan.REWARD_HEALING, RunPlan.REWARD_ECHO_XP, RunPlan.REWARD_EQUIPMENT, RunPlan.REWARD_NONE]:
+		_expect(LootTable.offer(8919, 2, reward).is_empty(), "%s offers no item" % reward)
 
 
 func _test_consecutive_heroes_differ() -> void:
@@ -125,7 +134,7 @@ func _test_consecutive_heroes_differ() -> void:
 		previous = charms
 		# Six heroes see every room 1 pair with either consumable first.
 		if hero_number <= 6:
-			seen["%s %s" % [charms, LootTable.offer(run_seed, 1)[0]]] = true
+			seen["%s %s" % [charms, LootTable.offer(run_seed, 1, RunPlan.REWARD_CONSUMABLE)[0]]] = true
 	_expect(seen.size() == 6, "heroes 1 to 6 cover every offer: %s" % [seen.keys()])
 
 
@@ -133,30 +142,35 @@ func _test_pickup_positions() -> void:
 	for room_id: StringName in RoomCatalog.ROOMS:
 		if RoomCatalog.get_kind(room_id) != RoomCatalog.KIND_COMBAT:
 			continue
-		var solids := RoomCatalog.get_obstacles(room_id)
-		solids.append(RoomCatalog.get_exit(room_id))
-		for position in LootTable.PICKUP_POSITIONS:
-			for rect in solids:
-				_expect(
-					position.distance_to(position.clamp(rect.position, rect.end)) >= PICKUP_CLEARANCE,
-					"%s: pickup %s is clear of %s" % [room_id, position, rect]
-				)
+		var bounds := RoomCatalog.get_bounds(room_id)
+		for door_count in [1, 2]:
+			var solids := RoomCatalog.get_obstacles(room_id)
+			solids.append_array(RoomCatalog.get_doors(room_id, door_count))
+			for count in [1, 2, 3]:
+				for position in LootTable.pickup_positions(room_id, count, door_count):
+					_expect(bounds.grow(-PICKUP_CLEARANCE).has_point(position), "%s: pickup %s is inside" % [room_id, position])
+					for rect in solids:
+						_expect(
+							position.distance_to(position.clamp(rect.position, rect.end)) >= PICKUP_CLEARANCE,
+							"%s: pickup %s is clear of %s" % [room_id, position, rect]
+						)
 
 
 func _test_pickups_per_room() -> void:
 	for room_id: StringName in RoomCatalog.ROOMS:
 		var main := _make_main(room_id)
+		var reward: StringName = main.room_runner.reward_type
 		if RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_COMBAT:
+			main.room_runner.bonus = null
 			main.room_runner.debug_clear_room()
 		elif room_id == RoomCatalog.TRIAL_ROOM_ID:
 			main.encounter_director.try_trigger(5, false, [&"vanguard"])
 			main.debug_clear_encounter()
 			main.room_runner.step()
-		var expected: int = {
-			&"gate_yard": 2, &"slinger_walk": 1, &"skitter_pens": 1,
-			&"bell_vestry": 2, &"brute_yard": 2,
-		}.get(room_id, 0)
-		_expect(_pickups().size() == expected, "%s drops %d pickups" % [room_id, expected])
+		var expected := 0
+		if RoomCatalog.get_kind(room_id) == RoomCatalog.KIND_COMBAT and reward in [RunPlan.REWARD_CHARM, RunPlan.REWARD_CONSUMABLE]:
+			expected = 2
+		_expect(_pickups().size() == expected, "%s (%s) drops %d pickups: %d" % [room_id, reward, expected, _pickups().size()])
 		_expect(
 			main._mcp_state()["loot"]["pickups"].size() == expected,
 			"%s exposes its pickups" % room_id
@@ -170,7 +184,7 @@ func _test_pickup_dwell() -> void:
 	var item := pickup.item
 	main._update_run_hud()
 	_expect(
-		main.run_value.text == "Run 1 · Room 1/4 · Loot on floor · Exit east ▶",
+		main.run_value.text == "Run 1 · Old Court 1/5 · Gate Yard · Loot on floor · Exit ▶",
 		"the run line mentions the loot: %s" % main.run_value.text
 	)
 	_expect(
@@ -235,7 +249,7 @@ func _test_pickup_freezes_while_paused() -> void:
 
 func _test_pickup_under_the_hero_waits() -> void:
 	var main := _make_main(&"gate_yard")
-	main.player.position = LootTable.PICKUP_POSITIONS[0]
+	main.player.position = LootTable.pickup_positions(&"gate_yard", 2, 1)[0]
 	main.room_runner.debug_clear_room()
 	var pickup := _pickups()[0]
 	_step(pickup, 2.0)
@@ -250,13 +264,15 @@ func _test_pickup_under_the_hero_waits() -> void:
 
 func _test_replacement() -> void:
 	var main := _make_main(&"bell_vestry")
-	var third := LootTable.offer(main.room_runner.run_seed, 2)[0]
+	main.room_runner.reward_type = RunPlan.REWARD_CHARM
+	main.room_runner.bonus = null
+	var offered := LootTable.offer(main.room_runner.run_seed, 2, RunPlan.REWARD_CHARM)
 	var held := LootTable.offer(main.room_runner.run_seed, 0)[0]
 	main.player.take_loot(held)
 	main.player.charm_cooldown_left = 5.0
 	main.room_runner.debug_clear_room()
 	var pickup := _pickups()[0]
-	_expect(pickup.item.id == third and third != held, "room 3 offers a charm not offered before")
+	_expect(pickup.item.id == offered[0], "a charm reward offers its charms")
 	_expect(
 		pickup.get_panel_text().contains("Replaces %s" % ItemCatalog.get_display_name(held)),
 		"a full slot warns what it destroys: %s" % pickup.get_panel_text()
@@ -265,8 +281,8 @@ func _test_replacement() -> void:
 	main.player.position = pickup.position
 	_step(pickup, 0.8)
 	_expect(
-		main.player.run_loadout.charm_id == third and main.player.charm_cooldown_left == 0.0,
-		"the third charm replaces it and arrives ready"
+		main.player.run_loadout.charm_id == offered[0] and main.player.charm_cooldown_left == 0.0,
+		"the new charm replaces it and arrives ready"
 	)
 	_free_main(main)
 
@@ -285,7 +301,7 @@ func _test_cleanup() -> void:
 	main.room_runner.debug_clear_room()
 	main.player.charm_cooldown_left = 3.0
 	main.room_runner.debug_clear_room()
-	main.player.position = RoomCatalog.get_exit(main.room_runner.room_id).get_center()
+	main.player.position = (main.room_runner.doors[0]["rect"] as Rect2).get_center()
 	main._on_room_exit_reached()
 	_expect(
 		main.player.run_loadout.charm_id == &"clapper_charm"
@@ -562,7 +578,7 @@ func _test_splinter_bead() -> void:
 	for enemy in enemies:
 		enemy.max_health = 1000.0
 		enemy.health = 1000.0
-	var damage := hero.attack_damage
+	var damage := hero.attack_damage * WeaponCatalog.get_weapon(&"sword").damage_multiplier
 	hero._swing_melee(WeaponCatalog.get_weapon(&"sword"))
 	_expect(
 		is_equal_approx(first.health, 1000.0 - damage)
@@ -675,43 +691,39 @@ func _test_consumable_offers() -> void:
 	var seen := {}
 	for hero_number in range(1, 30):
 		var run_seed := 1000 + hero_number * 7919
-		var second := LootTable.offer(run_seed, 1)
-		var third := LootTable.offer(run_seed, 2)
+		var pair := LootTable.offer(run_seed, 1, RunPlan.REWARD_CONSUMABLE)
 		_expect(
-			second.size() == 1 and third.size() == 2
-			and second[0] in LootTable.CONSUMABLE_POOL and third[1] in LootTable.CONSUMABLE_POOL
-			and third[0] in LootTable.CHARM_POOL and second[0] != third[1],
-			"room 2 offers a consumable, room 3 the last charm or the other one: %s %s" % [second, third]
+			pair.size() == 2 and pair[0] in LootTable.CONSUMABLE_POOL and pair[1] in LootTable.CONSUMABLE_POOL
+			and pair[0] != pair[1],
+			"a consumable reward offers both: %s" % [pair]
 		)
-		seen[second[0]] = true
+		seen[pair[0]] = true
 	_expect(seen.size() == 2, "either consumable can come first")
 
 
+## A room's offer is one pick: taking any pickup removes the others.
 func _test_room_three_takes_one() -> void:
 	for taken_index in 2:
 		var main := _make_main(&"bell_vestry")
+		main.room_runner.reward_type = RunPlan.REWARD_CONSUMABLE
+		main.room_runner.bonus = null
 		var run_seed: int = main.room_runner.run_seed
-		var held := LootTable.offer(run_seed, 1)[0]
+		var held := LootTable.offer(run_seed, 1, RunPlan.REWARD_CONSUMABLE)[0]
 		main.player.take_loot(held)
 		main.room_runner.debug_clear_room()
 		var pickups := _pickups()
-		var item_pickup := pickups[1]
+		var item_pickup := pickups[taken_index]
 		_expect(
-			pickups[0].get_kind_label() == "CHARM" and item_pickup.get_kind_label() == "ITEM"
-			and item_pickup.get_panel_text().contains("Replaces %s" % ItemCatalog.get_display_name(held))
-			and not pickups[0].get_panel_text().contains("Replaces"),
-			"a charm and an item, and the full item slot warns: %s" % item_pickup.get_panel_text()
+			pickups.size() == 2 and item_pickup.get_kind_label() == "ITEM"
+			and item_pickup.get_panel_text().contains("Replaces %s" % ItemCatalog.get_display_name(held)),
+			"two items, and the full item slot warns: %s" % item_pickup.get_panel_text()
 		)
-		var chosen := pickups[taken_index]
-		var chosen_item := chosen.item
-		chosen.step(PHYSICS_STEP)
-		main.player.position = chosen.position
-		_step(chosen, 0.8)
-		var charm_taken := chosen_item.kind == ItemDefinition.Kind.CHARM
+		var chosen_item := item_pickup.item
+		item_pickup.step(PHYSICS_STEP)
+		main.player.position = item_pickup.position
+		_step(item_pickup, 0.8)
 		_expect(
-			_pickups().is_empty()
-			and main.player.run_loadout.charm_id == (chosen_item.id if charm_taken else &"")
-			and main.player.run_loadout.item_id == (held if charm_taken else chosen_item.id),
+			_pickups().is_empty() and main.player.run_loadout.item_id == chosen_item.id,
 			"only one of the two can be taken"
 		)
 		_free_main(main)
@@ -879,18 +891,18 @@ func _test_item_carries_until_used() -> void:
 	main.player.take_loot(&"rally_flask")
 	while main.room_runner.room_id != RoomCatalog.TRIAL_ROOM_ID:
 		main.room_runner.debug_clear_room()
-		main.player.position = RoomCatalog.get_exit(main.room_runner.room_id).get_center()
+		main.player.position = (main.room_runner.doors[0]["rect"] as Rect2).get_center()
 		main._on_room_exit_reached()
 	_expect(main.player.run_loadout.item_id == &"rally_flask", "the item reaches the Trial")
 	main.encounter_director.try_trigger(5, false, [&"vanguard"])
 	main.debug_clear_encounter()
 	main.room_runner.step()
-	main.player.position = RoomCatalog.get_exit(main.room_runner.room_id).get_center()
+	main.player.position = (main.room_runner.doors[0]["rect"] as Rect2).get_center()
 	main._on_room_exit_reached()
 	_expect(
-		RoomCatalog.get_kind(main.room_runner.room_id) == RoomCatalog.KIND_ARENA
+		RoomCatalog.get_zone(main.room_runner.room_id) == &"sunken_cloister"
 		and main.player.run_loadout.item_id == &"rally_flask",
-		"and the open arena"
+		"and the next zone"
 	)
 	main.player.take_damage(10000.0)
 	main.player.invulnerability_time_left = 0.0

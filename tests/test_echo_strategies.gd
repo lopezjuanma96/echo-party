@@ -5,7 +5,6 @@ extends SceneTree
 
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
-const MainScript := preload("res://src/main/main.gd")
 
 const DT := 1.0 / 60.0
 const BOUNDS := Rect2(-900.0, -550.0, 1800.0, 1100.0)
@@ -164,9 +163,8 @@ func _test_commander_cycle() -> void:
 		first.chosen_strategy == &"keep_back" and second.chosen_strategy == &"follow",
 		"E on one addressed echo changes only that echo"
 	)
+	# The order before left Echo 2 addressed.
 	second.set_strategy(&"hold")
-	commander.cycle_address(1, 2)
-	commander.cycle_address(1, 2)
 	commander.cycle_strategy(echoes)
 	_expect(
 		not second.is_holding_position and second.chosen_strategy == &"press",
@@ -179,8 +177,8 @@ func _test_commander_cycle() -> void:
 
 func _test_key_binding() -> void:
 	_expect(
-		MainScript.DEFAULT_KEY_BINDINGS.get(&"echo_strategy") == [KEY_E]
-		and MainScript.DEFAULT_KEY_BINDINGS.get(&"echo_hold") == [KEY_Q],
+		InputBindings.DEFAULTS[&"echo_strategy"]["keys"] == [KEY_E]
+		and InputBindings.DEFAULTS[&"echo_hold"]["keys"] == [KEY_Q],
 		"E cycles strategies and Q still toggles hold"
 	)
 

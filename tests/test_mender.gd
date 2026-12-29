@@ -57,9 +57,9 @@ func _test_mender_loadout() -> void:
 	_expect(
 		mace != null
 		and sling != null
-		and is_equal_approx(mace.damage_multiplier, 0.8)
-		and is_equal_approx(sling.damage_multiplier, 0.8),
-		"both Mender weapons use the 0.8 damage multiplier"
+		and is_equal_approx(mace.damage_multiplier, 1.0)
+		and is_equal_approx(sling.damage_multiplier, 0.9),
+		"Mace hits at the full base, Sling at 0.9 of it"
 	)
 	_expect(
 		JobCatalog.get_spell_ids(&"mender", 3)[0] == &"mend"
@@ -148,7 +148,7 @@ func _test_mender_damage_multiplier() -> void:
 	enemy.spawn_grace = 0.0
 	enemy.position = main.player.position + Vector2(50.0, 0.0)
 	main.player._swing_melee(WeaponCatalog.get_weapon(&"mace"))
-	_expect(enemy.health == 30.0, "25 base damage becomes 20 with Mace")
+	_expect(enemy.health == 25.0, "Mace deals the full 25 base damage")
 	main.free()
 	current_scene = null
 

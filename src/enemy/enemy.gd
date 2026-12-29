@@ -3,10 +3,19 @@ extends CharacterBody2D
 
 
 signal defeated(experience_reward: int)
+## Damage that landed, after guards and wards.
+signal hurt(amount: float)
 ## Emitted right after `defeated`, with where the enemy fell. Field drops listen.
 signal killed(at: Vector2)
 signal dealt_damage(enemy_id: StringName, target: Node, applied: float)
 
+
+## The share of a hit a linked enemy takes while its Chanter lives.
+const WARD_SCALE := 0.4
+
+const HEAVY_HEALTH := 250.0
+## A hit this big stops the target's sprite for a moment.
+const HOLD_DAMAGE := 30.0
 
 @export var enemy_id := &"drifter"
 @export var enemy_name := "Drifter"
@@ -18,6 +27,11 @@ signal dealt_damage(enemy_id: StringName, target: Node, applied: float)
 @export var max_health := 50.0
 @export var experience_reward := 50
 @export var spawn_grace := 0.0
+## The elite modifier on this enemy (see EnemyModifiers), or empty.
+@export var elite_id := &""
+## How strongly a wanderer leans toward the nearest friendly when it picks a
+## direction: 0 is the old random walk, 1 a straight chase.
+@export var drift_weight := 0.0
 
 @onready var contact_area: Area2D = $ContactArea
 @onready var body: Polygon2D = $Body
@@ -38,14 +52,28 @@ var _spawn_grace_elapsed := 0.0
 ## advances any timer; see `apply_freeze`.
 var _freeze_left := 0.0
 var _frost: FrostShell
+## Elite state: the share of each hit that gets through, and the warding timer
+## (seconds until the next hit is ignored again; zero means the ward is up).
+var damage_taken_scale := 1.0
+var ward_left := 0.0
+## A Chanter whose link shields this enemy, or null.
+var warded_by: EnemyActor
+var _body_radius := -1.0
+## Share of maximum health a new enemy starts with (a revived wisp).
+var start_health_fraction := 1.0
+## True when whoever made this enemy already set its maximum health, so a
+## director's party scaling must not apply to it again.
+var health_fixed_by_parent := false
 
 
 func _ready() -> void:
-	health = max_health
+	health = max_health * start_health_fraction
 	_base_body_color = body.color
 	sprite = CombatSprite.attach(body, String(enemy_id))
 	defeated.connect(sprite.shatter.unbind(1))
-	if enemy_id in [&"drifter", &"skitter"]:
+	if is_heavy():
+		EnemyHealthBar.attach(self)
+	if enemy_id in [&"drifter", &"skitter", &"twin_wisp"]:
 		dealt_damage.connect(_show_contact)
 	random.seed = simulation_seed
 	_choose_direction()
@@ -86,6 +114,11 @@ func _physics_process(delta: float) -> void:
 		_choose_direction()
 
 	velocity = move_direction * move_speed
+	var near := EnemyTargeting.nearest_friendly(self)
+	if near != null and EnemyChase.in_contact(self, near):
+		velocity = Vector2.ZERO
+	elif near != null:
+		velocity += EnemyChase.separation(self) * move_speed
 	move_and_slide()
 
 	if get_slide_collision_count() > 0:
@@ -100,6 +133,8 @@ func _physics_process(delta: float) -> void:
 ## grace is not behaviour, so it keeps running under a freeze.
 func _advance_spawn_grace(delta: float) -> bool:
 	var frozen := _advance_freeze(delta)
+	if not frozen:
+		ward_left = maxf(ward_left - delta, 0.0)
 	if spawn_grace > 0.0:
 		_spawn_grace_elapsed += delta
 		spawn_grace = maxf(spawn_grace - delta, 0.0)
@@ -162,9 +197,15 @@ func _hide_frost() -> void:
 		_frost = null
 
 
+## A drifter wanders but leans toward the nearest friendly, so the first enemy
+## of a run does come for you. The random draws stay the same two per choice.
 func _choose_direction() -> void:
 	move_direction = Vector2.RIGHT.rotated(random.randf_range(0.0, TAU))
 	direction_time_left = random.randf_range(min_direction_time, max_direction_time)
+	var near := EnemyTargeting.nearest_friendly(self) if is_inside_tree() else null
+	if near != null and drift_weight > 0.0:
+		var toward := (near.global_position - global_position).normalized()
+		move_direction = (move_direction * (1.0 - drift_weight) + toward * drift_weight).normalized()
 
 
 func _damage_contact(delta: float) -> void:
@@ -204,27 +245,74 @@ func _choose_contact_target() -> Node2D:
 
 func _deal_damage(target: Node, amount: float) -> void:
 	var health_before := float(target.get("health"))
-	target.take_damage(amount)
+	target.take_damage(amount * SmokeCloud.damage_scale_at(global_position), global_position)
 	var applied := health_before - float(target.get("health"))
 	dealt_damage.emit(enemy_id, target, applied)
 
 
-func take_damage(amount: float, interrupts: bool = false) -> void:
-	if is_defeated or spawn_grace > 0.0:
+## `hit_direction` is the way the attack travels (attacker toward this enemy) for a
+## direct hit, and zero for area damage and anything without a line, which a
+## Shieldbearer's guard cannot turn aside.
+func take_damage(amount: float, interrupts: bool = false, hit_direction: Vector2 = Vector2.ZERO) -> void:
+	if is_defeated or spawn_grace > 0.0 or is_untargetable():
 		return
+	if elite_id == &"warding" and ward_left <= 0.0:
+		ward_left = EnemyModifiers.WARD_RECHARGE
+		sprite.flash()
+		EnemyPopup.show_on(self, "WARDED", EnemyPopup.WARD_COLOR)
+		return
+	amount *= _hit_scale(amount, interrupts, hit_direction) * damage_taken_scale * _ward_scale()
 	health = maxf(health - amount, 0.0)
+	hurt.emit(amount)
 	HitEffect.spawn(self, false)
 	if health <= 0.0:
 		is_defeated = true
 		defeated.emit(experience_reward)
 		killed.emit(global_position)
+		_on_death()
 		queue_free()
 		return
 	_on_damaged(amount, interrupts)
 
 
-func _on_damaged(_amount: float, _interrupts: bool) -> void:
+## The share of a hit that lands before modifiers. A subclass with a guard
+## overrides this; it may also react to the hit (a broken guard).
+func _hit_scale(_amount: float, _interrupts: bool, _hit_direction: Vector2) -> float:
+	return 1.0
+
+
+## Burrowed enemies cannot be hit at all.
+func is_untargetable() -> bool:
+	return false
+
+
+func _ward_scale() -> float:
+	if is_instance_valid(warded_by) and warded_by.is_warding():
+		return WARD_SCALE
+	return 1.0
+
+
+## True while this enemy shields others: only the Chanter does.
+func is_warding() -> bool:
+	return false
+
+
+## Runs once, after the kill is announced and before the node is freed: splitting,
+## revival and anything else that outlives the body.
+func _on_death() -> void:
+	if elite_id == &"splitting":
+		EnemyModifiers.split(self)
+
+
+## Tough enough that a player wants to see how much is left.
+func is_heavy() -> bool:
+	return max_health >= HEAVY_HEALTH or not elite_id.is_empty()
+
+
+func _on_damaged(amount: float, interrupts: bool) -> void:
 	sprite.flash()
+	if interrupts or amount >= HOLD_DAMAGE:
+		sprite.hold()
 	body.color = Color("78e6a3")
 	var hit_tween := create_tween()
 	hit_tween.tween_property(body, "color", _base_body_color, 0.12)
@@ -232,6 +320,56 @@ func _on_damaged(_amount: float, _interrupts: bool) -> void:
 
 func is_casting() -> bool:
 	return false
+
+
+## `get_body_radius` for any node: zero when it is not an enemy.
+static func radius_of(node: Node) -> float:
+	var enemy := node as EnemyActor
+	return enemy.get_body_radius() if enemy != null else 0.0
+
+
+## The radius of the body's collider, for contact distances. Cached.
+func get_body_radius() -> float:
+	if _body_radius < 0.0:
+		_body_radius = 18.0
+		var collider := get_node_or_null("CollisionShape2D") as CollisionShape2D
+		if collider != null and collider.shape is CircleShape2D:
+			_body_radius = (collider.shape as CircleShape2D).radius
+		elif collider != null and collider.shape is RectangleShape2D:
+			_body_radius = maxf((collider.shape as RectangleShape2D).size.x, (collider.shape as RectangleShape2D).size.y) * 0.5
+	return _body_radius
+
+
+## "Swift Brute" for an elite, the plain name otherwise.
+func get_display_name() -> String:
+	if elite_id.is_empty():
+		return enemy_name
+	return "%s %s" % [EnemyModifiers.get_display_name(elite_id), enemy_name]
+
+
+## Applies an elite modifier. Call it before the enemy enters the tree, so its
+## health is read as full.
+func apply_modifier(modifier_id: StringName) -> bool:
+	return EnemyModifiers.apply(self, modifier_id)
+
+
+## Hands a new enemy (a called Skitter, a split shard, a revived wisp) to whatever
+## spawned this one, which wires it like any other and adds it to the room. A wall in
+## the way stops it on this side: one placed beyond it could never be reached, and
+## the room would never clear.
+func spawn_adopted(child: EnemyActor, at: Vector2) -> bool:
+	var host := get_parent()
+	if child == null:
+		return false
+	if host == null or not host.has_method(&"adopt_enemy"):
+		child.free()
+		return false
+	var wall := KinematicCollision2D.new()
+	if is_inside_tree() and test_move(global_transform, at - position, wall):
+		at = position + wall.get_travel()
+	child.position = at
+	host.call(&"adopt_enemy", child)
+	return true
 
 
 ## What this enemy is about to hit, as plain data for echo tactics; empty when it
@@ -242,6 +380,27 @@ func is_casting() -> bool:
 ## test of the subclass, not its drawing.
 func get_threat() -> Dictionary:
 	return {}
+
+
+## The keys every enemy reports, with its state name and countdown; `extra` adds
+## the rest. New enemies build their `_mcp_state` from this.
+func _state_dict(state_name: StringName, time_left: float, extra: Dictionary = {}) -> Dictionary:
+	var result := {
+		"enemy_id": String(enemy_id),
+		"pos_x": global_position.x,
+		"pos_y": global_position.y,
+		"health": health,
+		"max_health": max_health,
+		"state": "spawn_grace" if spawn_grace > 0.0 else ("defeated" if is_defeated else String(state_name)),
+		"state_time_left": spawn_grace if spawn_grace > 0.0 else time_left,
+		"stable_spawn_order": stable_spawn_order,
+		"is_frozen": is_frozen(),
+		"is_casting": is_casting(),
+		"elite": String(elite_id),
+		"warded": is_instance_valid(warded_by) and warded_by.is_warding(),
+	}
+	result.merge(extra, true)
+	return result
 
 
 func _mcp_state() -> Dictionary:

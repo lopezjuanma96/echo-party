@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/weapon_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shield"
+display_name = "Shield"
+attack_kind = 2
+cooldown = 1.0
+attack_range = 64.0
+arc_degrees = 100.0
+damage_multiplier = 0.4
+interrupts = true
+knockback = 70.0
+block_reduction = 0.7
+block_arc_degrees = 150.0
+block_move_scale = 0.5
+summary = "Hold: block the front, slowly. Press: shove, breaks casts"

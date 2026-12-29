@@ -748,8 +748,8 @@ func _positions_and_seeds() -> Dictionary:
 func _test_counter_attribution() -> void:
 	var court := _make_court()
 	var director: EncounterDirector = court[2]
-	var hero := _make_hero(court[0], Vector2(0.0, -200.0))
-	var echo := _make_echo(court[0], hero, Vector2(40.0, -200.0))
+	var hero := _make_hero(court[0], Vector2(0.0, -120.0))
+	var echo := _make_echo(court[0], hero, Vector2(40.0, -120.0))
 	director.start_encounter([&"vanguard", &"mender"])
 	_expect(director.had_echo and director.echo_survived, "the director notes the echo at trigger")
 	_step_until(director, EncounterDirector.STATE_ACTIVE)
@@ -899,7 +899,7 @@ func _test_modal_annotations() -> void:
 		main.choice_modal.active.buttons[0].text.contains("INTERRUPT · AREA ★")
 		and main.choice_modal.active.buttons[1].text.contains("AREA ★")
 		and main.choice_modal.active.buttons[2].text.contains("SUSTAIN ★")
-		and main.choice_modal.active.buttons[0].text.begins_with("[1] VANGUARD\nSword and Lance"),
+		and main.choice_modal.active.buttons[0].text.begins_with("[1] VANGUARD\nUp front"),
 		"no echo: every option is starred for the needs it covers"
 	)
 	main.free()

@@ -91,7 +91,7 @@ func get_kind_label() -> String:
 
 
 func get_panel_text() -> String:
-	var lines: Array[String] = [item.display_name, "%s · stand to take" % get_kind_label(), item.summary]
+	var lines: Array[String] = [item.display_name, "%s · stand to take one" % get_kind_label(), item.summary]
 	if not get_replaced_name().is_empty():
 		lines.append("Replaces %s" % get_replaced_name())
 	return "\n".join(lines)
@@ -114,7 +114,7 @@ func _build_panel() -> void:
 	content.add_theme_constant_override(&"separation", 1)
 	panel.add_child(content)
 	content.add_child(_make_label(item.display_name, &"Heading", 17))
-	content.add_child(_make_label("%s · stand to take" % get_kind_label(), &"Caption", 14))
+	content.add_child(_make_label("%s · stand to take one" % get_kind_label(), &"Caption", 14))
 	summary = _make_label(item.summary.replace(" s.", " s."), &"", 14)
 	summary.hide()
 	content.add_child(summary)

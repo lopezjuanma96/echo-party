@@ -8,6 +8,12 @@ const SCALES := [1.0, 0.82, 1.0, 1.14]
 
 var full := false
 var size_index := 0
+## Casting: click the target (true) or hold the key to aim and release to cast.
+var click_casting := true
+var rumble := true
+var shake := true
+## First-time tips already shown on this computer (see `FirstHints`).
+var hints_seen: Array[StringName] = []
 var _path: String
 var _config := ConfigFile.new()
 
@@ -21,6 +27,15 @@ func _init(path := PATH) -> void:
 	var size: Variant = _config.get_value("hud", "size", "Auto")
 	if size is String:
 		size_index = maxi(0, SIZES.find(size))
+	click_casting = _config.get_value("input", "casting", "click") != "quick"
+	var pad: Variant = _config.get_value("input", "rumble", true)
+	rumble = not (pad is bool and not pad)
+	var camera: Variant = _config.get_value("hud", "shake", true)
+	shake = not (camera is bool and not camera)
+	var seen: Variant = _config.get_value("hud", "hints", PackedStringArray())
+	if seen is PackedStringArray or seen is Array:
+		for id: Variant in seen:
+			hints_seen.append(StringName(str(id)))
 
 
 func save() -> void:
@@ -28,6 +43,10 @@ func save() -> void:
 		return
 	_config.set_value("hud", "full", full)
 	_config.set_value("hud", "size", SIZES[size_index])
+	_config.set_value("input", "casting", "click" if click_casting else "quick")
+	_config.set_value("input", "rumble", rumble)
+	_config.set_value("hud", "shake", shake)
+	_config.set_value("hud", "hints", PackedStringArray(hints_seen))
 	if _config.save(_path) != OK:
 		push_warning("Could not save HUD preferences")
 

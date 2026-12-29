@@ -124,6 +124,15 @@ func party_job_ids() -> Array[StringName]:
 	return job_ids
 
 
+## What each party member provides to a Trial: the job's ID for the starter set,
+## the weapon set's ID for any other (see PartyNeeds.provider_id).
+func party_provider_ids() -> Array[StringName]:
+	var provider_ids: Array[StringName] = []
+	for record: HeroRecord in party:
+		provider_ids.append(PartyNeeds.provider_id(record.replay_progression().get_job_id(), record.get_equipment()))
+	return provider_ids
+
+
 func to_dict() -> Dictionary:
 	var party_data: Array = []
 	for record: HeroRecord in party:

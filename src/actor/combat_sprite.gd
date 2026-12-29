@@ -4,10 +4,14 @@ extends Sprite2D
 
 const CONTACT_TIME := 0.067
 const ACTION_TIME := 0.15
+## A solid hit holds the target's frame and jolts it: hit-stop the simulation never sees.
+const HOLD_TIME := 0.08
 const FLASH := Color(3.0, 2.4, 2.0)
 const CHIP_FRAMES := 4
 const ROLL_FRAMES := 4
 
+const WornArt := preload("res://src/actor/worn_art.gd")
+var _gear: WornArt
 var _action_left := 0.0
 var _contact_frame := 6
 var _body: Polygon2D
@@ -15,6 +19,7 @@ var _art_id := ""
 var _age := 0.0
 var _moving := false
 var _flash_left := 0.0
+var _hold_left := 0.0
 ## True holds the current frame: no idle or walk cycle and no action timer.
 var frozen := false
 
@@ -54,6 +59,10 @@ func strike(weapon: StringName, direction: Vector2) -> void:
 	match weapon:
 		&"lance", &"staff", &"sling": _contact_frame = 8
 		&"mend": _contact_frame = 10
+		&"shield", &"greatsword_slash", &"greatsword_whirl", &"storm_bolt", &"storm_burst", \
+		&"orb", &"ward", &"bell_swing", &"bell_toll", &"censer_swing", &"censer_smoke":
+			# Plant the forward foot and recover with the equipped weapon still in hand.
+			_contact_frame = 2
 		_: _contact_frame = 6
 	if absf(direction.x) > 0.05:
 		flip_h = direction.x < 0.0
@@ -72,6 +81,8 @@ func roll(direction: Vector2, progress: float) -> void:
 	_action_left = 0.0
 	flip_h = direction.x < 0.0
 	frame = hframes - CHIP_FRAMES - ROLL_FRAMES + mini(int(progress * ROLL_FRAMES), ROLL_FRAMES - 1)
+	if _gear:
+		_gear.hide()
 
 
 ## Only the chips outlive their actor. A player's death can immediately move
@@ -112,6 +123,10 @@ func shatter(player := false) -> void:
 	tween.tween_callback(owner_node.queue_free)
 
 
+func hold() -> void:
+	_hold_left = HOLD_TIME
+
+
 func flash() -> void:
 	_flash_left = 0.12
 	self_modulate = FLASH
@@ -120,7 +135,10 @@ func flash() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	if not frozen:
+	if _hold_left > 0.0:
+		_hold_left = maxf(0.0, _hold_left - delta)
+		offset.x = 0.0 if _hold_left == 0.0 else (1.5 if int(_hold_left * 50.0) % 2 == 0 else -1.5)
+	elif not frozen:
 		_age += delta
 		_action_left = maxf(0.0, _action_left - delta)
 		if hframes == 2:
@@ -131,10 +149,11 @@ func _process(delta: float) -> void:
 
 
 func animate(velocity: Vector2, facing: Vector2, pose: int = -1) -> void:
-	if not visible:
+	if not visible or _hold_left > 0.0:
 		return
 	if pose < 0 and _action_left > 0.0:
 		frame = release_pose(ACTION_TIME - _action_left, _contact_frame)
+		_face_shield(facing)
 		return
 	if absf(facing.x) > 0.05:
 		flip_h = facing.x < 0.0
@@ -148,3 +167,19 @@ func animate(velocity: Vector2, facing: Vector2, pose: int = -1) -> void:
 		frame = 2 + int(_age * 10.0) % 4
 	else:
 		frame = int(_age * 2.0) % 2
+	_face_shield(facing)
+
+
+func _face_shield(facing: Vector2) -> void:
+	if _art_id != "shieldbearer":
+		return
+	var step := roundi(Vector2(absf(facing.x), facing.y).angle() / (PI / 4))
+	var band := -step + 2 if step < 0 else step
+	frame += 11 * band
+
+
+func wear(set_id: StringName, head: StringName) -> void:
+	if not _gear:
+		_gear = WornArt.new()
+		add_child(_gear)
+	_gear.update_gear(self, set_id, head, _action_left > 0.0 and _contact_frame == 2 and frame == 2)

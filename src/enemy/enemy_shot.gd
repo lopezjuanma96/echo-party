@@ -16,15 +16,28 @@ const SHOT_GROUP := &"enemy_shots"
 
 var travel_direction := Vector2.RIGHT
 var distance_traveled := 0.0
+## Bodies reached since the last step; `ShotContact` picks the one that is hit.
+var _touched: Array[Node2D] = []
+## Where the dart was fired from, for the smoke it left.
+var origin := Vector2.ZERO
 
 
 func _ready() -> void:
 	add_to_group(SHOT_GROUP)
 	CombatSprite.attach($Body, "dart")
-	body_entered.connect(_on_body_entered)
+	body_entered.connect(_touch)
 
 
 func _physics_process(delta: float) -> void:
+	while not _touched.is_empty():
+		var struck := ShotContact.first(_touched, travel_direction)
+		if struck == null:
+			_touched.clear()
+			break
+		_touched.erase(struck)
+		_on_body_entered(struck)
+		if is_queued_for_deletion():
+			return
 	var movement := travel_direction * move_speed * delta
 	position += movement
 	distance_traveled += movement.length()
@@ -57,11 +70,16 @@ func launch(
 	travel_distance: float
 ) -> void:
 	global_position = spawn_position
+	origin = spawn_position
 	travel_direction = direction.normalized()
 	rotation = travel_direction.angle()
 	damage = attack_damage
 	move_speed = travel_speed
 	max_distance = travel_distance
+
+
+func _touch(other: Node2D) -> void:
+	_touched.append(other)
 
 
 func _on_body_entered(other: Node2D) -> void:
@@ -71,6 +89,6 @@ func _on_body_entered(other: Node2D) -> void:
 		if bool(other.get("is_defeated")):
 			return
 		var health_before := float(other.get("health"))
-		other.take_damage(damage)
+		other.take_damage(damage * SmokeCloud.damage_scale_at(origin), global_position)
 		hit_friendly.emit(other, health_before - float(other.get("health")))
 	queue_free()

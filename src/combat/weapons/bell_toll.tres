@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/weapon_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bell_toll"
+display_name = "Toll"
+attack_kind = 5
+cooldown = 5.0
+attack_range = 120.0
+damage_multiplier = 0.7
+heal_amount = 16.0
+summary = "Ring: small damage, heals friends inside"

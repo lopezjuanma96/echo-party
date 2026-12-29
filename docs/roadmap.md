@@ -111,25 +111,30 @@ runs alongside the room sequence. It replaces the placeholder shapes early so
 human playtests start from a game worth playing. It runs on its own branch
 and pauses when its model is out of credits, while gameplay slices continue.
 
-### Next In M4
+Still open from M4: the boss ([plan](plans/m4-boss.md), whose decisions B1, B2, B5 and
+B11 need a new look now that echoes evade) and audio
+([proposal](plans/m4-audio-direction.md)). The user set both aside.
 
-In rough order, from the same session and from what is still open above:
+## M5: Depth
 
-1. Human playtest of the spell and strategy build, with the questions listed in
-   the follow-up plan.
-2. The boss ([plan](plans/m4-boss.md)). Its open decisions B1, B2, B5 and B11 need
-   a look first: echoes now evade, and Guard and Frost Ring did not exist when it
-   was written.
-3. Skill trees, next to start (user, 2026-12-28): how spells grow and what fills
-   slots 3 and 4. See the [handoff notes](plans/m4-skill-trees.md). There is no
-   healing attribute, by the user's decision.
-4. Onboarding: teach telegraphs, interrupts, spells and echo strategies in play,
-   so the compact HUD can stay quiet.
-5. The audio pass ([proposal](plans/m4-audio-direction.md)).
-6. A central room between runs with an equipment screen, where weapons are
-   changed instead of in combat. Set aside by the user for now, like the boss and
-   audio.
-7. Complete run summary, including what each echo did and what defeated it.
+Skill trees, click casting and a controller, a walkable hub, equipment and weapon
+sets, three zones with goals and new enemies. Requested by the user on 2026-12-28; see
+the [plan](plans/m5-depth-pass.md) for the decisions and what an outside review changed.
+
+Exit condition: two runs with the same job feel different because of the doors, skills
+and equipment chosen, and a player can say why their party won or lost.
+
+Status (2026-12-29): implemented, with bot results in
+[Game Design](game-design.md#run-matrix). After a first look the user kept every
+decision for now, and finds the game much easier with the new spells.
+
+Next, in rough order:
+
+1. Raise the difficulty ([#8](https://github.com/lopezjuanma96/echo-party/issues/8)).
+2. Sound ([#11](https://github.com/lopezjuanma96/echo-party/issues/11)), then the boss.
+3. Open decisions: spell keys ([#9](https://github.com/lopezjuanma96/echo-party/issues/9))
+   and discarding a fallen hero for free
+   ([#10](https://github.com/lopezjuanma96/echo-party/issues/10)).
 
 ## Later Exploration
 
@@ -138,6 +143,6 @@ In rough order, from the same session and from what is still open above:
 - unlockable additions to loot pools;
 - larger parties and formation tools;
 - long-term collection goals;
-- accessibility and control remapping; and
+- control remapping and accessibility options; and
 - behavior learned from play traces, only if it offers clear value over
   inspectable tactical policies.

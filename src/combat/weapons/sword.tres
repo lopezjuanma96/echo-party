@@ -9,3 +9,4 @@ display_name = "Sword"
 cooldown = 0.42
 attack_range = 82.0
 arc_degrees = 70.0
+damage_multiplier = 1.15

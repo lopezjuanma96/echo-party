@@ -1,0 +1,31 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/enemy/chanter.gd" id="1_chanter"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_chanter"]
+radius = 20.0
+
+[node name="Chanter" type="CharacterBody2D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_chanter")
+enemy_id = &"chanter"
+enemy_name = "Chanter"
+move_speed = 85.0
+contact_damage = 0.0
+max_health = 110.0
+experience_reward = 80
+
+[node name="Body" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-6, -22, 6, -22, 6, -6, 22, -6, 22, 6, 6, 6, 6, 22, -6, 22, -6, 6, -22, 6, -22, -6, -6, -6)
+color = Color(0.490196, 0.360784, 1, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_chanter")
+
+[node name="ContactArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactArea"]
+shape = SubResource("CircleShape2D_chanter")

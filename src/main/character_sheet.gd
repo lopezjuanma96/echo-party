@@ -5,6 +5,8 @@ extends Control
 signal chosen(option: int, slot: int, level: int)
 signal selected(sheet: CharacterSheet)
 signal undo_requested(slot: int)
+signal skill_requested(slot: int, skill_id: StringName)
+signal tab_changed(slot: int, tab: int)
 
 const WIDTH := 376
 const HEIGHT := 544
@@ -14,9 +16,9 @@ const STEEL := Color("adc7dc")
 const INK := Color("101126")
 const IVORY := Color("fff4d6")
 const JOB_KITS := {
-	&"vanguard": "Sword and Lance · Guard",
-	&"arcanist": "Wand and Staff · Frost Ring",
-	&"mender": "Mace and Sling · Mend",
+	&"vanguard": "Up front: guards, breaks casts",
+	&"arcanist": "From afar: hits whole groups",
+	&"mender": "Support: heals and protects",
 }
 const BONUSES := {
 	&"might": "+%d attack damage" % HeroProgression.MIGHT_ATTACK_BONUS,
@@ -24,8 +26,13 @@ const BONUSES := {
 }
 const ATTRIBUTES_TOP := 314
 const ROW_TOP := 348
-const ROW_STRIDE := 72
-const ROW_HEIGHT := 64
+const ROW_STRIDE := 66
+const ROW_HEIGHT := 58
+## The two pages of a sheet: its build (weapons, attributes) and its skill tree.
+const TAB_BUILD := 0
+const TAB_SKILLS := 1
+const TABS_TOP := 510
+const SKILLS_TOP := 150
 
 var slot: int
 var level := 0
@@ -38,20 +45,32 @@ var owner_name := ""
 var pending_count := 0
 ## True when this visit made a choice here that can still be taken back.
 var can_undo := false
+## The buttons of the page in view: the attribute or job buttons, or the skill nodes.
 var buttons: Array[Button] = []
+var tab := TAB_BUILD
+var skill_view: SkillTreeView
+var _build_buttons: Array[Button] = []
+var _build_page: Control
+var _page: Control = self
+var _tab_buttons: Array[Button] = []
+var _tab_hint: Label
 var _accent: Color
+var _equipment := HeroEquipment.new()
 var _active := false
 var _keys: Array[Label] = []
+var _job_texts: Array[String] = []
+var _undo_button: Button
 
 
 func present(
 	actor: HeroActor, build: HeroProgression, display_name: String,
 	index: int, pending: Array[int], needs: Array[StringName], can_choose := true,
-	undoable := false
+	undoable := false, skills := {}, start_tab := TAB_BUILD
 ) -> void:
 	size = Vector2(WIDTH, HEIGHT)
 	slot = index
 	var echo := actor as EchoActor
+	_equipment = actor.equipment
 	_accent = GOLD if slot < 0 else GLASS
 	var role := "PLAYER" if slot < 0 else "ECHO %d" % (slot + 1)
 	owner_name = role.capitalize()
@@ -72,9 +91,13 @@ func present(
 
 	_label(Rect2(20, 10, 166, 30), role, 19, _accent)
 	var badge := "%d PENDING" % pending.size() if level > 0 else "UP TO DATE"
-	_label(Rect2(226, 12, 132, 28), badge, 15, INK if level > 0 else STEEL, HORIZONTAL_ALIGNMENT_CENTER)
+	var points_waiting := SkillPoints.spendable(skills["plan"]) if skills.has("plan") else 0
+	if level == 0 and points_waiting > 0:
+		badge = "%d TO SPEND" % points_waiting
+	_label(Rect2(226, 12, 132, 28), badge, 15, INK if level > 0 else (_accent if points_waiting > 0 else STEEL), HORIZONTAL_ALIGNMENT_CENTER)
 	if can_undo:
 		var undo := Button.new()
+		_undo_button = undo
 		undo.text = "Undo  [Z / X]"
 		undo.add_theme_font_size_override(&"font_size", 14)
 		undo.focus_mode = FOCUS_NONE
@@ -95,6 +118,12 @@ func present(
 	bar.value = xp
 	_place(bar, Rect2(124, 134, 234, 10))
 
+	_build_page = Control.new()
+	_build_page.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_build_page)
+	_build_page.size = Vector2(WIDTH, HEIGHT)
+	_page = _build_page
+	_label(Rect2(20, 144, 336, 16), EquipmentInfo.set_line(build.get_job_id(), _equipment), 12, STEEL)
 	for i in 2:
 		var x := 18 + i * 174
 		var weapon := actor.weapon_loadout[i] if i < actor.weapon_loadout.size() else &""
@@ -114,7 +143,7 @@ func present(
 	_icon(&"vitality", 20, 260, 32)
 	_label(Rect2(60, 258, 132, 36), "%d/%d HP" % [ceili(actor.health), actor.max_health], 17)
 	_icon(&"might", 194, 260, 32)
-	_label(Rect2(234, 258, 126, 36), "%d base ATK" % actor.attack_damage, 17)
+	_label(Rect2(234, 258, 126, 36), "%d base ATK" % build.get_attack_damage(), 17)
 	if advancing:
 		_jobs(needs)
 	else:
@@ -124,6 +153,80 @@ func present(
 			var verb := "Extend" if echo else "Choose"
 			_label(Rect2(211, ATTRIBUTES_TOP + 3, 145, 26), "%s Lv %d" % [verb, level], 16, STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
 		_attributes(build)
+	_page = self
+	_build_buttons = buttons
+	if not advancing and not skills.is_empty() and (skills["plan"] as HeroProgression).get_job_id() != HeroProgression.JOB_NOVICE:
+		_skills_tab(skills, echo)
+		set_tab(start_tab, false)
+	refresh_prompts()
+
+
+## The Skills page and the strip of tabs under it.
+func _skills_tab(skills: Dictionary, echo: EchoActor) -> void:
+	var plan: HeroProgression = skills["plan"]
+	var live: HeroProgression = skills["live"]
+	var note := "Spent now, undone until you close."
+	if echo != null:
+		var recorded := plan.level
+		note = "Spends its record (Lv %d); ranks go live as it levels." % recorded if plan != live else "Past its record; spent now."
+	skill_view = SkillTreeView.new()
+	skill_view.position = Vector2(0, SKILLS_TOP)
+	skill_view.size = Vector2(WIDTH, TABS_TOP - SKILLS_TOP)
+	add_child(skill_view)
+	skill_view.present(plan, live, bool(skills["can_buy"]), _accent, note)
+	skill_view.buy_requested.connect(func(skill_id: StringName) -> void: skill_requested.emit(slot, skill_id))
+	skill_view.node_focused.connect(selected.emit.bind(self))
+	skill_view.visible = false
+	var points := plan.get_skill_points()
+	var names := ["Build", "Skills" if points <= 0 else "Skills  +%d" % points]
+	for i in 2:
+		var button := Button.new()
+		button.text = names[i]
+		button.toggle_mode = true
+		button.focus_mode = FOCUS_NONE
+		button.add_theme_font_size_override(&"font_size", 15)
+		button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		button.accessibility_name = "%s tab of %s" % [names[i], title]
+		button.pressed.connect(set_tab.bind(i))
+		_place(button, Rect2(18 + i * 118, TABS_TOP, 114, 28))
+		_tab_buttons.append(button)
+	_tab_hint = _label(Rect2(256, TABS_TOP, 102, 28), "[Tab]", 14, STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func has_tree() -> bool:
+	return skill_view != null
+
+
+## Shows the build or the skills. The sheet keeps both; only one is in view.
+func set_tab(value: int, announce := true) -> void:
+	if value == TAB_SKILLS and skill_view == null:
+		value = TAB_BUILD
+	tab = value
+	_build_page.visible = tab == TAB_BUILD
+	if skill_view != null:
+		skill_view.visible = tab == TAB_SKILLS
+		buttons = _build_buttons if tab == TAB_BUILD else _skill_buttons()
+		for i in _tab_buttons.size():
+			_tab_buttons[i].set_pressed_no_signal(i == tab)
+	for label in _keys:
+		label.visible = _active and choosable and tab == TAB_BUILD
+	queue_redraw()
+	if announce:
+		tab_changed.emit(slot, tab)
+		if _active or has_focus():
+			focus_option()
+
+
+func toggle_tab() -> void:
+	if has_tree():
+		set_tab(TAB_SKILLS if tab == TAB_BUILD else TAB_BUILD)
+
+
+func _skill_buttons() -> Array[Button]:
+	var list: Array[Button] = []
+	for node in skill_view.nodes:
+		list.append(node)
+	return list
 
 
 func _loot(x: int, kind: String, id: StringName) -> void:
@@ -143,6 +246,8 @@ func _attributes(build: HeroProgression) -> void:
 		_label(Rect2(184, y + 3, 60, 28), str(build.get_attribute_points(id)), 20, _accent, HORIZONTAL_ALIGNMENT_RIGHT)
 		_keys.append(_label(Rect2(256, y + 1, 32, ROW_HEIGHT - 2), "[%d]" % (i + 1), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 		var plus := _option(Rect2(294, y + 7, 60, ROW_HEIGHT - 14), "+", 26)
+		plus.focus_entered.connect(refresh_prompts)
+		plus.focus_exited.connect(refresh_prompts)
 		plus.accessibility_name = "Increase %s for %s" % [attribute, title]
 		plus.tooltip_text = BONUSES.get(id, "")
 	var note := "Applies now · Undo until you close."
@@ -154,19 +259,22 @@ func _attributes(build: HeroProgression) -> void:
 		note = "Final once you close the sheets."
 	if level > 0 and not choosable:
 		note = "Clear the room first."
-	_label(Rect2(16, ROW_TOP + ids.size() * ROW_STRIDE + 2, 344, 26), note, 16, STEEL, HORIZONTAL_ALIGNMENT_CENTER)
+	_label(Rect2(16, ROW_TOP + ids.size() * ROW_STRIDE + 2, 344, 24), note, 16, STEEL, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _jobs(needs: Array[StringName]) -> void:
 	for i in HeroProgression.JOB_IDS.size():
 		var job := HeroProgression.JOB_IDS[i]
-		var text := "[%d] %s\n%s" % [i + 1, JobCatalog.get_display_name(job).to_upper(), JOB_KITS[job]]
-		var annotation := PartyNeeds.fill_annotation(job, needs)
+		var text := "%s\n%s" % [JobCatalog.get_display_name(job).to_upper(), JOB_KITS[job]]
+		var annotation := PartyNeeds.fill_annotation(job, needs, _equipment)
 		if not annotation.is_empty():
 			text += "\n" + annotation
+		_job_texts.append(text)
 		var y := 300 + i * 78
 		var button := _option(Rect2(14, y, 348, 74), text)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.focus_entered.connect(refresh_prompts)
+		button.focus_exited.connect(refresh_prompts)
 		_icon(job, 20, y + 4, 64)
 
 
@@ -203,15 +311,33 @@ func _option(rect: Rect2, text: String, pixels := 0) -> Button:
 	return button
 
 
+## Number keys on a keyboard; on a pad, A on the row that has focus.
+func refresh_prompts() -> void:
+	var pad := InputPrompt.device == InputPrompt.Device.GAMEPAD
+	for i in _keys.size():
+		_keys[i].text = ("(A)" if _build_buttons[i].has_focus() else "") if pad else "[%d]" % (i + 1)
+	for i in _job_texts.size():
+		_build_buttons[i].text = _job_texts[i] if pad else "[%d] %s" % [i + 1, _job_texts[i]]
+	if _undo_button != null:
+		_undo_button.text = "Undo  (X)" if pad else "Undo  [Z / X]"
+	if _tab_hint != null:
+		_tab_hint.text = "(Y)" if pad else "[Tab]"
+
+
 func set_active(active: bool) -> void:
 	_active = active
 	for label in _keys:
-		label.visible = active and choosable
+		label.visible = active and choosable and tab == TAB_BUILD
 	queue_redraw()
 
 
 func focus_option(index := 0) -> void:
-	if not choosable:
+	if tab == TAB_SKILLS:
+		if buttons.is_empty():
+			grab_focus()
+		else:
+			buttons[clampi(index, 0, buttons.size() - 1)].grab_focus()
+	elif not choosable:
 		grab_focus()
 	else:
 		buttons[clampi(index, 0, buttons.size() - 1)].grab_focus()
@@ -221,7 +347,7 @@ func _place(control: Control, rect: Rect2) -> void:
 	control.position = rect.position
 	if not control is Button:
 		control.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(control)
+	_page.add_child(control)
 	control.size = rect.size
 
 
@@ -253,16 +379,17 @@ func _draw() -> void:
 	draw_rect(Rect2(3, 3, WIDTH - 6, 44), Color("382d3b") if slot < 0 else Color("153347"))
 	draw_rect(Rect2(226, 12, 132, 28), GOLD if level > 0 else INK)
 	draw_rect(Rect2(18, 54, 92, 90), INK)
-	for x in [18, 192]:
-		draw_rect(Rect2(x, 158, 166, 40), Color("242547"))
-		if slot < 0:
-			draw_rect(Rect2(x, 204, 166, 50), INK)
-	if slot >= 0:
-		draw_rect(Rect2(18, 204, 340, 50), INK)
-	if not advancing:
-		draw_rect(Rect2(18, ATTRIBUTES_TOP - 2, 340, 2), Color("505879"))
-		for i in HeroProgression.ATTRIBUTE_IDS.size():
-			draw_rect(Rect2(18, ROW_TOP + i * ROW_STRIDE, 340, ROW_HEIGHT), Color("242547"))
+	if tab == TAB_BUILD:
+		for x in [18, 192]:
+			draw_rect(Rect2(x, 158, 166, 40), Color("242547"))
+			if slot < 0:
+				draw_rect(Rect2(x, 204, 166, 50), INK)
+		if slot >= 0:
+			draw_rect(Rect2(18, 204, 340, 50), INK)
+		if not advancing:
+			draw_rect(Rect2(18, ATTRIBUTES_TOP - 2, 340, 2), Color("505879"))
+			for i in HeroProgression.ATTRIBUTE_IDS.size():
+				draw_rect(Rect2(18, ROW_TOP + i * ROW_STRIDE, 340, ROW_HEIGHT), Color("242547"))
 	draw_rect(Rect2(Vector2.ZERO, size), edge, false, 3)
 	for x in [0, WIDTH - 12]:
 		for y in [0, HEIGHT - 12]:

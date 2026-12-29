@@ -16,13 +16,29 @@ const TYPE_TABLE := [
 		"weights": [[&"drifter", 55.0], [&"skitter", 25.0], [&"slinger", 20.0]],
 	},
 	{
-		"max_level": 9223372036854775807,
+		"max_level": 7,
 		"weights": [
 			[&"drifter", 40.0],
 			[&"skitter", 20.0],
 			[&"slinger", 15.0],
 			[&"brute", 15.0],
 			[&"hexcaller", 10.0],
+		],
+	},
+	{
+		"max_level": 9223372036854775807,
+		"weights": [
+			[&"drifter", 16.0],
+			[&"skitter", 14.0],
+			[&"slinger", 12.0],
+			[&"brute", 10.0],
+			[&"hexcaller", 8.0],
+			[&"cinderling", 16.0],
+			[&"shieldbearer", 8.0],
+			[&"burrower", 6.0],
+			[&"twin_wisp", 4.0],
+			[&"bellringer", 3.0],
+			[&"chanter", 3.0],
 		],
 	},
 ]
@@ -41,14 +57,23 @@ var random := RandomNumberGenerator.new()
 var type_random := RandomNumberGenerator.new()
 var _pending_respawns: Array[float] = []
 var _spawn_sequence := 0
+## Enemies handed over by `adopt_enemy` that have not entered the tree yet.
+var _pending_adoptions := 0
 
 @onready var player: Node2D = get_node_or_null(player_path)
 
 
 func _ready() -> void:
-	random.seed = simulation_seed
-	type_random.seed = simulation_seed ^ 0x5eed
+	begin_run(0)
 	fill_population()
+
+
+## Forgets the last run: the same run seed meets the same enemies, whether the game
+## has just been opened or has played ten runs.
+func begin_run(run_seed: int) -> void:
+	random.seed = simulation_seed ^ (run_seed * 0x2545F)
+	type_random.seed = random.seed ^ 0x5eed
+	_spawn_sequence = 0
 
 
 func _process(delta: float) -> void:
@@ -91,14 +116,34 @@ func clear_enemies() -> void:
 
 
 ## One authored room enemy. It takes the caller's seed, so the spawner's own
-## random streams are not consumed.
+## random streams are not consumed. `modifier` is an elite modifier ID (see
+## EnemyModifiers) or empty. A linked pair (`twin_wisp`) comes as both bodies; the
+## first one is returned.
 func spawn_authored(
 	enemy_id: StringName,
 	spawn_position: Vector2,
 	enemy_seed: int,
-	grace: float
+	grace: float,
+	modifier: StringName = &""
 ) -> EnemyActor:
-	return _spawn_enemy_of_type(enemy_id, spawn_position, enemy_seed, grace)
+	return _spawn_enemy_of_type(enemy_id, spawn_position, enemy_seed, grace, modifier)
+
+
+## Takes in an enemy another enemy made (a called Skitter, a split shard, a revived
+## wisp): it is wired like any spawn and joins the room next frame.
+func adopt_enemy(enemy: EnemyActor) -> void:
+	_spawn_sequence += 1
+	enemy.name = "Enemy%d" % _spawn_sequence
+	enemy.stable_spawn_order = _spawn_sequence
+	_wire_enemy(enemy)
+	_pending_adoptions += 1
+	_finish_adoption.call_deferred(enemy)
+
+
+func _finish_adoption(enemy: EnemyActor) -> void:
+	_pending_adoptions = maxi(_pending_adoptions - 1, 0)
+	if is_instance_valid(enemy):
+		add_child(enemy)
 
 
 func _spawn_enemy() -> Node2D:
@@ -143,25 +188,40 @@ func _spawn_enemy_of_type(
 	enemy_id: StringName,
 	spawn_position: Vector2,
 	enemy_seed: int = -1,
-	grace: float = -1.0
+	grace: float = -1.0,
+	modifier: StringName = &""
 ) -> EnemyActor:
-	var scene := enemy_scene if enemy_id == &"drifter" else EnemyCatalog.get_scene(enemy_id)
-	if scene == null:
+	var group: Array[EnemyActor]
+	if enemy_id == &"drifter":
+		var scene := enemy_scene.instantiate() as EnemyActor
+		if scene != null:
+			group.append(scene)
+	else:
+		group = EnemyCatalog.instantiate_group(enemy_id)
+	if group.is_empty():
 		return null
-	var enemy := scene.instantiate() as EnemyActor
-	if enemy == null:
-		return null
-	_spawn_sequence += 1
-	enemy.name = "Enemy%d" % _spawn_sequence
-	enemy.stable_spawn_order = _spawn_sequence
-	enemy.position = spawn_position
-	enemy.set_simulation_seed(random.randi() if enemy_seed < 0 else enemy_seed)
-	if grace >= 0.0:
-		enemy.spawn_grace = grace
+	for index in group.size():
+		var enemy := group[index]
+		_spawn_sequence += 1
+		enemy.name = "Enemy%d" % _spawn_sequence
+		enemy.stable_spawn_order = _spawn_sequence
+		enemy.position = spawn_position + Vector2(56.0, 0.0) * float(index)
+		if enemy_seed < 0:
+			enemy.set_simulation_seed(random.randi())
+		else:
+			enemy.set_simulation_seed(enemy_seed ^ (0x77177 * index))
+		if grace >= 0.0:
+			enemy.spawn_grace = grace
+		if not modifier.is_empty():
+			enemy.apply_modifier(modifier)
+		_wire_enemy(enemy)
+		add_child(enemy)
+	return group[0]
+
+
+func _wire_enemy(enemy: EnemyActor) -> void:
 	enemy.defeated.connect(_on_enemy_defeated)
 	enemy.killed.connect(enemy_killed.emit)
-	add_child(enemy)
-	return enemy
 
 
 func choose_spawn_position() -> Vector2:
@@ -208,7 +268,7 @@ func get_pending_respawn_count() -> int:
 
 
 func _get_alive_enemy_count() -> int:
-	var count := 0
+	var count := _pending_adoptions
 	for child in get_children():
 		if not child.is_queued_for_deletion():
 			count += 1

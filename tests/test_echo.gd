@@ -53,7 +53,8 @@ func _test_hero_record_rejection() -> void:
 		HeroRecord.from_dict({
 			"runtime_id": "hero-1",
 			"display_name": "Hero 1",
-			"progression": {"level": 2, "experience": 0, "choices": []},
+			"progression": {"level": 2, "experience": 0, "choices": [], "skills": []},
+			"equipment": HeroEquipment.new().to_dict(),
 		}) == null,
 		"HeroRecord rejects progression that cannot be replayed"
 	)
@@ -62,6 +63,7 @@ func _test_hero_record_rejection() -> void:
 			"runtime_id": "hero-1",
 			"display_name": "Hero 1",
 			"progression": HeroProgression.new().to_dict(),
+			"equipment": HeroEquipment.new().to_dict(),
 			"extra": true,
 		}) == null,
 		"HeroRecord rejects unknown fields"

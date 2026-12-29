@@ -1,0 +1,32 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/enemy/twin_wisp.gd" id="1_twin_wisp"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_twin_wisp"]
+radius = 15.0
+
+[node name="TwinWisp" type="CharacterBody2D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_twin_wisp")
+enemy_id = &"twin_wisp"
+enemy_name = "Twin Wisp"
+move_speed = 130.0
+contact_damage = 16.0
+contact_interval = 0.6
+max_health = 100.0
+experience_reward = 45
+
+[node name="Body" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-6, -17, 6, -17, 12, 0, 6, 17, -6, 17, 0, 0)
+color = Color(0.764706, 0.713726, 1, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_twin_wisp")
+
+[node name="ContactArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactArea"]
+shape = SubResource("CircleShape2D_twin_wisp")

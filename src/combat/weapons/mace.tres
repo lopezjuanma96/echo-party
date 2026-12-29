@@ -9,4 +9,4 @@ display_name = "Mace"
 cooldown = 0.5
 attack_range = 70.0
 arc_degrees = 100.0
-damage_multiplier = 0.8
+damage_multiplier = 1.0

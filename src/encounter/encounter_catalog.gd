@@ -124,6 +124,135 @@ const ENCOUNTERS := {
 			},
 		],
 	},
+	&"drowned_choir": {
+		"display_name": "Drowned Choir",
+		"banner_title": "THE DROWNED CHOIR",
+		"trigger_level": 8,
+		"needs": [&"interrupt", &"sustain", &"range"],
+		"warning_duration": 3.0,
+		"spawn_grace": 1.0,
+		"seed": 11311,
+		"pack_jitter_radius": 40.0,
+		"enemy_overrides": {
+			&"shieldbearer": {"move_speed": 105.0, "max_health": 560.0},
+			&"burrower": {"move_speed": 115.0},
+			&"bellringer": {"move_speed": 110.0},
+		},
+		"large_party": {
+			"min_echoes": 2,
+			"enemy_health_multiplier": 1.25,
+			"extra_waves": [
+				{
+					"time": 0.0,
+					"spawns": [
+						{"enemy_id": &"chanter", "position": Vector2(520.0, -240.0), "count": 1},
+					],
+				},
+				{
+					"time": 10.0,
+					"spawns": [
+						{"enemy_id": &"shieldbearer", "position": Vector2(-330.0, 200.0), "count": 1},
+					],
+				},
+			],
+		},
+		"waves": [
+			{
+				"time": 0.0,
+				"spawns": [
+					{"enemy_id": &"shieldbearer", "position": Vector2(-230.0, -150.0), "count": 1},
+					{"enemy_id": &"shieldbearer", "position": Vector2(260.0, -170.0), "count": 1},
+					{"enemy_id": &"chanter", "position": Vector2(0.0, -290.0), "count": 1},
+					{"enemy_id": &"bellringer", "position": Vector2(-500.0, 230.0), "count": 1},
+					{"enemy_id": &"bellringer", "position": Vector2(480.0, 240.0), "count": 1},
+				],
+			},
+			{
+				"time": 4.0,
+				"spawns": [
+					{"enemy_id": &"burrower", "position": Vector2(430.0, 210.0), "count": 1},
+					{"enemy_id": &"burrower", "position": Vector2(-400.0, -240.0), "count": 1},
+				],
+			},
+			{
+				"time": 8.0,
+				"spawns": [
+					{"enemy_id": &"shieldbearer", "position": Vector2(0.0, 270.0), "count": 1},
+					{"enemy_id": &"chanter", "position": Vector2(-520.0, -250.0), "count": 1},
+					{"enemy_id": &"bellringer", "position": Vector2(500.0, -250.0), "count": 1},
+				],
+			},
+			{
+				"time": 14.0,
+				"spawns": [
+					{"enemy_id": &"burrower", "position": Vector2(-450.0, 0.0), "count": 1},
+					{"enemy_id": &"burrower", "position": Vector2(450.0, -60.0), "count": 1},
+					{"enemy_id": &"shieldbearer", "position": Vector2(-300.0, -260.0), "count": 1},
+				],
+			},
+		],
+	},
+	&"foundry_heart": {
+		"display_name": "Foundry Heart",
+		"banner_title": "THE FOUNDRY HEART",
+		"trigger_level": 11,
+		"needs": [&"area", &"interrupt", &"sustain"],
+		"warning_duration": 3.0,
+		"spawn_grace": 1.0,
+		"seed": 13729,
+		"pack_jitter_radius": 40.0,
+		"enemy_overrides": {
+			&"cinderling": {"move_speed": 225.0, "max_health": 60.0},
+			&"brute": {"max_health": 750.0},
+			&"twin_wisp": {"move_speed": 160.0},
+		},
+		"large_party": {
+			"min_echoes": 2,
+			"enemy_health_multiplier": 1.25,
+			"extra_waves": [
+				{
+					"time": 4.0,
+					"spawns": [
+						{"enemy_id": &"twin_wisp", "position": Vector2(-330.0, -240.0), "count": 1},
+					],
+				},
+			],
+		},
+		"waves": [
+			{
+				"time": 0.0,
+				"spawns": [
+					{"enemy_id": &"brute", "position": Vector2(-200.0, -170.0), "count": 1},
+					{"enemy_id": &"brute", "position": Vector2(330.0, -150.0), "count": 1},
+					{"enemy_id": &"hexcaller", "position": Vector2(450.0, 170.0), "count": 1},
+					{"enemy_id": &"cinderling", "position": Vector2(-440.0, 230.0), "count": 6},
+				],
+			},
+			{
+				"time": 5.0,
+				"spawns": [
+					{"enemy_id": &"twin_wisp", "position": Vector2(420.0, -240.0), "count": 1},
+					{"enemy_id": &"cinderling", "position": Vector2(460.0, 240.0), "count": 6},
+				],
+			},
+			{
+				"time": 13.0,
+				"max_alive": 5,
+				"spawns": [
+					{"enemy_id": &"hexcaller", "position": Vector2(-480.0, -240.0), "count": 1},
+					{"enemy_id": &"cinderling", "position": Vector2(-420.0, 220.0), "count": 7},
+				],
+			},
+			{
+				"time": 20.0,
+				"max_alive": 4,
+				"spawns": [
+					{"enemy_id": &"brute", "position": Vector2(0.0, -300.0), "count": 1, "modifier": &"armoured"},
+					{"enemy_id": &"cinderling", "position": Vector2(300.0, 240.0), "count": 6},
+				],
+			},
+		],
+	},
 }
 
 

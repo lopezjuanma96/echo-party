@@ -152,8 +152,9 @@ func _test_unlock_levels_and_hotbar() -> void:
 	_expect(
 		entries[0].state == &"ready" and entries[0].id == &"guard" and entries[0].name == "Guard"
 		and entries[0].icon == &"guard" and entries[1].state == &"locked" and entries[1].unlock_level == 6
-		and entries[2].state == &"empty" and entries[3].state == &"empty",
-		"level 5: Guard ready, Shield Bash locked until 6, slots 3 and 4 empty: %s" % [entries]
+		and entries[2].state == &"tree" and entries[3].state == &"tree"
+		and entries[2].name == "Skill tree" and entries[2].unlock_level == 0,
+		"level 5: Guard ready, Shield Bash locked until 6, slots 3 and 4 say Skill tree: %s" % [entries]
 	)
 	hero.spell_level = 6
 	hero.spell_cooldowns[&"guard"] = 5.0
@@ -498,6 +499,8 @@ func _player_main() -> Node:
 	root.add_child(main)
 	current_scene = main
 	main.apply_scenario(&"mender", &"vanguard", 6, &"")
+	# These tests are the hold-to-aim rules, which the Quick casting setting keeps.
+	main.player.click_casting = false
 	for enemy in main.get_node("Enemies").get_children():
 		enemy.set_physics_process(false)
 	for echo in main.echoes:

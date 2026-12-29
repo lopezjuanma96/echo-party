@@ -9,6 +9,13 @@ const SANCTUARY_ZONE := preload("res://src/combat/sanctuary_zone.gd")
 const METEOR_STRIKE := preload("res://src/combat/meteor_strike.gd")
 const HEAL_PULSE_EFFECT := preload("res://src/combat/heal_pulse_effect.gd")
 const HEAL_TARGET_EFFECT := preload("res://src/combat/heal_target_effect.gd")
+const TAUNT := preload("res://src/combat/taunt.gd")
+const EMBER_WALL_ZONE := preload("res://src/combat/ember_wall_zone.gd")
+const STILL_AIR_ZONE := preload("res://src/combat/still_air_zone.gd")
+## Spells whose circle around the caster does nothing, and so is not cast, with no enemy in it.
+const NEEDS_ENEMY_IN_RANGE: Array[StringName] = [
+	SpellDefinition.EFFECT_FREEZE, SpellDefinition.EFFECT_CHALLENGE, SpellDefinition.EFFECT_BELL_BREAKER,
+]
 ## A friend or enemy this close to the cursor is the one the player meant.
 const FRIEND_AIM_RADIUS := 60.0
 const ENEMY_AIM_RADIUS := 80.0
@@ -17,7 +24,7 @@ const ROOM_MARGIN := 24.0
 
 
 static func room_bounds() -> Rect2:
-	return Rect2(-ArenaScript.ARENA_SIZE / 2.0, ArenaScript.ARENA_SIZE).grow(-ROOM_MARGIN)
+	return ArenaScript.room_rect.grow(-ROOM_MARGIN)
 
 
 ## {valid, reason, target, point, radius}. `aim` is the cursor (Vector2), a chosen
@@ -32,7 +39,7 @@ static func resolve(caster: HeroActor, spell: SpellDefinition, aim: Variant = nu
 		SpellDefinition.TARGET_SELF:
 			result["target"] = caster
 		SpellDefinition.TARGET_AROUND_SELF:
-			if spell.effect == SpellDefinition.EFFECT_FREEZE and enemies_within(caster.global_position, spell.radius).is_empty():
+			if NEEDS_ENEMY_IN_RANGE.has(spell.effect) and enemies_within(caster.global_position, spell.radius).is_empty():
 				return _invalid(result, "No enemies in range")
 		SpellDefinition.TARGET_FRIEND:
 			var friend := _pick_friend(caster, spell, aim)
@@ -213,7 +220,34 @@ static func apply(caster: HeroActor, spell: SpellDefinition, resolution: Diction
 			_scene_for(caster).add_child(strike)
 			strike.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
 			strike.global_position = point
-			strike.configure(spell, caster.attack_damage * spell.damage_multiplier)
+			strike.configure(spell, caster.attack_damage * spell.damage_multiplier, caster)
+		SpellDefinition.EFFECT_CHALLENGE:
+			var taunt := TAUNT.new()
+			_scene_for(caster).add_child(taunt)
+			taunt.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
+			taunt.configure(caster, spell)
+			SpellVisual.spawn(_scene_for(caster), spell.id, caster.global_position, spell.radius, 0.7, caster)
+		SpellDefinition.EFFECT_BELL_BREAKER:
+			_bell_breaker(caster, spell)
+		SpellDefinition.EFFECT_EMBER_WALL:
+			var wall := EMBER_WALL_ZONE.new()
+			_scene_for(caster).add_child(wall)
+			wall.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
+			wall.global_position = point
+			wall.configure(caster, spell)
+			SpellVisual.spawn(_scene_for(caster), spell.id, point, spell.radius, spell.duration)
+		SpellDefinition.EFFECT_CHAIN_SPARK:
+			_chain_spark(caster, spell, target as EnemyActor)
+		SpellDefinition.EFFECT_BLESSING:
+			BlessingBuff.apply(target as HeroActor, spell)
+			SpellVisual.spawn(_scene_for(caster), spell.id, target.global_position, 40.0, 0.8, target)
+		SpellDefinition.EFFECT_STILL_AIR:
+			var air := STILL_AIR_ZONE.new()
+			_scene_for(caster).add_child(air)
+			air.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
+			air.global_position = point
+			air.configure(spell)
+			SpellVisual.spawn(_scene_for(caster), spell.id, point, spell.radius, spell.duration)
 
 
 static func _scene_for(caster: Node) -> Node:
@@ -228,6 +262,16 @@ static func _heal(caster: HeroActor, spell: SpellDefinition, target: HeroActor) 
 	var applied := target.heal(amount)
 	caster.total_healing_done += applied
 	var scene := _scene_for(caster)
+	var spill := SkillEffects.passive_value(caster, "mend_spill")
+	if spill > 0.0:
+		var other := _next_wounded_friend(caster, spell.cast_range, target)
+		if other != null:
+			var spilled := other.heal(spell.amount * spill)
+			caster.total_healing_done += spilled
+			var spill_effect := HEAL_TARGET_EFFECT.new()
+			scene.add_child(spill_effect)
+			spill_effect.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
+			spill_effect.configure(other, spilled, spell.color)
 	var pulse := HEAL_PULSE_EFFECT.new()
 	scene.add_child(pulse)
 	pulse.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
@@ -239,11 +283,91 @@ static func _heal(caster: HeroActor, spell: SpellDefinition, target: HeroActor) 
 	target_effect.configure(target, applied, spell.color)
 
 
+## The most wounded living friend in reach other than `except`: the one Mend's spill
+## goes to. Ties go to the lower node name.
+static func _next_wounded_friend(caster: HeroActor, cast_range: float, except: HeroActor) -> HeroActor:
+	var best: HeroActor
+	var best_fraction := INF
+	for actor in friends_in_range(caster, cast_range):
+		if actor == except or not _needs_healing(actor):
+			continue
+		var fraction := actor.health / actor.max_health
+		if fraction < best_fraction or (
+			is_equal_approx(fraction, best_fraction) and actor.name.naturalnocasecmp_to(best.name) < 0
+		):
+			best = actor
+			best_fraction = fraction
+	return best
+
+
+## Which sprite pose a cast uses.
+static func pose_for(spell_id: StringName) -> StringName:
+	if spell_id in [&"meteor", &"ember_wall", &"chain_spark"]:
+		return &"staff"
+	if spell_id in [&"shield_bash", &"challenge", &"bell_breaker"]:
+		return &"sword"
+	return &"mend"
+
+
+static func _bell_breaker(caster: HeroActor, spell: SpellDefinition) -> void:
+	var damage := caster.attack_damage * spell.damage_multiplier
+	for enemy in enemies_within(caster.global_position, spell.radius, caster):
+		var direction := caster.global_position.direction_to(enemy.global_position)
+		if direction.is_zero_approx():
+			direction = caster.aim_direction
+		enemy.take_damage(SkillEffects.damage_against(caster, enemy, damage), spell.interrupts)
+		if not enemy.is_defeated and not enemy.is_queued_for_deletion() and spell.knockback > 0.0:
+			enemy.move_and_collide(direction * spell.knockback)
+	SpellVisual.spawn(_scene_for(caster), spell.id, caster.global_position, spell.radius, 0.6, caster)
+
+
+## The enemies a Chain Spark would hit, in order: `first`, then each time the nearest
+## enemy not hit yet within `jump_range` of the last, up to `jumps` leaps. Ties go to
+## the earlier spawn, then the node name, so the same room always chains the same way.
+static func chain_targets(caster: Node, spell: SpellDefinition, first: EnemyActor) -> Array[EnemyActor]:
+	var hit: Array[EnemyActor] = [first]
+	if first == null:
+		return []
+	var pool: Array[EnemyActor] = []
+	for enemy in enemies_within(first.global_position, INF, caster):
+		if enemy != first and enemy.spawn_grace <= 0.0:
+			pool.append(enemy)
+	var from := first.global_position
+	for _jump in spell.jumps:
+		var best: EnemyActor
+		var best_distance := spell.jump_range
+		for enemy in pool:
+			if hit.has(enemy):
+				continue
+			var distance := from.distance_to(enemy.global_position)
+			if distance < best_distance or (
+				best != null and is_equal_approx(distance, best_distance) and _enemy_order(enemy, best)
+			):
+				best = enemy
+				best_distance = distance
+		if best == null:
+			break
+		hit.append(best)
+		from = best.global_position
+	return hit
+
+
+static func _chain_spark(caster: HeroActor, spell: SpellDefinition, first: EnemyActor) -> void:
+	var chain := chain_targets(caster, spell, first)
+	var path := PackedVector2Array([caster.global_position])
+	var damage := caster.attack_damage * spell.damage_multiplier
+	for enemy in chain:
+		path.append(enemy.global_position)
+		enemy.take_damage(SkillEffects.damage_against(caster, enemy, damage), spell.interrupts)
+		damage *= spell.jump_falloff
+	SpellVisual.chain(_scene_for(caster), path, 0.4)
+
+
 static func _bash(caster: HeroActor, spell: SpellDefinition, target: EnemyActor) -> void:
 	var direction := caster.global_position.direction_to(target.global_position)
 	if direction.is_zero_approx():
 		direction = caster.aim_direction
-	target.take_damage(caster.attack_damage * spell.damage_multiplier, spell.interrupts)
+	target.take_damage(SkillEffects.damage_against(caster, target, caster.attack_damage * spell.damage_multiplier), spell.interrupts)
 	if not target.is_defeated and not target.is_queued_for_deletion() and spell.knockback > 0.0:
 		target.move_and_collide(direction * spell.knockback)
 	SpellVisual.spawn(_scene_for(caster), spell.id, target.global_position, 36.0, 0.35)

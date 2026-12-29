@@ -18,13 +18,22 @@ const TRANSIENT_COMBAT_GROUP := &"transient_combat"
 ## After any attack, the other weapon waits this long, so the two buttons cannot
 ## stack into one double hit. A weapon repeating itself only answers to its cooldown.
 const ATTACK_LOCKOUT := 0.12
+## Half the width of a hero's body: a melee swing always hits an enemy whose body
+## overlaps this one, whatever the angle.
+const BODY_REACH := 18.0
 
 @export var max_health := 100.0
 @export var damage_invulnerability := 0.35
 @export var spawn_invulnerability := 1.0
 
 var health := max_health
-var attack_damage := 25.0
+var _base_attack_damage := 25.0
+## The attack damage in force: the build's, with a Blessing on top.
+var attack_damage: float:
+	get:
+		return _base_attack_damage * BlessingBuff.multiplier(self)
+	set(value):
+		_base_attack_damage = value
 var invulnerability_time_left := 0.0
 var aim_direction := Vector2.RIGHT
 var job_id := HeroProgression.JOB_NOVICE
@@ -40,6 +49,17 @@ var spell_level := 1
 ## Guard: the share of damage ignored and the seconds left. The strongest wins.
 var guard_reduction := 0.0
 var guard_time_left := 0.0
+## What this hero wears. Set it before `apply_progression`.
+var equipment := HeroEquipment.new()
+## The build whose skill ranks this hero uses; null for a bare fixture.
+var _build: HeroProgression
+var _spell_cache: Dictionary = {}
+## The shield stance, the ward and any windup in progress.
+var weapon_state := WeaponState.new()
+## Where a thrown weapon (smoke) lands; the player follows the cursor, an echo
+## chooses it, and null means a short way ahead.
+var attack_aim_point: Variant = null
+var _weapon_cache: Dictionary = {}
 var total_healing_done := 0.0
 var is_defeated := false
 var sprite: CombatSprite
@@ -70,9 +90,13 @@ func _refresh_art(_weapon_id: StringName) -> void:
 func _process(_delta: float) -> void:
 	if sprite != null:
 		sprite.animate(velocity, aim_direction if velocity.is_zero_approx() else velocity.normalized())
+		if not self is EchoActor:
+			var set_id := equipment.get_weapon_set(job_id)
+			sprite.wear(&"knife" if job_id == HeroProgression.JOB_NOVICE else set_id, equipment.get_armour(&"head"))
 
 
 func tick_combat(delta: float) -> void:
+	weapon_state.tick(self, delta)
 	invulnerability_time_left = maxf(invulnerability_time_left - delta, 0.0)
 	guard_time_left = maxf(guard_time_left - delta, 0.0)
 	if guard_time_left <= 0.0:
@@ -112,9 +136,10 @@ func select_weapon(weapon_id: StringName) -> bool:
 
 
 func apply_job_loadout(new_job_id: StringName) -> bool:
-	var new_loadout := WeaponCatalog.get_loadout(new_job_id)
+	var new_loadout := WeaponCatalog.get_loadout_for(new_job_id, equipment)
 	if new_loadout.is_empty():
 		return false
+	weapon_state.reset()
 	job_id = new_job_id
 	weapon_loadout = new_loadout
 	selected_weapon_id = weapon_loadout[0]
@@ -140,22 +165,127 @@ func get_weapon_cooldown_fraction(weapon_id: StringName = &"") -> float:
 	var weapon := WeaponCatalog.get_weapon(id)
 	if weapon == null or weapon.cooldown <= 0.0:
 		return 0.0
-	return clampf(float(attack_cooldowns.get(id, 0.0)) / weapon.cooldown, 0.0, 1.0)
+	return clampf(float(attack_cooldowns.get(id, 0.0)) / get_attack_cooldown(weapon), 0.0, 1.0)
+
+
+## A weapon as this hero wields it: the catalog's definition with the hero's reach
+## applied. The catalog's own resource is never changed.
+func get_weapon_definition(weapon_id: StringName) -> WeaponDefinition:
+	var base := WeaponCatalog.get_weapon(weapon_id)
+	var reach := get_stat_multiplier(&"attack_range")
+	if base == null or is_equal_approx(reach, 1.0):
+		return base
+	var cached: Array = _weapon_cache.get(weapon_id, [])
+	if not cached.is_empty() and cached[0] == reach:
+		return cached[1]
+	var weapon := base.duplicate() as WeaponDefinition
+	weapon.attack_range *= reach
+	_weapon_cache[weapon_id] = [reach, weapon]
+	return weapon
+
+
+## Walking speed as a multiple of the hero's own: boots and armour, the raised
+## shield and a swing winding up.
+func get_move_speed_scale() -> float:
+	return (
+		get_stat_multiplier(&"move_speed") * weapon_state.movement_scale()
+		* BlessingBuff.speed_multiplier(self)
+	)
+
+
+func is_blocking() -> bool:
+	return weapon_state.blocking
+
+
+## What this hero wears, replaced at once: the weapons follow the new set and the
+## maximum health the new armour. Health keeps its share of a higher maximum.
+func set_equipment(worn: HeroEquipment) -> void:
+	equipment = worn
+	_weapon_cache.clear()
+	apply_job_loadout(job_id)
+	if _build != null:
+		apply_progression_stats(_build.get_max_health(), _build.get_attack_damage())
+
+
+func get_attack_point() -> Vector2:
+	return attack_aim_point if attack_aim_point is Vector2 else global_position + aim_direction * 200.0
+
+
+## A weapon's cooldown for this hero, after equipment, passives and buffs.
+func get_attack_cooldown(weapon: WeaponDefinition) -> float:
+	return weapon.cooldown * get_stat_multiplier(&"attack_cooldown")
+
+
+func get_build() -> HeroProgression:
+	return _build
+
+
+func get_skill_rank(skill_id: StringName) -> int:
+	return get_build().get_skill_rank(skill_id) if get_build() != null else 0
+
+
+## Every multiplier on one stat combined: equipment times passive skills. This is
+## the only place they meet, so a new source is added here and nowhere else.
+func get_stat_multiplier(stat: StringName) -> float:
+	var result := equipment.get_multiplier(stat)
+	for skill_id in SkillCatalog.for_job(job_id):
+		if not SkillCatalog.is_spell(skill_id):
+			result *= float(SkillCatalog.get_rank_values(skill_id, get_skill_rank(skill_id)).get(String(stat), 1.0))
+	return result
+
+
+## Share of every hit ignored: the job's armour plus passive skills.
+func get_damage_reduction() -> float:
+	var result := JobCatalog.get_damage_reduction(job_id)
+	for skill_id in SkillCatalog.for_job(job_id):
+		if not SkillCatalog.is_spell(skill_id):
+			result += float(SkillCatalog.get_rank_values(skill_id, get_skill_rank(skill_id)).get("damage_reduction", 0.0))
+	return result
+
+
+## A spell as this hero casts it: the shared definition with the hero's rank and
+## equipment applied. The catalog's own resource is never changed.
+func get_spell_definition(spell_id: StringName) -> SpellDefinition:
+	var base := SpellCatalog.get_spell(spell_id)
+	if base == null:
+		return null
+	var rank := get_skill_rank(spell_id)
+	var area := get_stat_multiplier(&"spell_area")
+	var reach := get_stat_multiplier(&"cast_range")
+	var cooldown := get_stat_multiplier(&"spell_cooldown")
+	var key := [rank, area, reach, cooldown]
+	var cached: Array = _spell_cache.get(spell_id, [])
+	if not cached.is_empty() and cached[0] == key:
+		return cached[1]
+	var spell := base.duplicate() as SpellDefinition
+	var values := SkillCatalog.get_rank_values(spell_id, rank)
+	for property: String in values:
+		spell.set(property, values[property])
+	spell.radius *= area
+	spell.cast_range *= reach
+	spell.cooldown *= cooldown
+	_spell_cache[spell_id] = [key, spell]
+	return spell
 
 
 func get_spell_level() -> int:
 	return spell_level
 
 
-## The four slots: the spell ID known there, or empty. Derived from job and level.
+## The four slots: the spell ID known there, or empty. The job's own spells follow
+## from its level; the others from the skill tree.
 func get_spell_slots() -> Array[StringName]:
-	return JobCatalog.get_spell_ids(job_id, get_spell_level())
+	var slots := JobCatalog.get_spell_ids(job_id, get_spell_level())
+	for skill_id in SkillCatalog.for_job(job_id):
+		if SkillCatalog.is_spell(skill_id) and get_skill_rank(skill_id) > 0:
+			slots[SkillCatalog.get_slot(skill_id)] = skill_id
+	return slots
 
 
 ## The spell in a slot (0 to 3), or null for an empty or locked one.
 func get_spell(slot: int) -> SpellDefinition:
 	var slots := get_spell_slots()
-	return SpellCatalog.get_spell(slots[slot]) if slot >= 0 and slot < slots.size() else null
+	return get_spell_definition(slots[slot]) if slot >= 0 and slot < slots.size() else null
 
 
 func knows_spell(spell_id: StringName) -> bool:
@@ -168,7 +298,7 @@ func get_spell_cooldown_left(spell_id: StringName) -> float:
 
 ## Remaining cooldown as a 0..1 fraction: 0 when ready, 1 right after the cast.
 func get_spell_cooldown_fraction(spell_id: StringName) -> float:
-	var spell := SpellCatalog.get_spell(spell_id)
+	var spell := get_spell_definition(spell_id)
 	if spell == null or spell.cooldown <= 0.0:
 		return 0.0
 	return clampf(get_spell_cooldown_left(spell_id) / spell.cooldown, 0.0, 1.0)
@@ -189,12 +319,13 @@ func is_targeting_slot(_slot: int) -> bool:
 
 ## The four hotbar entries, always four: {id, name, icon, cooldown_fraction,
 ## seconds_left, state, unlock_level}. State is ready, cooling, locked (the job has
-## a spell here but the level is too low), empty (nothing here) or targeting.
+## a spell here but the level is too low), empty (nothing here), tree (a slot only a
+## skill opens, not bought yet) or targeting.
 func get_hotbar_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	var slots := get_spell_slots()
 	for slot in JobCatalog.SPELL_SLOTS:
-		var listed := JobCatalog.get_slot_spell_id(job_id, slot)
+		var listed := slots[slot] if not slots[slot].is_empty() else JobCatalog.get_slot_spell_id(job_id, slot)
 		var entry := {
 			"id": listed, "name": "", "icon": &"", "cooldown_fraction": 0.0,
 			"seconds_left": 0.0, "state": &"empty",
@@ -212,8 +343,27 @@ func get_hotbar_entries() -> Array[Dictionary]:
 				entry["state"] = &"cooling" if left > 0.0 else &"ready"
 				if is_targeting_slot(slot):
 					entry["state"] = &"targeting"
+		elif _has_tree_spell_for(slot):
+			entry["name"] = "Skill tree"
+			entry["state"] = &"tree"
+			entry["unlock_level"] = 0
 		entries.append(entry)
 	return entries
+
+
+## Whether the hero's job has a skill-tree spell for this slot, learned or not.
+func _has_tree_spell_for(slot: int) -> bool:
+	for skill_id in SkillCatalog.for_job(job_id):
+		if SkillCatalog.is_spell(skill_id) and SkillCatalog.get_slot(skill_id) == slot:
+			return true
+	return false
+
+
+## Drops the cooldown of any spell no longer known, after a skill was taken back.
+func forget_unknown_spells() -> void:
+	for spell_id: StringName in spell_cooldowns.keys():
+		if not knows_spell(spell_id):
+			spell_cooldowns.erase(spell_id)
 
 
 ## The most wounded living friend within `in_range`, at or under `max_health_fraction`.
@@ -257,7 +407,7 @@ func _spell_active_hero() -> HeroActor:
 
 ## Looks at a cast without spending anything: {valid, reason, target, point, radius}.
 func preview_spell(spell_id: StringName, aim: Variant = null) -> Dictionary:
-	var spell := SpellCatalog.get_spell(spell_id)
+	var spell := get_spell_definition(spell_id)
 	if spell == null or not is_inside_tree():
 		return {"valid": false, "reason": "", "target": null, "point": global_position, "radius": 0.0}
 	return SpellCasting.resolve(self, spell, aim)
@@ -268,7 +418,7 @@ func preview_spell(spell_id: StringName, aim: Variant = null) -> Dictionary:
 func cast_spell(spell_id: StringName, aim: Variant = null) -> bool:
 	if not can_cast_spell(spell_id) or not is_inside_tree():
 		return false
-	var spell := SpellCatalog.get_spell(spell_id)
+	var spell := get_spell_definition(spell_id)
 	var resolution := SpellCasting.resolve(self, spell, aim)
 	if not bool(resolution["valid"]):
 		spell_feedback.emit(String(resolution["reason"]))
@@ -276,7 +426,7 @@ func cast_spell(spell_id: StringName, aim: Variant = null) -> bool:
 	spell_cooldowns[spell_id] = spell.cooldown
 	SpellCasting.apply(self, spell, resolution)
 	if sprite != null:
-		var pose := &"staff" if spell_id == &"meteor" else (&"sword" if spell_id == &"shield_bash" else &"mend")
+		var pose := SpellCasting.pose_for(spell_id)
 		var target := resolution["target"] as Node2D
 		var toward := resolution["point"] as Vector2
 		sprite.strike(pose, global_position.direction_to(target.global_position if target != null else toward))
@@ -315,6 +465,7 @@ func can_attack_with(weapon_id: StringName) -> bool:
 		not is_defeated
 		and weapon_loadout.has(weapon_id)
 		and float(attack_cooldowns.get(weapon_id, 0.0)) <= 0.0
+		and (not weapon_state.blocking or weapon_id == weapon_state.block_weapon.id)
 	)
 
 
@@ -331,6 +482,9 @@ func attack_slot(slot_index: int) -> bool:
 	if slot_index < 0 or slot_index >= weapon_loadout.size():
 		return false
 	var weapon_id := weapon_loadout[slot_index]
+	var shield := get_weapon_definition(weapon_id)
+	if shield != null and shield.attack_kind == WeaponDefinition.AttackKind.BLOCK:
+		return hold_shield(shield)
 	if attack_lockout_left > 0.0 and weapon_id != _last_attack_weapon:
 		return false
 	if not attack_with(weapon_id):
@@ -340,10 +494,22 @@ func attack_slot(slot_index: int) -> bool:
 	return true
 
 
+## Holding a shield button: the guard stays up, and a fresh press also shoves.
+func hold_shield(shield: WeaponDefinition) -> bool:
+	if is_defeated:
+		return false
+	var fresh := not weapon_state.blocking
+	weapon_state.hold_block(shield)
+	if fresh and (attack_lockout_left <= 0.0 or shield.id == _last_attack_weapon) and attack_with(shield.id):
+		attack_lockout_left = ATTACK_LOCKOUT
+		_last_attack_weapon = shield.id
+	return true
+
+
 func attack_with(weapon_id: StringName) -> bool:
 	if not can_attack_with(weapon_id):
 		return false
-	var weapon := WeaponCatalog.get_weapon(weapon_id)
+	var weapon := get_weapon_definition(weapon_id)
 	if weapon == null:
 		push_error("Unknown weapon ID: %s" % weapon_id)
 		return false
@@ -351,12 +517,18 @@ func attack_with(weapon_id: StringName) -> bool:
 	select_weapon(weapon_id)
 	if weapon.attack_kind == WeaponDefinition.AttackKind.MELEE:
 		_swing_melee(weapon)
-	else:
+	elif weapon.attack_kind == WeaponDefinition.AttackKind.PROJECTILE:
 		_fire_projectile(weapon)
-	attack_cooldowns[weapon_id] = weapon.cooldown
+	else:
+		WeaponActions.perform(self, weapon)
+	attack_cooldowns[weapon_id] = get_attack_cooldown(weapon)
 	if sprite != null:
 		sprite.strike(weapon.id, aim_direction)
 	return true
+
+
+func swing_melee(weapon: WeaponDefinition) -> void:
+	_swing_melee(weapon)
 
 
 func _swing_melee(weapon: WeaponDefinition) -> void:
@@ -374,12 +546,19 @@ func _swing_melee(weapon: WeaponDefinition) -> void:
 		var to_enemy := enemy.global_position - global_position
 		if (
 			to_enemy.length() <= weapon.attack_range
-			and not to_enemy.is_zero_approx()
-			and absf(aim_direction.angle_to(to_enemy.normalized())) <= half_arc
+			and (
+				to_enemy.length() <= BODY_REACH + EnemyActor.radius_of(enemy)
+				or (
+					not to_enemy.is_zero_approx()
+					and (weapon.arc_degrees >= 360.0 or absf(aim_direction.angle_to(to_enemy.normalized())) <= half_arc)
+				)
+			)
 		):
 			if can_charm_hit(enemy):
 				direct_hits.append(enemy)
-			enemy.take_damage(damage, charm_hit_interrupts(enemy, weapon.interrupts))
+			enemy.take_damage(SkillEffects.damage_against(self, enemy, damage), charm_hit_interrupts(enemy, weapon.interrupts), to_enemy.normalized())
+			if weapon.knockback > 0.0:
+				WeaponActions.push(enemy, global_position, weapon.knockback)
 	charm_after_attack(direct_hits, damage, weapon.splash_radius > 0.0)
 
 
@@ -398,11 +577,13 @@ func _fire_projectile(weapon: WeaponDefinition) -> void:
 		weapon.splash_radius,
 		weapon.splash_fraction,
 		weapon.id,
-		self
+		self,
+		weapon.pierces
 	)
 
 
 func apply_progression_stats(new_max_health: float, new_attack_damage: float) -> void:
+	new_max_health = maxf(new_max_health + equipment.get_max_health_bonus(), 1.0)
 	var health_increase := new_max_health - max_health
 	max_health = new_max_health
 	attack_damage = new_attack_damage
@@ -417,7 +598,7 @@ func apply_progression_stats(new_max_health: float, new_attack_damage: float) ->
 ## current health (never below 1, never above what it was), so picking and undoing
 ## Vitality cannot heal. Loadout and cooldowns stay as they are.
 func revert_progression_stats(progression: HeroProgression) -> void:
-	var health_drop := maxf(max_health - progression.get_max_health(), 0.0)
+	var health_drop := maxf(max_health - maxf(progression.get_max_health() + equipment.get_max_health_bonus(), 1.0), 0.0)
 	var before := health
 	apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
 	if health_drop > 0.0:
@@ -428,6 +609,7 @@ func revert_progression_stats(progression: HeroProgression) -> void:
 func apply_progression(progression: HeroProgression, full_heal: bool = false) -> bool:
 	if progression == null or not apply_job_loadout(progression.get_job_id()):
 		return false
+	_build = progression
 	spell_level = progression.level
 	apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
 	if full_heal:
@@ -436,12 +618,18 @@ func apply_progression(progression: HeroProgression, full_heal: bool = false) ->
 	return true
 
 
-func take_damage(amount: float) -> void:
+## `from` is where the blow comes from, so a raised shield can tell front from back.
+func take_damage(amount: float, from: Vector2 = Vector2.INF) -> void:
 	if is_defeated or amount <= 0.0 or invulnerability_time_left > 0.0:
 		return
-	var taken := amount * (1.0 - JobCatalog.get_damage_reduction(job_id))
+	if weapon_state.soak():
+		invulnerability_time_left = damage_invulnerability
+		WeaponPulse.spawn(self, 44.0, WeaponAura.WARD_COLOR)
+		return
+	var taken := amount * (1.0 - get_damage_reduction()) * get_stat_multiplier(&"damage_taken") * ZoneScaling.damage
 	if guard_time_left > 0.0:
 		taken *= 1.0 - guard_reduction
+	taken *= weapon_state.block_factor(self, from)
 	health = maxf(health - taken, 0.0)
 	if sprite != null:
 		sprite.flash()
@@ -463,6 +651,7 @@ func reset_actor(spawn_position: Vector2, use_spawn_invulnerability: bool = true
 	spell_cooldowns.clear()
 	guard_reduction = 0.0
 	guard_time_left = 0.0
+	weapon_state.reset()
 	total_healing_done = 0.0
 	for weapon_id: StringName in attack_cooldowns:
 		attack_cooldowns[weapon_id] = 0.0

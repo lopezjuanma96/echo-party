@@ -7,6 +7,7 @@ const GRID := Vector2(2, 2)
 const GOLD := Color("ffe376")
 const INVALID := Color("adc7dc")
 
+var _id: StringName
 var _origin: Vector2
 var _range := 0.0
 var _center: Vector2
@@ -14,6 +15,10 @@ var _radius := 0.0
 var _target: Node2D
 var _unit := false
 var _valid := true
+var _reticle := Vector2.INF
+var _reticle_valid := true
+var _hint := ""
+var _hint_at := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -29,7 +34,8 @@ func show_range(origin: Vector2, cast_range: float) -> void:
 	queue_redraw()
 
 
-func show_area(center: Vector2, radius: float, valid: bool) -> void:
+func show_area(center: Vector2, radius: float, valid: bool, id: StringName = &"") -> void:
+	_id = id
 	_center = center
 	_radius = radius
 	_target = null
@@ -40,7 +46,8 @@ func show_area(center: Vector2, radius: float, valid: bool) -> void:
 	queue_redraw()
 
 
-func show_target(target: Node2D, valid: bool) -> void:
+func show_target(target: Node2D, valid: bool, id: StringName = &"") -> void:
+	_id = id
 	_target = target
 	_unit = true
 	_valid = valid
@@ -50,7 +57,25 @@ func show_target(target: Node2D, valid: bool) -> void:
 	queue_redraw()
 
 
+## A pad's reticle: a small cross on the point the stick has chosen.
+func show_reticle(point: Vector2, valid: bool) -> void:
+	_reticle = point
+	_reticle_valid = valid
+	visible = true
+	queue_redraw()
+
+
+## One line of what the buttons do, under the caster.
+func show_hint(at: Vector2, text: String) -> void:
+	_hint_at = at
+	_hint = text
+	visible = true
+	queue_redraw()
+
+
 func clear() -> void:
+	_reticle = Vector2.INF
+	_hint = ""
 	_target = null
 	_unit = false
 	_radius = 0.0
@@ -80,6 +105,8 @@ func _draw() -> void:
 		_brackets(point, tint if _valid else INVALID, 36 if friend else 48)
 		if not _valid:
 			_cross_out(point + Vector2(0, 44))
+		elif _id in [&"chain_spark", &"blessing"]:
+			CourtIcon.draw_spell(self, _id, point + Vector2(0, 48))
 		elif friend:
 			PixelFX.cross(self, point + Vector2(0, 42), tint)
 	elif _radius > 0.0:
@@ -88,6 +115,8 @@ func _draw() -> void:
 			PixelFX.ring(self, _radius / 2, _radius, Color(PixelFX.SEA, 0.06), point)
 			PixelFX.ring(self, _radius - 2, 4, PixelFX.INK, point)
 			PixelFX.ring(self, _radius - 1, 2, GOLD, point)
+			if _id in [&"challenge", &"bell_breaker", &"ember_wall", &"still_air"]:
+				CourtIcon.draw_spell(self, _id, point + Vector2(0, -_radius), 2)
 			if _range > 0.0:
 				# Only a placed area marks its centre; around the caster it hides them.
 				_brackets(point, GOLD, 20)
@@ -95,6 +124,30 @@ func _draw() -> void:
 			_dots(point, _radius, INVALID)
 			_cross_out(point)
 			_cross_out(point + Vector2(0, _radius))
+	if _reticle != Vector2.INF:
+		_draw_reticle()
+	if not _hint.is_empty():
+		_draw_hint()
+
+
+func _draw_reticle() -> void:
+	var point := to_local(_reticle).snapped(GRID)
+	var tint := GOLD if _reticle_valid else INVALID
+	var arms := [
+		Rect2(point + Vector2(-16, -2), Vector2(10, 4)), Rect2(point + Vector2(6, -2), Vector2(10, 4)),
+		Rect2(point + Vector2(-2, -16), Vector2(4, 10)), Rect2(point + Vector2(-2, 6), Vector2(4, 10)),
+		Rect2(point + Vector2(-2, -2), Vector2(4, 4)),
+	]
+	for border in [2, 0]:
+		for arm: Rect2 in arms:
+			draw_rect(arm.grow(border), PixelFX.INK if border else tint)
+
+
+func _draw_hint() -> void:
+	var font := ThemeDB.fallback_font
+	var at := to_local(_hint_at).snapped(GRID) + Vector2(-110, 76)
+	draw_string_outline(font, at, _hint, HORIZONTAL_ALIGNMENT_CENTER, 220, 14, 4, PixelFX.INK)
+	draw_string(font, at, _hint, HORIZONTAL_ALIGNMENT_CENTER, 220, 14, GOLD)
 
 
 func _dots(center: Vector2, radius: float, tint: Color) -> void:

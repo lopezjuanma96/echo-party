@@ -1,10 +1,9 @@
 class_name ActionBar
 extends Control
-## Left and right click attack with the first and second weapon; 1 to 4 cast spells.
-const ATTACK_KEYS := ["LMB", "RMB"]
-const SPELL_KEYS := ["1", "2", "3", "4"]
-const ITEM_KEY := "F"
-const DODGE_KEY := "Space"
+## The two attack buttons use the first and second weapon; four keys cast spells. Every
+## key is named by `InputPrompt` for the device in use.
+const ATTACK_ACTIONS: Array[StringName] = [&"basic_attack", &"secondary_attack"]
+const SPELL_ACTIONS: Array[StringName] = [&"spell_1", &"spell_2", &"spell_3", &"spell_4"]
 const GOLD := Color("ffe376")
 const GLASS := Color("4ce2dc")
 const STEEL := Color("adc7dc")
@@ -18,6 +17,7 @@ var item_text := ""
 var _hero: HeroActor
 var _dodge_charge := 1.0
 var _icons: Array[CourtIcon] = []
+var _prompt_revision := -1
 
 
 func _ready() -> void:
@@ -26,6 +26,12 @@ func _ready() -> void:
 		icon.size = Vector2(16, 16)
 		add_child(icon)
 		_icons.append(icon)
+
+
+func _process(_delta: float) -> void:
+	if _prompt_revision != InputPrompt.revision:
+		_prompt_revision = InputPrompt.revision
+		queue_redraw()
 
 
 ## The hero reports its own four hotbar entries; see HeroActor.get_hotbar_entries.
@@ -68,7 +74,7 @@ func _draw() -> void:
 		_draw_attack(i)
 	for i in 4:
 		_draw_spell(i, spells[i] if i < spells.size() else {"state": &"locked"})
-	_text(Vector2(163, 54), DODGE_KEY + "  Dodge", STEEL, 14)
+	_text(Vector2(163, 54), InputPrompt.label(&"dodge") + "  Dodge", STEEL, 14)
 	_meter(Rect2(163, 62, size.x - 163, 5), _dodge_charge)
 	_draw_loot()
 
@@ -77,21 +83,42 @@ func _draw_attack(i: int) -> void:
 	# Leave a little more width for the cast-breaking role label.
 	var x := 0 if i == 0 else 99
 	var w := 93.0 if i == 0 else size.x - x
-	var key: String = ATTACK_KEYS[i]
+	var key := InputPrompt.label(ATTACK_ACTIONS[i])
 	if key in ["LMB", "RMB"]:
 		draw_rect(Rect2(x, 5, 12, 17), STEEL, false, 1)
 		draw_rect(Rect2(x + (1 if key == "LMB" else 7), 6, 5, 8), GOLD)
+	elif key in ["LT", "RT"]:
+		# A trigger: the pad's body outline with the pulled half lit.
+		draw_rect(Rect2(x, 8, 12, 14), STEEL, false, 1)
+		draw_rect(Rect2(x + (1 if key == "LT" else 6), 4, 5, 8), GOLD)
+		_text(Vector2(x, 21), key[0], IVORY, 11)
 	else:
 		_text(Vector2(x, 20), key, STEEL)
 	if i >= _hero.weapon_loadout.size():
 		_text(Vector2(x + 24, 20), "—", STEEL)
 		return
-	var weapon := WeaponCatalog.get_weapon(_hero.weapon_loadout[i])
+	var weapon := _hero.get_weapon_definition(_hero.weapon_loadout[i])
 	_icons[i].position = Vector2(x + 15, 6)
 	_text(Vector2(x + 34, 20), weapon.display_name, GOLD if _hero.get_weapon_cooldown_fraction(weapon.id) > 0.0 else IVORY)
-	if weapon.interrupts:
+	if weapon.interrupts and weapon.attack_kind != WeaponDefinition.AttackKind.BLOCK:
 		_text(Vector2(x + 83, 20), "breaks casts", GOLD, 13)
+	_draw_weapon_state(weapon, Vector2(x + w - 14, 14))
 	_meter(Rect2(x, 26, w, 4), 1.0 - _hero.get_weapon_cooldown_fraction(weapon.id))
+
+
+## A raised shield is a filled shield, a resting one an outline; a ward shows a pip
+## for each hit it has left. Shapes first, colour second.
+func _draw_weapon_state(weapon: WeaponDefinition, at: Vector2) -> void:
+	if weapon.attack_kind == WeaponDefinition.AttackKind.BLOCK:
+		var shape := PackedVector2Array([
+			at + Vector2(-6, -7), at + Vector2(6, -7), at + Vector2(6, 1), at + Vector2(0, 8), at + Vector2(-6, 1),
+		])
+		if _hero.is_blocking():
+			draw_colored_polygon(shape, GLASS)
+		draw_polyline(shape + PackedVector2Array([shape[0]]), GLASS if _hero.is_blocking() else STEEL, 1.5)
+	elif weapon.attack_kind == WeaponDefinition.AttackKind.WARD and _hero.weapon_state.ward_hits_left > 0:
+		for pip in _hero.weapon_state.ward_hits_left:
+			draw_rect(Rect2(at + Vector2(-8 + pip * 9, -4), Vector2(7, 7)), GLASS)
 
 
 func _draw_spell(i: int, entry: Dictionary) -> void:
@@ -100,9 +127,11 @@ func _draw_spell(i: int, entry: Dictionary) -> void:
 	var state := StringName(entry.state)
 	var targeting := state == &"targeting"
 	draw_rect(box, Color("174964") if targeting else SLOT)
-	draw_rect(box, GOLD if targeting else (TRACK if state in [&"empty", &"locked"] else GLASS),
+	draw_rect(box, GOLD if targeting else (TRACK if state in [&"empty", &"locked", &"tree"] else GLASS),
 		false, 2.0 if targeting else 1.0)
-	if state == &"locked":
+	if state == &"tree":
+		_draw_tree_slot(origin)
+	elif state == &"locked":
 		draw_rect(Rect2(origin + Vector2(13, 10), Vector2(9, 9)), Color("667694"), false, 2)
 		draw_rect(Rect2(origin + Vector2(10, 16), Vector2(15, 10)), Color("667694"))
 	elif state != &"empty":
@@ -118,7 +147,20 @@ func _draw_spell(i: int, entry: Dictionary) -> void:
 			elif fraction > 0.001:
 				draw_colored_polygon(sweep, Color(0.04, 0.05, 0.13, 0.84))
 			_text(origin + Vector2(5, 28), "%.1f" % entry.seconds_left, IVORY, 14)
-	_text(origin + Vector2(3, 13), SPELL_KEYS[i], GOLD, 13)
+	_text(origin + Vector2(3, 13), InputPrompt.label(SPELL_ACTIONS[i]), GOLD, 13)
+
+
+## An unbought tree slot: a small branching shape and the words "Skill tree".
+func _draw_tree_slot(origin: Vector2) -> void:
+	var stem := origin + Vector2(23, 18)
+	var color := Color("667694")
+	draw_line(stem + Vector2(0, 2), stem + Vector2(0, -3), color, 2.0)
+	draw_line(stem + Vector2(0, -3), stem + Vector2(-5, -7), color, 2.0)
+	draw_line(stem + Vector2(0, -3), stem + Vector2(5, -7), color, 2.0)
+	for leaf: Vector2 in [Vector2(0, 3), Vector2(-6, -8), Vector2(6, -8)]:
+		draw_rect(Rect2(stem + leaf - Vector2(2, 2), Vector2(4, 4)), color)
+	_text(origin + Vector2(3, 25), "Skill", STEEL, 10)
+	_text(origin + Vector2(3, 33), "tree", STEEL, 10)
 
 
 func _draw_emblem(c: Vector2, entry: Dictionary) -> void:
@@ -127,7 +169,7 @@ func _draw_emblem(c: Vector2, entry: Dictionary) -> void:
 		draw_texture_rect(icon, Rect2(c - Vector2(10, 10), Vector2(20, 20)), false)
 		return
 	var id := StringName(icon)
-	if id in CourtIcon.SPELLS:
+	if id in CourtIcon.SPELLS or id in CourtIcon.EMBLEMS:
 		CourtIcon.draw_spell(self, id, c)
 	else:
 		_text(c + Vector2(-6, 5), String(entry.name).left(1), IVORY)
@@ -135,11 +177,13 @@ func _draw_emblem(c: Vector2, entry: Dictionary) -> void:
 
 func _draw_loot() -> void:
 	var active := _hero.get_held_item() != null
-	_text(Vector2(0, 91), ITEM_KEY, GOLD)
-	draw_rect(Rect2(15, 80, 11, 11), GOLD if active else STEEL, active, -1 if active else 2)
+	var key := InputPrompt.label(&"use_item")
+	_text(Vector2(0, 91), key, GOLD)
+	var gap := maxf(15.0, get_theme_default_font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 3.0)
+	draw_rect(Rect2(gap, 80, 11, 11), GOLD if active else STEEL, active, -1 if active else 2)
 	if not spent.is_empty():
-		draw_line(Vector2(14, 92), Vector2(27, 79), STEEL, 2)
-	_text(Vector2(32, 91), item_text, IVORY if active else STEEL, 14)
+		draw_line(Vector2(gap - 1, 92), Vector2(gap + 12, 79), STEEL, 2)
+	_text(Vector2(gap + 17, 91), item_text, IVORY if active else STEEL, 14)
 	var charm := _hero.get_charm()
 	if charm == null:
 		return

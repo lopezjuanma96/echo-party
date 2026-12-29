@@ -7,6 +7,8 @@ const STEEL := Color("adc7dc")
 const IVORY := Color("fff4d6")
 const TRACK := Color("343451")
 const ROW := 31
+## Height of the line that says who hears the next order.
+const ORDERS := 27
 const WIDTH := 238
 const ACK_SECONDS := 1.8
 
@@ -20,6 +22,8 @@ var _full := false
 var _portraits: Array[CourtIcon] = []
 var _main: Node
 var _rows := 0
+## With no echo in the party there is nobody to order, so no order controls show.
+var _solo := false
 var _short_run := ""
 
 
@@ -40,7 +44,7 @@ func reset() -> void:
 func acknowledge(command: Dictionary, action: String) -> void:
 	var slot := int(command.address)
 	var who := "All" if slot < 0 else str(slot + 1)
-	acknowledgement = "%s %s · next: All" % [who, action]
+	acknowledgement = "%s %s" % [who, action]
 	_ack_left = ACK_SECONDS
 
 
@@ -58,11 +62,14 @@ func refresh(main: Node, full: bool, delta: float) -> void:
 	recipient = main.party_commander.address
 	_ack_left -= delta
 	_defeat_left -= delta
-	if _ack_left <= 0.0 or recipient != PartyCommander.ADDRESS_ALL:
+	if _ack_left <= 0.0:
 		acknowledgement = ""
 	_rows = mini(main.party_slots, 2)
 	if (_defeat_left <= 0 and not main.echoes.is_empty()
 			and main._defeated_echo_slots.size() == main.echoes.size()):
+		_rows = 0
+	_solo = main.echoes.is_empty()
+	if _solo:
 		_rows = 0
 	_portraits[0].visible = not full
 	_portraits[0].present(main.player.job_id)
@@ -75,7 +82,7 @@ func refresh(main: Node, full: bool, delta: float) -> void:
 			strategies.append(strategy(actor))
 		else:
 			strategies.append(&"")
-	custom_minimum_size = Vector2(WIDTH, 24 if full else 89 + _rows * ROW)
+	custom_minimum_size = Vector2(WIDTH, 24 if full else (89 + _rows * ROW - (ORDERS if _solo else 0)))
 	if not acknowledgement.is_empty():
 		custom_minimum_size.y += 22
 	queue_redraw()
@@ -101,8 +108,11 @@ func _draw() -> void:
 	if _main == null:
 		return
 	var y := 0 if _full else 43
-	_text(1, y + 17, "Wheel · Next", STEEL, 14)
-	for index in 3:
+	if _solo:
+		y -= ORDERS
+	else:
+		_text(1, y + 17, "%s orders" % InputPrompt.by_device("Wheel ·", "D-pad ·"), STEEL, 14)
+	for index in (0 if _solo else 3):
 		var slot := index - 1
 		var active := recipient == slot
 		var enabled: bool = slot == -1 or (slot < _main.echoes.size() and is_instance_valid(_main.echoes[slot]))
@@ -128,8 +138,8 @@ func _draw() -> void:
 	var room: RoomRunner = _main.room_runner
 	var status := "Open arena"
 	if room.room_id != RoomCatalog.ARENA_ROOM_ID:
-		status = "Room %d/%d" % [room.index + 1, room.sequence.size()]
-		status += " · Exit east ▶" if room.is_exit_open() else " · Exit locked"
+		status = "%s %d/%d" % [ZoneCatalog.get_short_name(room.zone_id), RunPlan.slot_at(maxi(room.index, 0)) + 1, ZoneCatalog.ROOMS_PER_ZONE]
+		status += " · Exit open " + room.exit_arrow() if room.is_exit_open() else " · Exit locked"
 		if not _main._loot_pickups.is_empty():
 			status += " · Loot"
 	elif _main.trial_banner.visible or _main.encounter_director.state == EncounterDirector.STATE_ACTIVE:

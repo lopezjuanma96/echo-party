@@ -1,0 +1,83 @@
+# The Hub
+
+Part of [Game Design](../game-design.md). Numbers are provisional.
+
+The hub is a room where the hero really walks. It is the home between runs and
+the only place where party decisions are made. It uses the same engine and
+camera as the rooms, in the same `Main` scene.
+
+## Entering and leaving
+
+- The title button says **Play** whether or not a save exists. If a hero is
+  waiting to be placed, a line under it says so ("Hero 7 is waiting to be
+  placed").
+- Play opens the hub with the party's echoes standing about, memorial heroes
+  as statues, and a fallen hero as a pale figure waiting to be placed.
+- After every death or victory the game returns to the hub within a couple of
+  seconds. The hero arrives at the spot beside the Gate, a few steps from it.
+- The only way out into a run is the Gate. The pause menu's "Return to title"
+  from the hub loses nothing and says so.
+- Nothing runs in the hub: no enemies, no timer, no XP, no drops, no Trial.
+  Echo commands do nothing. Character sheets (level-up) are not available.
+  Attacks and spells work.
+
+## Stations
+
+Walk close and a prompt appears. Press `interact` (E, controller A).
+Distances are in pixels from the station's centre.
+
+| Station | Reach | What it does |
+| --- | --- | --- |
+| Gate | 120 | Names the zone, this run's Trial and its needs, and whether the party covers each one. Shut, with the reason, while a fallen hero has no place. |
+| Echo Stones | 118 | Opens the Echo Stones roster screen over the hub. Same rules, confirmations, undo and saving as before. Also opens with no candidate. Close it with Esc / controller B or "Back to the hub". |
+| Armoury | 100 | Change armour and weapon sets for the hero and each echo. |
+| Training dummy | 96 | Takes hits, shows damage numbers and a rolling damage per second. Never dies, gives nothing. |
+| Lending pedestal | 84 | Lends a job at level 3, 6, 9 or 12 until you walk out. |
+| Run board | 84 | Reopens the last run's summary. |
+| Statues, echoes, fallen figure | 70–80 | Show who they were or are while you stand near. Using one opens the Echo Stones too, since they stand around them. |
+
+The Gate says what the Trial tests and that nothing is required to enter.
+A need is covered when some roster echo, by its chosen weapon set, provides
+it. The hero is not counted. The Armoury shows how a weapon set would change
+this coverage.
+
+## Armoury
+
+- A tab for the hero and one for each roster echo. Q/E or LB/RB switch tab.
+- Per person: head, body and feet, plus weapons. An echo has one weapon set;
+  the hero who has not chosen a job has one set per job.
+- Owned pieces show their effects in plain words. Picking one shows what
+  changes compared with what is worn (▲ better, ▼ worse). Locked pieces are
+  silhouettes. Every piece is found the same way: Equipment doors, some bonus goals,
+  or a zone's first Trial clear.
+- A change applies at once and is saved. "Take off" empties a slot.
+- Mouse, keyboard and controller all work. A card has focus when the screen
+  opens, and Esc / controller B closes it.
+
+## Training dummy
+
+- Damage per second is the damage of the last 5 seconds divided by the time
+  since the first of those hits, with a floor of 1 second.
+- Press `interact` beside it to reset the counter.
+- It leaves no trace: no XP, drops, kills or save changes.
+
+## Lending pedestal
+
+- Choose a job and a level (3, 6, 9, 12). The hero fights as that job with the
+  spells and weapons it has by then.
+- It ends at the Gate, at "Give it back", or on leaving for the title. It never
+  touches the real build or the save.
+
+## Run summary
+
+On arriving after a death or victory a panel shows: cause, room reached, time,
+level, what each echo did (level, healing, casts, whether it stood to the
+end), and what was unlocked. Move or press any key to put it away; it ignores
+input for the first 0.8 s. The board by the Gate reopens it. It is kept for
+the session only, not saved.
+
+## First visit
+
+With an empty save only what works yet is shown: the Gate and the Armoury. The
+Echo Stones, run board and statues appear once there is something to put on
+them. A hint points at the Gate.

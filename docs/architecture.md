@@ -47,27 +47,44 @@ growth: `ArenaPressure` (pure) turns arena time into extra population, and
 `Main._update_arena_pressure` raises the spawner's target by that much while no
 Trial is warning or active.
 
-`RoomCatalog` holds static room data keyed by stable ID (kind, entry, exit,
-obstacle rects, waves) and the ordered tiers; `build_sequence(seed)` picks one
-room per tier with a local seeded generator. `get_obstacles(room_id)` is the
-single source of pillar geometry: the arena node builds one layer-1
-`StaticBody2D` from it (rebuilt on every room change), exposes the same rects
-as `pillar_rects`, and draws the pillar art inside them below ground telegraphs.
+`ZoneCatalog` holds the three zones: scaling, room slots, Trials, and the first
+clear's equipment. `RunPlan` is a set of pure functions of (run seed, position): the
+zone and slot of a position, the doors an exit offers, and their rewards. Positions 0
+to 14 are the run and 15 is the open arena. `rooms_old_court.gd`, `rooms_cloister.gd`
+and `rooms_foundry.gd` hold room data (`size`, `exit_side`, `entry`, `obstacles`,
+`waves`, `objective`, `stream`, `hazards`, `xp`, `par`); `RoomCatalog` normalises it and
+is the only lookup. `get_obstacles(room_id)` is the single source of pillar geometry:
+the arena node builds one layer-1 `StaticBody2D` from it on every room change, exposes
+the rects as `pillar_rects`, and draws the art inside them below ground telegraphs.
+Everything that needs the floor reads `ArenaScript.room_rect`.
 `Main` creates a child `RoomRunner` to manage the current room. It empties the
 spawner, hands the arena node its geometry, and then either spawns authored
 waves or fills the open arena.
 Each step it spawns due waves, marks a cleared combat room (or the Trial room
 once the director is cleared), and emits `exit_reached` while the hero stands
-in the open door. `allows_trial()` is true only for the `trial` kind and, for
+in an open door. `allows_trial()` is true only for the `trial` kind and, for
 fixtures, the `arena` kind, and `Main` asks the director to trigger only then.
 Room enemies go through `EnemySpawner.spawn_authored`, so naming, XP, and focus
 work as in the arena, but their seeds come from the runner's generator
 (`run_seed + index × 104729`) and the spawner's streams are not consumed.
 `RoomRunner.slide_around_pillars` puts room enemies and echoes in Godot's
 floating motion mode with no minimum slide angle; the default mode stops a body
-that meets a face within 15 degrees of head-on. The
+that meets a face within 15 degrees of head-on. `EnemySpawner.begin_run(run_seed)` restarts its
+streams and spawn order with every run, so a run plays the same whether the game was
+just opened or not. The
 spawner's target population is zero outside the open arena; `Main` zeroes it
 before the spawner enters the tree.
+
+`ObjectiveRunner` runs a room's goal and its endless stream. Stream monsters carry
+`STREAMED_META`, and only they count toward its cap. `BonusGoal`, `RoomHazards`,
+`RoomRewards` and `ObjectiveBeacon` (the pointing arrows) are its neighbours, and
+`ObjectivePriority` tells echoes what matters in a room. Props live in
+`src/rooms/props/`; the old bell joins `friendly_actors` without being a
+`HeroActor`, so code over that group must cast rather than type its loop.
+`ZoneScaling` multiplies enemy health through `node_added`, before `_ready`, and
+damage in `HeroActor.take_damage`; it skips enemies whose health a parent already
+fixed (revived, split). Plans, doors, goals and rolls each use a generator seeded from
+the run seed and position, never the global one.
 
 `Main` owns the transition. It handles `exit_reached` deferred, ignores it
 while paused, while a choice is open, or during a defeat transition, then
@@ -79,8 +96,8 @@ pending resolution enters no room until Start. Nothing about rooms is saved.
 
 Run loot keeps data, rules, and presentation apart. `ItemDefinition` resources
 under `src/loot/items/` hold each item's stable ID and numbers, resolved by
-`ItemCatalog`. `LootTable.offer(run_seed, tier)` rotates each pool by the run
-seed and draws no random numbers, so it moves no room, enemy, or Trial roll. `RunLoadout` (domain) is the pure two-slot state. `HeroActor` owns one,
+`ItemCatalog`. `LootTable.offer(seed, position, reward, bonus)` rotates each pool by the
+run seed and draws no random numbers, so it moves no room, enemy, or Trial roll. `RunLoadout` (domain) is the pure two-slot state. `HeroActor` owns one,
 applies charm effects in its attack paths, and reports them with `charm_fired`:
 `charm_hit_interrupts` runs before each direct hit's damage and
 `charm_after_attack` once per attack with the enemies hit directly. `Bolt`
@@ -145,7 +162,8 @@ Ownership is split deliberately:
 
 `Main` asks the director to trigger, supplies the party's job IDs in slot order,
 and renders the Trial panel, banner, level-3 sheet annotations, and report from
-director state and `report_ready`. `EncounterCatalog.trial_for_hero(n)` selects
+director state and `report_ready`. `ZoneCatalog.trial_for(zone, n)` picks each
+zone's Trial; in the Old Court it selects
 `bell_court` for odd persisted hero numbers and `slinger_gallery` for even ones.
 `Main` applies this after loading progress and after incrementing the hero number
 on death, before opening or restoring resolution, so the roster's Next Trial and
@@ -199,12 +217,66 @@ Echo command state is run-local and independent of the record: focus overrides
 nearest-target selection while valid, hold suppresses tactical movement without
 suppressing attacks, and regroup clears both until the echo reaches its follow
 anchor. `PartyCommander` owns slot addressing and filtering. The wheel cycles
-`All → Echo 1 → Echo 2 → All`, limited to spawned slots; commands and addressed
-echo defeat return the address to `All`. `Main` translates named input actions
+`All → Echo 1 → Echo 2 → All`, limited to spawned slots; a picked echo stays addressed
+for `RETURN_SECONDS` after an order, and its defeat returns the address to `All`. `Main` translates named input actions
 into these commands and presents their state; presentation does not alter build
 history.
 
+### Skills, Weapons And Equipment
+
+`SkillCatalog` is the tree and the source of ranks. Spell `.tres` files hold rank 1, and
+every reader takes the ranked copy from `HeroActor.get_spell_definition(id)`.
+`SkillEffects` answers passive lookups. Taunts are node meta on the enemy, read in
+`EnemyTargeting`, so no enemy file knows the spell. An echo's record is its plan:
+spending goes through `HeroRecord.with_skill`, then the live echo replays it.
+
+`EquipmentCatalog` holds pieces and sets, `HeroEquipment` what one hero wears. Every
+stat goes through `HeroActor.get_stat_multiplier`, which the hero and echoes share, and
+`get_weapon_definition(id)` gives the scaled weapon. `WeaponDefinition.AttackKind` names
+how a weapon acts; `WeaponActions.perform` dispatches the kinds that are neither melee
+nor projectile, and `WeaponState` holds stance, windup and ward. `ShotContact` decides
+which body a shot hits first along its flight, then by spawn order, because the
+physics engine's report order is not stable. Trial needs come from weapon sets, so
+`PartyNeeds` takes set IDs as well as jobs.
+
+### Enemies
+
+`EnemyActor.take_damage(amount, interrupts, hit_direction)` has subclass hooks:
+`_hit_scale` (guard), `is_untargetable`, `_on_death` and `is_warding`.
+`EnemyModifiers` applies elite modifiers and `EliteMarker` draws them. Every enemy picks
+a target through `EnemyTargeting.nearest_friendly` or `weakest_friendly` and finds area
+victims through `friendlies_in_circle`. A host (the spawner, the director) implements
+`adopt_enemy`, and enemies hand over what they call, split into or revive with
+`EnemyActor.spawn_adopted`, so a room cannot clear between a death and its shards. A
+burrowed enemy leaves the `enemies` group for `hidden_enemies`, which makes it
+untargetable everywhere; echoes read its threat through `EchoFoes.hidden_threats`.
+`EchoFoes` and `EchoWeapons` are, like the other echo rules, pure functions of the world.
+
+### Input
+
+`InputBindings` is the one table of default bindings. It runs from the
+`InputObserver` autoload and adds what an action lacks per device, so nothing is in
+`project.godot`. `InputPrompt` knows the device in use and writes every prompt; a screen
+that draws one compares `InputPrompt.revision`. `PlayerAim` turns the mouse or the stick
+into an aim, `ClickCasting` owns the armed spell and its buffer. Triggers are polled with
+`Input.is_action_just_pressed`: an analog axis matches `event.is_action_pressed` on
+every motion event past its dead zone.
+
+### Hub
+
+`HubEntry.start` is the title's way in and creates `Main` with `hub_enabled = true`.
+The default stays the direct start, so tests, scenarios and matrices never walk out of
+a hub. `HubController`, a child of `Main`, owns the world, stations and screens;
+`HubRules`, `RunSummary` and `EquipmentText` are pure. A run ends only through
+`Main.end_run(outcome)`. The training dummy is an `EnemyActor` whose `take_damage` never
+kills. A lent job is applied to the player only and `Main.progression` is untouched.
+The hub saves nothing of its own beyond equipment.
+
 ### Presentation
+
+`CombatFeedback` (shake), `EnemyHealthBar`, `AimCursor`, `FirstHints`, `CourtProps`,
+`ZoneArt` and `WornArt` only read state. `CombatSprite.hold()` freezes a sprite for a
+hit, never the simulation.
 
 Godot scenes for actors, animation, effects, camera, UI, and audio. Scenes read
 simulation state and submit player intent; they should not own permanent hero
@@ -272,14 +344,15 @@ digit. The overlays and HUD only read echo state (`get_display_intent`,
 
 ### Persistence
 
-`SaveDocument` is the strict schema-v2 model for the hero counter, unlocks,
-Trial clear counts, slot-ordered roster and memorial records, and an optional
-pending resolution with its Anchor count. `SaveMigrations` applies the
+`SaveDocument` is the strict schema-v3 model for the hero counter, unlocks,
+Trial clear counts, owned and worn equipment, slot-ordered roster and memorial
+records, and an optional pending resolution with its Anchor count. `SaveMigrations` applies the
 dictionary-only version chain and rejects missing or newer versions. Version 2
 replaced the flat 100 XP per level with the curve in `HeroProgression`: the
 1-to-2 step keeps every record's level and choices and rewrites its stored
 experience, and `SaveStore` keeps the old file beside the save as `<path>.v1`
-the first time it migrates one.
+the first time it migrates one. Version 3 added skills and equipment to records: old
+heroes keep level and choices and have their points to spend.
 `SaveStore` owns injected-path file I/O, deterministic JSON, atomic replacement,
 corrupt-file backups, and read-only handling for newer saves. An empty path is
 memory-only. Run state, settings, and Anchors outside a pending resolution are
@@ -350,16 +423,21 @@ abilities:
 This makes behavior debuggable and allows designers to tune priorities without
 retraining a model.
 
-## Suggested Initial Layout
+## Layout
 
 ```text
 assets/             Original and properly licensed third-party assets
 docs/               Design decisions and roadmap
-src/domain/         Hero, job, skill, roster, and run data
-src/simulation/     Combat and tactical AI
-src/presentation/   Actors, effects, camera, and UI
-src/main/           Application entry scene
-tests/              Headless domain and simulation tests
+src/domain/         Heroes, jobs, skills, equipment, zones, roster: pure rules
+src/actor/          What heroes and echoes share; sprites and hit feel
+src/player/ src/input/   Direct control, casting, devices and prompts
+src/echo/           Tactics, orders and echo status
+src/combat/ src/enemy/ src/encounter/   Weapons, spells, enemies, Trials
+src/rooms/ src/loot/     Run plan, room data, goals, props, run loot
+src/hub/            The room between runs
+src/main/ src/ui/   Orchestration, arena drawing, sheets, HUD, menus
+src/persistence/    Save document, migrations and store
+tests/ tools/       Suites, scenarios, balance tools; art generators
 ```
 
 Only directories with actual content should be added to Git.

@@ -2,7 +2,7 @@ class_name SaveMigrations
 extends RefCounted
 
 
-const CURRENT_VERSION := 2
+const CURRENT_VERSION := 3
 const OLD_FLAT_XP_PER_LEVEL := 100
 
 
@@ -12,7 +12,7 @@ static func migrate(raw: Variant) -> Dictionary:
 
 ## Each step turns a dictionary of version N into version N + 1.
 static func _steps() -> Dictionary:
-	return {1: _migrate_v1_to_v2}
+	return {1: _migrate_v1_to_v2, 2: _migrate_v2_to_v3}
 
 
 ## Version 1 levelled at a flat 100 XP; version 2 uses the rising curve in
@@ -31,6 +31,32 @@ static func _migrate_v1_to_v2(data: Dictionary) -> Dictionary:
 	if migrated.get("pending") is Dictionary:
 		_rehome_record_experience((migrated["pending"] as Dictionary).get("candidate"))
 	return migrated
+
+
+## Version 3 added skill points, equipment and zones. Every hero keeps its level and
+## choices and starts with no skill bought, so the points its levels earned are
+## there to spend. The party owns the starter equipment and wears nothing.
+static func _migrate_v2_to_v3(data: Dictionary) -> Dictionary:
+	var migrated: Dictionary = data.duplicate(true)
+	migrated["zone_clears"] = {}
+	migrated["owned_equipment"] = EquipmentCatalog.starter_ids().map(
+		func(id: StringName) -> String: return String(id)
+	)
+	migrated["hero_equipment"] = HeroEquipment.new().to_dict()
+	for key: String in ["roster", "memorial"]:
+		if migrated.get(key) is Array:
+			for record: Variant in migrated[key]:
+				_add_record_skills_and_equipment(record)
+	if migrated.get("pending") is Dictionary:
+		_add_record_skills_and_equipment((migrated["pending"] as Dictionary).get("candidate"))
+	return migrated
+
+
+static func _add_record_skills_and_equipment(record: Variant) -> void:
+	if not record is Dictionary or not (record as Dictionary).get("progression") is Dictionary:
+		return
+	(record as Dictionary)["progression"]["skills"] = []
+	(record as Dictionary)["equipment"] = HeroEquipment.new().to_dict()
 
 
 static func _rehome_record_experience(record: Variant) -> void:

@@ -11,6 +11,8 @@ const ArenaScript := preload("res://src/main/arena.gd")
 const DISPLAY_INTENT_DWELL := 0.25
 ## A holding ranged or support echo steps off an enemy this close.
 const HOLD_CONTACT_DISTANCE := 64.0
+## A ranged or support echo whose longest weapon is shorter than this does not kite.
+const MELEE_SET_RANGE := 200.0
 ## A holding echo returns to its post only when no enemy stands this close to it.
 const HOLD_POST_CLEAR_DISTANCE := 110.0
 ## Strategies, one stable ID each. `hold` is the Q stance; the others cycle on E.
@@ -48,6 +50,7 @@ const INTENT_LABELS := {
 	&"cast": "Cast",
 	&"interrupt": "Interrupt",
 	&"evade": "Evade",
+	&"block": "Block",
 	&"idle": "Idle",
 }
 
@@ -80,6 +83,8 @@ var tactics := EchoTactics.new()
 ## Label for the active hero in intent summaries; Main sets it to "Hero N".
 var active_hero_label := "Hero"
 var _recorded_choices: Array[Dictionary] = []
+var _recorded_skills: Array[StringName] = []
+var _recorded_skills_of: HeroRecord
 var _replay_level_limit := 1
 var _hold_is_cooldown := false
 var _heal_fraction_before := 0.0
@@ -118,6 +123,7 @@ func configure(record: HeroRecord, new_active_hero: Node2D) -> bool:
 	if recorded_progression == null:
 		return false
 	hero_record = record
+	equipment = record.get_equipment()
 	active_hero = new_active_hero
 	_recorded_choices = recorded_progression.get_choices()
 	_replay_level_limit = mini(recorded_progression.level, _recorded_choices.size() + 1)
@@ -154,6 +160,7 @@ func grant_shared_experience(amount: int) -> int:
 		if not applied:
 			push_error("Failed to replay recorded choice at level %d" % choice_level)
 			break
+	replay_recorded_skills()
 	if levels_gained > 0:
 		job_id = progression.get_job_id()
 		_apply_progression_without_loadout_reset(job_replayed)
@@ -162,6 +169,45 @@ func grant_shared_experience(amount: int) -> int:
 		if not get_pending_extension_levels().is_empty():
 			extension_pending.emit(self)
 	return levels_gained
+
+
+## The skills the record bought, in order, which this echo learns as its levels allow.
+func get_recorded_skills() -> Array[StringName]:
+	if hero_record != _recorded_skills_of:
+		_recorded_skills_of = hero_record
+		var recorded := hero_record.replay_progression() if hero_record != null else null
+		_recorded_skills = recorded.get_skills() if recorded != null else []
+	return _recorded_skills
+
+
+## Learns the recorded skills this level opens, in their order. Returns how many.
+func replay_recorded_skills() -> int:
+	var learned := progression.replay_skills(get_recorded_skills())
+	if learned > 0:
+		progression_changed.emit()
+	return learned
+
+
+## The build the player spends this echo's skill points on: its record. Every level
+## the echo chooses goes into the record at once, so the record always holds at least
+## as many points as the echo has earned, and an echo below its recorded level has more
+## of them in it than it has earned yet.
+func get_skill_plan() -> HeroProgression:
+	var recorded := hero_record.replay_progression() if hero_record != null else null
+	return recorded if recorded != null else progression
+
+
+## Takes back live skill ranks, newest first, until `count` are left. Returns whether
+## any went; a spell that is no longer known forgets its cooldown.
+func undo_skills_to(count: int) -> bool:
+	var went := false
+	while progression.get_skills().size() > count:
+		progression.undo_last_skill()
+		went = true
+	if went:
+		forget_unknown_spells()
+		progression_changed.emit()
+	return went
 
 
 ## Levels past the recorded history that still need an attribute choice, in order.
@@ -357,6 +403,7 @@ func _physics_process(delta: float) -> void:
 			var plan := tactics.evade(_tick_context, delta)
 			_tick_plan = plan
 			var cast := _try_cast_spells(bool(plan["active"]))
+			var supported := _try_weapon_support(bool(plan["active"]))
 			if current_target == null:
 				if is_holding_position:
 					current_intent = &"hold"
@@ -369,8 +416,12 @@ func _physics_process(delta: float) -> void:
 				# Casting costs no movement, so the walk and the swing above still happen.
 				current_intent = &"cast"
 				intent_target = _cast_focus
+			elif supported:
+				current_intent = &"block" if is_blocking() else &"cast"
+				intent_target = null
 	_tick_context = {}
 	_tick_plan = {}
+	velocity *= get_move_speed_scale()
 	move_and_slide()
 	_update_display_intent(delta)
 	_update_label()
@@ -379,7 +430,7 @@ func _physics_process(delta: float) -> void:
 func _try_mend() -> bool:
 	if not can_cast_spell(&"mend"):
 		return false
-	var target := get_wounded_friend(mend_threshold, SpellCatalog.get_spell(&"mend").cast_range)
+	var target := get_wounded_friend(mend_threshold, get_spell_definition(&"mend").cast_range)
 	if target == null:
 		return false
 	_heal_fraction_before = target.health / maxf(target.max_health, 1.0)
@@ -403,8 +454,28 @@ func _try_cast_spells(evading: bool) -> bool:
 	return true
 
 
+## One weapon rule from EchoWeapons per tick: raise or hold the shield, ward, toll
+## or throw smoke. Returns whether the echo did.
+func _try_weapon_support(evading: bool) -> bool:
+	var choice := EchoWeapons.support(self, evading)
+	if choice.is_empty():
+		return false
+	var weapon_id: StringName = choice["weapon"]
+	if choice.get("hold", false):
+		return hold_shield(get_weapon_definition(weapon_id))
+	attack_aim_point = choice["point"]
+	if not attack_with(weapon_id):
+		return false
+	_cast_spell_id = weapon_id
+	return true
+
+
 func get_spell_level() -> int:
 	return progression.level
+
+
+func get_build() -> HeroProgression:
+	return progression
 
 
 func _spell_active_hero() -> HeroActor:
@@ -465,6 +536,7 @@ func choose_target(candidates: Array[Node]) -> Node2D:
 				casters.append(candidate)
 		if not casters.is_empty():
 			pool = casters
+	pool = EchoFoes.prefer(self, pool)
 	if (
 		get_strategy() == STRATEGY_PRESS
 		and is_instance_valid(current_target)
@@ -472,14 +544,23 @@ func choose_target(candidates: Array[Node]) -> Node2D:
 	):
 		# Press commits: it stays on its target until that target is gone.
 		return current_target
+	var priority := ObjectivePriority.target_for(self, pool)
+	if priority != null:
+		return priority
 	return _nearest_candidate(pool)
+
+
+## A caster or healer whose set has nothing that reaches (Bell Staff, Censer) has no
+## range to keep, so it stands and fights like a frontliner instead of kiting.
+func _fights_in_melee() -> bool:
+	return JobCatalog.get_posture(job_id) != &"frontline" and _longest_weapon_range() < MELEE_SET_RANGE
 
 
 func _longest_weapon_range() -> float:
 	var longest := 0.0
 	for weapon_id in weapon_loadout:
-		var weapon := WeaponCatalog.get_weapon(weapon_id)
-		if weapon != null:
+		var weapon := get_weapon_definition(weapon_id)
+		if weapon != null and weapon.is_attack():
 			longest = maxf(longest, weapon.attack_range)
 	return longest
 
@@ -516,7 +597,7 @@ func _nearest_candidate(pool: Array[Node2D]) -> Node2D:
 
 func get_interrupt_weapon_id() -> StringName:
 	for weapon_id in weapon_loadout:
-		var weapon := WeaponCatalog.get_weapon(weapon_id)
+		var weapon := get_weapon_definition(weapon_id)
 		if weapon != null and weapon.interrupts:
 			return weapon_id
 	return &""
@@ -535,10 +616,11 @@ func choose_weapon_for_distance(distance: float) -> StringName:
 		return &""
 	var choice := weapon_loadout[-1]
 	for weapon_id in weapon_loadout:
-		var weapon := WeaponCatalog.get_weapon(weapon_id)
-		if weapon != null and distance <= weapon.attack_range:
+		var weapon := get_weapon_definition(weapon_id)
+		if weapon != null and weapon.is_attack():
 			choice = weapon_id
-			break
+			if distance <= weapon.attack_range:
+				break
 	select_weapon(choice)
 	return choice
 
@@ -546,10 +628,14 @@ func choose_weapon_for_distance(distance: float) -> StringName:
 func choose_weapon_for_target(target: Node2D, distance: float) -> StringName:
 	var interrupt_id := get_interrupt_weapon_id()
 	if interrupt_id != &"" and _is_casting(target):
-		var weapon := WeaponCatalog.get_weapon(interrupt_id)
+		var weapon := get_weapon_definition(interrupt_id)
 		if distance <= weapon.attack_range:
 			select_weapon(interrupt_id)
 			return interrupt_id
+	var by_rule := EchoWeapons.pick_attack(self, target, distance)
+	if by_rule != &"":
+		select_weapon(by_rule)
+		return by_rule
 	return choose_weapon_for_distance(distance)
 
 
@@ -575,7 +661,16 @@ func _fight_target() -> void:
 		return
 	set_aim_direction(to_target)
 	var weapon_id := choose_weapon_for_target(current_target, distance)
-	var weapon := WeaponCatalog.get_weapon(weapon_id)
+	var guard_step := EchoFoes.guard_step(self, current_target, distance)
+	if guard_step.has("weapon"):
+		weapon_id = guard_step["weapon"]
+		select_weapon(weapon_id)
+	elif guard_step.has("direction") and not is_holding_position:
+		current_intent = &"approach"
+		velocity = Vector2(guard_step["direction"]) * move_speed
+		_assign_intent_target()
+		return
+	var weapon := get_weapon_definition(weapon_id)
 	if weapon == null:
 		current_intent = &"idle"
 		return
@@ -596,7 +691,7 @@ func _fight_target() -> void:
 		velocity = away * move_speed
 		_assign_intent_target()
 		return
-	var spacing_direction := _spacing_direction(posture, distance, weapon)
+	var spacing_direction := Vector2.ZERO if _fights_in_melee() else _spacing_direction(posture, distance, weapon)
 	var approach_leash := support_leash
 	if strategy == STRATEGY_PRESS:
 		approach_leash *= PRESS_SUPPORT_LEASH_SCALE
@@ -758,7 +853,7 @@ func _spacing_direction(posture: StringName, target_distance: float, weapon: Wea
 ## holding echo returns to its post, and any other walk is bent around live circles.
 func _apply_tactics(plan: Dictionary) -> void:
 	if bool(plan["active"]):
-		velocity = Vector2(plan["direction"]) * move_speed
+		velocity = Vector2(plan["direction"]) * move_speed * get_stat_multiplier(&"dodge_distance")
 		current_intent = &"evade"
 		intent_target = null
 		_hold_displaced = _hold_displaced or is_holding_position
@@ -841,6 +936,9 @@ func _tactics_context() -> Dictionary:
 		var threat := shot.get_threat()
 		if not threat.is_empty():
 			threats.append(threat)
+	threats.append_array(EchoFoes.hidden_threats(get_tree()))
+	for hazard_node in get_tree().get_nodes_in_group(RoomHazards.GROUP):
+		threats.append_array((hazard_node as RoomHazards).get_threats())
 	var allies: Array[Vector2] = []
 	for actor_node in get_tree().get_nodes_in_group(&"friendly_actors"):
 		var actor := actor_node as HeroActor
@@ -851,8 +949,8 @@ func _tactics_context() -> Dictionary:
 		allies.append(actor.global_position)
 	var context := {
 		"position": here,
-		"speed": move_speed,
-		"bounds": Rect2(-ArenaScript.ARENA_SIZE / 2.0, ArenaScript.ARENA_SIZE),
+		"speed": move_speed * get_move_speed_scale(),
+		"bounds": ArenaScript.room_rect,
 		"obstacles": _room_obstacles(),
 		"threats": threats,
 		"enemies": enemies,
@@ -867,6 +965,7 @@ func _tactics_context() -> Dictionary:
 			context["dodge_lines"] = false
 		STRATEGY_KEEP_BACK:
 			context["dart_cooldown"] = KEEP_BACK_DART_COOLDOWN
+	context["dart_cooldown"] = float(context.get("dart_cooldown", EchoTactics.DART_COOLDOWN)) * get_stat_multiplier(&"dodge_cooldown")
 	var interrupt_id := get_interrupt_weapon_id()
 	if interrupt_id != &"" and is_instance_valid(current_target) and _is_casting(current_target):
 		context["interrupt_id"] = current_target.get_instance_id()
@@ -878,7 +977,7 @@ func _tactics_context() -> Dictionary:
 ## into range or the weapon's cooldown, whichever is longer. A holding echo does not
 ## walk, so it only counts when already in range.
 func _interrupt_eta(weapon_id: StringName) -> float:
-	var weapon := WeaponCatalog.get_weapon(weapon_id)
+	var weapon := get_weapon_definition(weapon_id)
 	var gap := global_position.distance_to(current_target.global_position) - weapon.attack_range * 0.9
 	if gap > 0.0 and is_holding_position:
 		return INF
@@ -933,7 +1032,7 @@ func get_intent_summary() -> String:
 	if _display_intent == &"heal":
 		label = SpellCatalog.get_display_name(&"mend")
 	elif _display_intent == &"cast":
-		label = SpellCatalog.get_display_name(_display_spell)
+		label = SpellCatalog.get_display_name(_display_spell) if SpellCatalog.get_spell(_display_spell) != null else WeaponCatalog.get_display_name(_display_spell)
 	var target := get_display_target()
 	if target == null:
 		return label
@@ -975,7 +1074,7 @@ func _describe_target(target: Node2D) -> String:
 
 func _resolve_display_intent() -> StringName:
 	if current_intent == &"hold" and _hold_is_cooldown:
-		var weapon := WeaponCatalog.get_weapon(selected_weapon_id)
+		var weapon := get_weapon_definition(selected_weapon_id)
 		if weapon != null and weapon.interrupts and _is_casting(current_target):
 			return &"interrupt"
 		return &"attack"

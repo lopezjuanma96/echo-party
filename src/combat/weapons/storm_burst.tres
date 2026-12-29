@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/weapon_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"storm_burst"
+display_name = "Storm Burst"
+cooldown = 3.0
+attack_range = 108.0
+arc_degrees = 100.0
+damage_multiplier = 1.0
+knockback = 120.0
+summary = "Close cone that pushes enemies back"

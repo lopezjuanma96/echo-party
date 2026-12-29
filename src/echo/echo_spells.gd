@@ -14,6 +14,16 @@ extends RefCounted
 ##   winding up beside a squishy friend.
 ## - frost_ring: two enemies or one Brute close to the caster (one enemy for keep_back).
 ## - meteor: the densest cluster of three enemies in range, else a stationary caster.
+## - challenge: an enemy within reach is on a squishy friend, who is not the caster.
+## - bell_breaker: two enemies within reach of the caster, or one while it is hurt.
+## - ember_wall: a pack of three (two for keep_back) still far from every friend; the
+##   wall goes on the way from the pack's middle toward the nearest friend.
+## - chain_spark: the enemy whose chain would hit the most, at least two.
+## - blessing: the friend with the most enemies on it, the harder hitter first; never
+##   one already blessed.
+## - still_air: a dart in flight or a locked aim will reach a friend within a second and
+##   either that friend is squishy or more than one is in the line; the circle goes on
+##   the line, just clear of the shooter.
 ## Nothing here fires while the echo itself is sidestepping a threat.
 
 const SANCTUARY_WOUNDED := 0.75
@@ -26,6 +36,22 @@ const FROST_CLOSE_DISTANCE := 130.0
 const FROST_CROWD := 2
 const METEOR_CLUSTER := 3
 const BRUTE := &"brute"
+## An enemy this close to a squishy friend, whose nearest friend that is, is chasing it.
+const CHALLENGE_CHASE_DISTANCE := 170.0
+## A caster this hurt does not draw a crowd onto itself.
+const CHALLENGE_MIN_HEALTH := 0.35
+const BELL_CROWD := 2
+const BELL_HURT := 0.5
+const EMBER_PACK := 3
+const EMBER_PACK_KEEP_BACK := 2
+## A pack this close to a friend is already in the fight; the wall is for before it.
+const EMBER_CONTACT_GAP := 150.0
+const SPARK_CHAIN := 2
+const BLESS_FIGHT_DISTANCE := 150.0
+const BLESS_REFRESH_SECONDS := 1.5
+const STILL_LOOKAHEAD := 1.2
+## The circle's edge starts this far past the shooter, so the shot is made outside it.
+const STILL_MUZZLE_CLEARANCE := 14.0
 
 
 static func choose(echo: EchoActor, evading: bool) -> Dictionary:
@@ -37,7 +63,7 @@ static func choose(echo: EchoActor, evading: bool) -> Dictionary:
 	for spell_id in echo.get_spell_slots():
 		if spell_id == &"mend" or not echo.can_cast_spell(spell_id):
 			continue
-		var spell := SpellCatalog.get_spell(spell_id)
+		var spell := echo.get_spell_definition(spell_id)
 		var choice := {}
 		match spell_id:
 			&"sanctuary":
@@ -50,6 +76,18 @@ static func choose(echo: EchoActor, evading: bool) -> Dictionary:
 				choice = _frost_ring(echo, spell, enemies)
 			&"meteor":
 				choice = _meteor(echo, spell, enemies)
+			&"challenge":
+				choice = _challenge(echo, spell, enemies)
+			&"bell_breaker":
+				choice = _bell_breaker(echo, spell, enemies)
+			&"ember_wall":
+				choice = _ember_wall(echo, spell, friends, enemies)
+			&"chain_spark":
+				choice = _chain_spark(echo, spell, enemies)
+			&"blessing":
+				choice = _blessing(echo, spell, friends, enemies)
+			&"still_air":
+				choice = _still_air(echo, spell, friends, enemies)
 		if not choice.is_empty():
 			choice["spell"] = spell_id
 			return choice
@@ -208,7 +246,7 @@ static func _interrupt_ready(echo: EchoActor, enemy: EnemyActor) -> bool:
 	var weapon_id := echo.get_interrupt_weapon_id()
 	if weapon_id == &"" or not echo.can_attack_with(weapon_id):
 		return false
-	var weapon := WeaponCatalog.get_weapon(weapon_id)
+	var weapon := echo.get_weapon_definition(weapon_id)
 	var to_enemy := enemy.global_position - echo.global_position
 	if to_enemy.length() > weapon.attack_range:
 		return false
@@ -254,3 +292,150 @@ static func _meteor(echo: EchoActor, spell: SpellDefinition, enemies: Array[Enem
 		if enemy.is_casting():
 			return {"aim": enemy.global_position, "focus": enemy}
 	return {}
+
+
+static func _challenge(echo: EchoActor, spell: SpellDefinition, enemies: Array[EnemyActor]) -> Dictionary:
+	if _fraction(echo) < CHALLENGE_MIN_HEALTH:
+		return {}
+	for enemy in enemies:
+		if echo.global_position.distance_to(enemy.global_position) > spell.radius:
+			continue
+		var chased := EnemyTargeting.nearest_friendly(enemy) as HeroActor
+		if (
+			chased != null and chased != echo and _is_squishy(chased)
+			and chased.global_position.distance_to(enemy.global_position) <= CHALLENGE_CHASE_DISTANCE
+		):
+			return {"aim": null, "focus": chased}
+	return {}
+
+
+static func _bell_breaker(echo: EchoActor, spell: SpellDefinition, enemies: Array[EnemyActor]) -> Dictionary:
+	var near: Array[EnemyActor] = []
+	for enemy in enemies:
+		if echo.global_position.distance_to(enemy.global_position) <= spell.radius:
+			near.append(enemy)
+	if near.size() >= BELL_CROWD or (not near.is_empty() and _fraction(echo) < BELL_HURT):
+		return {"aim": null, "focus": near[0]}
+	return {}
+
+
+static func _ember_wall(
+	echo: EchoActor, spell: SpellDefinition, friends: Array[HeroActor], enemies: Array[EnemyActor]
+) -> Dictionary:
+	var wanted := EMBER_PACK_KEEP_BACK if echo.get_strategy() == EchoActor.STRATEGY_KEEP_BACK else EMBER_PACK
+	var pack: Array[EnemyActor] = []
+	for centre in enemies:
+		var members: Array[EnemyActor] = []
+		for other in enemies:
+			if centre.global_position.distance_to(other.global_position) <= spell.radius * 1.5:
+				members.append(other)
+		if members.size() > pack.size():
+			pack = members
+	if pack.size() < wanted or friends.is_empty():
+		return {}
+	var middle := Vector2.ZERO
+	for member in pack:
+		middle += member.global_position
+	middle /= pack.size()
+	var nearest: HeroActor
+	for friend in friends:
+		if nearest == null or friend.global_position.distance_to(middle) < nearest.global_position.distance_to(middle):
+			nearest = friend
+	var gap := middle.distance_to(nearest.global_position)
+	if gap < EMBER_CONTACT_GAP:
+		return {}
+	var point := middle + middle.direction_to(nearest.global_position) * minf(spell.radius * 0.9, gap * 0.4)
+	if SpellCasting.ground_point(echo, spell, point).distance_to(point) > 20.0:
+		return {}
+	return {"aim": point, "focus": pack[0]}
+
+
+static func _chain_spark(echo: EchoActor, spell: SpellDefinition, enemies: Array[EnemyActor]) -> Dictionary:
+	var best: EnemyActor
+	var best_count := 0
+	for enemy in enemies:
+		if echo.global_position.distance_to(enemy.global_position) > spell.cast_range:
+			continue
+		var count := SpellCasting.chain_targets(echo, spell, enemy).size()
+		if count > best_count:
+			best = enemy
+			best_count = count
+	return {"aim": best, "focus": best} if best_count >= SPARK_CHAIN else {}
+
+
+static func _blessing(
+	echo: EchoActor, spell: SpellDefinition, friends: Array[HeroActor], enemies: Array[EnemyActor]
+) -> Dictionary:
+	var best: HeroActor
+	var best_count := 0
+	for friend in friends:
+		if echo.global_position.distance_to(friend.global_position) > spell.cast_range:
+			continue
+		var held := BlessingBuff.get_on(friend)
+		if held != null and held.time_left > BLESS_REFRESH_SECONDS:
+			continue
+		var count := 0
+		for enemy in enemies:
+			if enemy.global_position.distance_to(friend.global_position) <= BLESS_FIGHT_DISTANCE:
+				count += 1
+		if count > best_count or (count == best_count and count > 0 and friend.attack_damage > best.attack_damage):
+			best = friend
+			best_count = count
+	return {"aim": best, "focus": best} if best_count > 0 else {}
+
+
+static func _still_air(
+	echo: EchoActor, spell: SpellDefinition, friends: Array[HeroActor], enemies: Array[EnemyActor]
+) -> Dictionary:
+	var lines: Array[Dictionary] = []
+	for enemy in enemies:
+		var threat := enemy.get_threat()
+		if threat.get("kind", &"") == &"line":
+			lines.append(threat)
+	for node in echo.get_tree().get_nodes_in_group(EnemyShot.SHOT_GROUP):
+		var shot := node as EnemyShot
+		var threat := shot.get_threat() if shot != null else {}
+		if threat.get("kind", &"") == &"line":
+			lines.append(threat)
+	var threatened := 0
+	var options: Array[Dictionary] = []
+	for line in lines:
+		var reached: Array[HeroActor] = []
+		for friend in friends:
+			if (
+				EchoTactics.line_hits(friend.global_position, line, 0.0)
+				and EchoTactics.line_arrival(friend.global_position, line) <= STILL_LOOKAHEAD
+			):
+				reached.append(friend)
+		if reached.is_empty():
+			continue
+		threatened += 1
+		var origin: Vector2 = line["origin"]
+		var direction: Vector2 = line["direction"]
+		var along := (reached[0].global_position - origin).dot(direction)
+		var nearest := reached[0]
+		for friend in reached:
+			var friend_along := (friend.global_position - origin).dot(direction)
+			if friend_along < along:
+				along = friend_along
+				nearest = friend
+		var centre_along := maxf(along, spell.radius + STILL_MUZZLE_CLEARANCE)
+		if centre_along - spell.radius >= along - 20.0:
+			continue
+		var point := origin + direction * centre_along
+		if SpellCasting.ground_point(echo, spell, point).distance_to(point) > spell.radius * 0.4:
+			continue
+		var squishy := false
+		for friend in reached:
+			squishy = squishy or _is_squishy(friend)
+		options.append({
+			"aim": point, "focus": nearest, "squishy": squishy, "reached": reached.size(),
+			"score": reached.size() * 2 + (1 if squishy else 0),
+		})
+	var best := {}
+	for option in options:
+		if best.is_empty() or int(option["score"]) > int(best["score"]):
+			best = option
+	if best.is_empty() or not (bool(best["squishy"]) or int(best["reached"]) >= 2 or threatened >= 2):
+		return {}
+	return {"aim": best["aim"], "focus": best["focus"]}

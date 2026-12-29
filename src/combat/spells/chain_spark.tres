@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SpellDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/spell_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chain_spark"
+display_name = "Chain Spark"
+cooldown = 8.0
+targeting = &"enemy"
+cast_range = 380.0
+icon = &"chain_spark"
+color = Color(0.72, 0.88, 1, 1)
+effect = &"chain_spark"
+damage_multiplier = 1.1
+jumps = 3
+jump_range = 170.0
+jump_falloff = 0.75

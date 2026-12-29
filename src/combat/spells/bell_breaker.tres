@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SpellDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/spell_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bell_breaker"
+display_name = "Bell Breaker"
+cooldown = 9.0
+targeting = &"around_self"
+radius = 120.0
+icon = &"bell_breaker"
+color = Color(0.97, 0.78, 0.42, 1)
+effect = &"bell_breaker"
+damage_multiplier = 1.4
+knockback = 110.0

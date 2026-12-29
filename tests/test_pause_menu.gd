@@ -73,9 +73,10 @@ func _test_open_controls_and_resume() -> void:
 	var sheet_row := false
 	for label: Label in menu.columns.find_children("*", "Label", true, false):
 		if label.text == "Character sheets":
-			sheet_row = label.get_parent().get_child(0).text == "C / RB"
+			var row := label.get_parent()
+			sheet_row = row.get_child(1).text == "C" and row.get_child(2).text == "Back"
 		_expect(guide_rect.encloses(label.get_global_rect()), "Controls fits " + label.text)
-	_expect(sheet_row, "Controls lists both character sheet bindings")
+	_expect(sheet_row, "Controls lists the keyboard and pad character sheet bindings")
 	_expect(
 		Rect2(Vector2.ZERO, root.size).encloses(guide_rect)
 		and guide_rect.encloses(menu.back.get_global_rect())
@@ -167,9 +168,10 @@ func _test_exclusive_modals() -> void:
 func _test_warning() -> void:
 	var main := _main()
 	main.apply_scenario(&"vanguard", &"mender", 5, &"bell_court")
-	_key(KEY_ESCAPE)
 	_pad(JOY_BUTTON_START)
-	_expect(not paused and main.trial_banner.visible and not main.pause_menu.visible, "warning remains exclusive")
+	_expect(paused and main.trial_banner.visible and main.pause_menu.visible, "the countdown can be paused")
+	_key(KEY_ESCAPE)
+	_expect(not paused and main.encounter_director.state == EncounterDirector.STATE_WARNING, "and goes on where it was")
 	main.encounter_director.state = EncounterDirector.STATE_ACTIVE
 	main._update_trial_hud()
 	_key(KEY_ESCAPE)

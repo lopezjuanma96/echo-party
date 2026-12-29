@@ -95,9 +95,9 @@ func _test_bindings() -> void:
 	_expect(_key_codes(&"echo_strategy") == [KEY_E], "E is only the echo strategy now")
 	var clash := false
 	for action in InputMap.get_actions():
-		if action != &"echo_strategy" and KEY_E in _key_codes(action):
+		if action not in [&"echo_strategy", &"interact"] and KEY_E in _key_codes(action):
 			clash = true
-	_expect(not clash, "no other action shares E")
+	_expect(not clash, "no other combat action shares E (interact is the hub's)")
 	_free(main)
 
 
@@ -142,7 +142,7 @@ func _test_shared_lockout() -> void:
 	main.player.attack_slot(0)
 	main.player.attack_slot(1)
 	_expect(
-		is_equal_approx(hits_before - dummy.health, main.player.attack_damage * 1.0),
+		is_equal_approx(hits_before - dummy.health, main.player.attack_damage * WeaponCatalog.get_weapon(&"sword").damage_multiplier),
 		"pressing both at once deals one swing, not two: %s" % (hits_before - dummy.health)
 	)
 	_free(main)

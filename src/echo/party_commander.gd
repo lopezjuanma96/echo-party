@@ -3,12 +3,26 @@ extends RefCounted
 
 
 const ADDRESS_ALL := -1
+## Seconds an echo picked by hand keeps hearing orders after the last one, so two
+## orders in a row reach the same echo.
+const RETURN_SECONDS := 4.0
 
 var address := ADDRESS_ALL
 var last_command := {}
+var _return_left := 0.0
+
+
+## Runs down the time a single echo stays addressed after an order.
+func step(delta: float) -> void:
+	if _return_left <= 0.0:
+		return
+	_return_left -= delta
+	if _return_left <= 0.0:
+		address = ADDRESS_ALL
 
 
 func cycle_address(direction: int, echo_count: int) -> void:
+	_return_left = 0.0
 	if direction == 0 or echo_count <= 0:
 		address = ADDRESS_ALL
 		return
@@ -120,7 +134,8 @@ func _record_command(command_address: int, verb: String, target: String) -> void
 		"verb": verb,
 		"target": target,
 	}
-	address = ADDRESS_ALL
+	if command_address != ADDRESS_ALL:
+		_return_left = RETURN_SECONDS
 
 
 func _target_order(target: Node2D) -> String:

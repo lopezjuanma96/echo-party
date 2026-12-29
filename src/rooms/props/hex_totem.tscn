@@ -1,0 +1,28 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/rooms/props/hex_totem.gd" id="1_totem"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_totem"]
+size = Vector2(40, 56)
+
+[node name="HexTotem" type="CharacterBody2D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_totem")
+enemy_id = &"hex_totem"
+enemy_name = "Hex Totem"
+move_speed = 0.0
+contact_damage = 0.0
+max_health = 150.0
+experience_reward = 0
+
+[node name="Body" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(0, -34, 20, -16, 20, 16, 0, 34, -20, 16, -20, -16)
+color = Color(0.56, 0.16, 0.5, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_totem")
+
+[node name="ContactArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 0

@@ -15,6 +15,7 @@ const INTENT_STYLES := {
 	&"cast": {"glyph": &"burst", "color": Color("4ce2dc")},
 	&"interrupt": {"glyph": &"zigzag", "color": Color("ffd23f")},
 	&"evade": {"glyph": &"diamond", "color": Color("ff6ad5")},
+	&"block": {"glyph": &"shield", "color": Color("adc7dc")},
 }
 ## Intents that draw a line from the echo to its target.
 const LINE_INTENTS: Array[StringName] = [&"attack", &"approach", &"retreat", &"interrupt", &"heal", &"cast"]
@@ -132,7 +133,7 @@ func _draw_cooldown_bar() -> void:
 func _draw_ability_pip() -> void:
 	var index := 0
 	for spell_id in echo.get_spell_slots():
-		var spell := SpellCatalog.get_spell(spell_id)
+		var spell := echo.get_spell_definition(spell_id)
 		if spell == null:
 			continue
 		_draw_spell_pip(PIP_CENTER + Vector2(PIP_SPACING * index, 0.0), spell)
@@ -226,6 +227,12 @@ static func draw_glyph(canvas: CanvasItem, center: Vector2, intent: StringName, 
 				center + Vector2(-5, 0), center + Vector2(0, -5),
 			])
 			canvas.draw_polyline(diamond, color, 2.0)
+		&"shield":
+			var outline := PackedVector2Array([
+				center + Vector2(-4, -4), center + Vector2(4, -4), center + Vector2(4, 1),
+				center + Vector2(0, 5), center + Vector2(-4, 1), center + Vector2(-4, -4),
+			])
+			canvas.draw_polyline(outline, color, 2.0)
 		&"zigzag":
 			var zigzag := PackedVector2Array([
 				center + Vector2(-5, 3), center + Vector2(-2, -3), center + Vector2(1, 3),

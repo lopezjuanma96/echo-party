@@ -253,7 +253,7 @@ func _test_overlay_glyphs_are_distinct() -> void:
 		glyphs[EchoStatusOverlay.INTENT_STYLES[intent]["glyph"]] = true
 	var intents := [
 		&"attack", &"approach", &"retreat", &"hold", &"follow", &"regroup", &"heal", &"interrupt",
-		&"evade", &"cast",
+		&"evade", &"cast", &"block",
 	]
 	var covered := true
 	for intent in intents:

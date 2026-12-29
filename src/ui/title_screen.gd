@@ -7,13 +7,18 @@ const Main := preload("res://src/main/main.gd")
 
 func _ready() -> void:
 	super()
-	# Only Main should open, migrate or recover the save.
-	if FileAccess.file_exists(Main.DEFAULT_SAVE_PATH):
-		start.text = "Continue"
+	start.text = "Play"
+	var waiting := HubEntry.pending_line(Main.DEFAULT_SAVE_PATH)
+	if not waiting.is_empty():
+		var note := Label.new()
+		note.text = waiting
+		note.theme_type_variation = &"Caption"
+		note.position = Vector2(106.0, 640.0)
+		add_child(note)
 	start.pressed.connect(_start)
 	$Menu/Quit.pressed.connect(get_tree().quit)
 	start.grab_focus()
 
 
 func _start() -> void:
-	get_tree().change_scene_to_file("res://src/main/main.tscn")
+	HubEntry.start(self)

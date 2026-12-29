@@ -13,6 +13,8 @@ extends SceneTree
 ## `--fixed-fps 60` only makes the run fast (one 1/60 s step per frame, no
 ## real-time wait); without it the table is identical but takes minutes.
 ## `--hero-ability` remains available with `--idle` for the old Mend-only mode.
+## `--skills` buys skills by tests/skill_plans.gd for the hero and echoes; `--hero-level=N`
+## sets the hero's level (`--echo-level=N` the echoes'), for skilled level-10 parties.
 ## `--spells` lets the hero bot also use its slot-1 spell (Guard, Frost Ring), by the
 ## same rules an echo uses; Mend is always used, with or without it.
 ## Level-up and echo-extension choices are answered with a fixed rule (always the
@@ -20,33 +22,45 @@ extends SceneTree
 ## `--leave-choices` to leave them unanswered, which reproduces the M2 tables.
 ## `--echo-level=N` replaces every echo's recorded level before scenario setup;
 ## echo HP is listed by party slot and losses include the earliest loss time.
+## `--only=<text>` plays only the scenarios whose file name contains the text.
 ## `--strategy=<follow|press|keep_back|hold>` sets every echo's strategy.
+## `--set=<weapon set ID>` has the hero and every echo of that set's job wear it, and
+## plays only the scenarios that have that job, so every set can be compared for its
+## job in both Trials (`--shard=i/n` still splits those rows). The Trial needs follow
+## the worn sets, so the report shows what a set gives up.
 ## `--charm=<id>` and `--item=<id>` give the hero run loot in every scenario and
 ## add a column with how often the charm fired or the item was used.
 
 
 const HexcallerScript := preload("res://src/enemy/hexcaller.gd")
+const SkillPlans := preload("res://tests/skill_plans.gd")
 const SCENARIO_DIR := "res://tests/scenarios"
 ## One table per Trial, in print order: scenario suffix and table title.
 const TRIAL_TABLES := [
 	{"suffix": "_5_court.tscn", "title": "Bell Court"},
 	{"suffix": "_5_gallery.tscn", "title": "Slinger Gallery"},
+	{"suffix": "_8_choir.tscn", "title": "Drowned Choir"},
+	{"suffix": "_11_foundry.tscn", "title": "Foundry Heart"},
 ]
 ## Active-fight seconds allowed after the 3 s warning before a row is "timeout".
 const MAX_ACTIVE_SECONDS := 60.0
 const SETUP_FRAME_LIMIT := 60
 const PHYSICS_STEP := 1.0 / 60.0
 const MEND_THRESHOLD := 0.6
-const COLUMN_WIDTHS := [29, 9, 9, 14, 8, 9, 14, 10, 8, 5, 6]
+const COLUMN_WIDTHS := [36, 9, 9, 14, 8, 9, 14, 10, 8, 5, 6]
 
 var _idle := false
 var _hero_uses_ability := false
 var _use_spells := false
 var _leave_choices := false
 var _echo_level_override := 0
+var _hero_level_override := 0
+var _skills := false
 var _strategy := &""
 var _charm_id := &""
 var _item_id := &""
+var _only := ""
+var _set_id := &""
 
 
 class PlayerBot:
@@ -71,6 +85,9 @@ class PlayerBot:
 		policy.active_hero = player
 		policy.job_id = player.job_id
 		policy.weapon_loadout = player.weapon_loadout
+		policy.equipment = player.equipment
+		policy.weapon_state = player.weapon_state
+		policy.attack_cooldowns = player.attack_cooldowns
 
 
 	func step() -> void:
@@ -83,6 +100,7 @@ class PlayerBot:
 			_cast_slot_one_spell()
 
 		policy.global_position = player.global_position
+		_use_set_support()
 		var target := choose_target()
 		if target == null:
 			return
@@ -92,12 +110,20 @@ class PlayerBot:
 			return
 		player.set_aim_direction(to_target)
 		var weapon_id := policy.choose_weapon_for_target(target, distance)
+		policy.attack_cooldowns = player.attack_cooldowns
+		var guard := EchoFoes.guard_step(policy, target, distance)
+		if guard.has("weapon"):
+			weapon_id = guard["weapon"]
+		elif guard.has("direction"):
+			# A guarded Shieldbearer: walk round to its flank and hold the swing.
+			player.velocity = Vector2(guard["direction"]) * float(player.get("move_speed"))
+			return
 		player.select_weapon(weapon_id)
-		var weapon := WeaponCatalog.get_weapon(weapon_id)
+		var weapon := player.get_weapon_definition(weapon_id)
 		if weapon == null:
 			return
 
-		var move_speed := float(player.get("move_speed"))
+		var move_speed := float(player.get("move_speed")) * player.get_move_speed_scale()
 		var posture := JobCatalog.get_posture(player.job_id)
 		if posture == &"support" and distance < policy.support_retreat_distance:
 			player.velocity = -to_target.normalized() * move_speed
@@ -107,6 +133,18 @@ class PlayerBot:
 			player.velocity = to_target.normalized() * move_speed
 		if distance <= weapon.attack_range:
 			player.attack_selected_weapon()
+
+
+	## The echo's rules for the weapons beyond a plain hit: shield, ward, toll, smoke.
+	func _use_set_support() -> void:
+		var choice := EchoWeapons.support(player, false)
+		if choice.is_empty():
+			return
+		if choice.get("hold", false):
+			player.hold_shield(player.get_weapon_definition(choice["weapon"]))
+		else:
+			player.attack_aim_point = choice["point"]
+			player.attack_with(choice["weapon"])
 
 
 	## Borrows the echo's spell rules for the hero: the same job, level, cooldowns and
@@ -190,12 +228,26 @@ func _init() -> void:
 	call_deferred(&"_run_matrix")
 
 
+## `--shard=i/n` plays every nth row, starting at row i, so rows that do not depend
+## on each other can run in separate processes (see run_sharded.sh).
+static func shard_plays(row: int) -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shard="):
+			var parts := arg.trim_prefix("--shard=").split("/")
+			return parts.size() == 2 and row % maxi(int(parts[1]), 1) == int(parts[0])
+	return true
+
+
 func _run_matrix() -> void:
 	var args := OS.get_cmdline_user_args()
 	_idle = args.has("--idle")
 	_hero_uses_ability = args.has("--hero-ability")
 	_leave_choices = args.has("--leave-choices")
 	_use_spells = args.has("--spells")
+	_skills = args.has("--skills")
+	for arg in args:
+		if arg.begins_with("--hero-level="):
+			_hero_level_override = int(arg.trim_prefix("--hero-level="))
 	for arg in args:
 		if not arg.begins_with("--echo-level="):
 			continue
@@ -213,6 +265,9 @@ func _run_matrix() -> void:
 				quit(2)
 				return
 	for arg in args:
+		if arg.begins_with("--only="):
+			_only = arg.trim_prefix("--only=")
+	for arg in args:
 		if arg.begins_with("--charm="):
 			_charm_id = StringName(arg.trim_prefix("--charm="))
 			if not _is_item_of_kind(_charm_id, ItemDefinition.Kind.CHARM):
@@ -225,16 +280,29 @@ func _run_matrix() -> void:
 				printerr("--item requires a consumable ID")
 				quit(2)
 				return
+	for arg in args:
+		if arg.begins_with("--set="):
+			_set_id = StringName(arg.trim_prefix("--set="))
+			if not EquipmentCatalog.WEAPON_SETS.has(_set_id):
+				printerr("--set requires a weapon set ID: %s" % ", ".join(EquipmentCatalog.WEAPON_SETS.keys()))
+				quit(2)
+				return
 	var mode := (
 		"idle player" + (" pressing its ability key" if _hero_uses_ability else "")
 		if _idle else "deterministic player bot"
 	)
 	if _use_spells:
 		mode += ", hero casts its slot-1 spell"
+	if _hero_level_override > 0:
+		mode += ", hero level %d" % _hero_level_override
+	if _skills:
+		mode += ", skills bought"
 	if _echo_level_override > 0:
 		mode += ", echo level %d" % _echo_level_override
 	if _strategy != &"":
 		mode += ", echo strategy %s" % _strategy
+	if not _set_id.is_empty():
+		mode += ", %s wear %s" % [JobCatalog.get_display_name(EquipmentCatalog.WEAPON_SETS[_set_id]["job"]), EquipmentCatalog.get_display_name(_set_id)]
 	if not _charm_id.is_empty():
 		mode += ", charm %s" % _charm_id
 	if not _item_id.is_empty():
@@ -243,6 +311,7 @@ func _run_matrix() -> void:
 	for file_name in DirAccess.get_files_at(SCENARIO_DIR):
 		scenario_names.append(file_name)
 	scenario_names.sort()
+	var row_index := -1
 	for table_index in TRIAL_TABLES.size():
 		var table: Dictionary = TRIAL_TABLES[table_index]
 		var suffix: String = table["suffix"]
@@ -254,7 +323,7 @@ func _run_matrix() -> void:
 			int(MAX_ACTIVE_SECONDS),
 		])
 		var header := [
-			"scenario", "bot side", "outcome", "time", "hero HP", "echo HP", "echoes lost", "casts L/B", "healing", "left",
+			"scenario and Trial", "bot side", "outcome", "time", "hero HP", "echo HP", "echoes lost", "casts L/B", "healing", "left",
 		]
 		if _has_loot():
 			header.append("loot")
@@ -262,10 +331,46 @@ func _run_matrix() -> void:
 		for file_name in scenario_names:
 			if not file_name.ends_with(suffix):
 				continue
+			if not _only.is_empty() and not file_name.contains(_only):
+				continue
+			if not _set_id.is_empty() and not _scenario_has_job("%s/%s" % [SCENARIO_DIR, file_name], EquipmentCatalog.WEAPON_SETS[_set_id]["job"]):
+				continue
+			row_index += 1
+			if not shard_plays(row_index):
+				continue
 			var row: Array = await _run_scenario("%s/%s" % [SCENARIO_DIR, file_name])
-			row.push_front(file_name.trim_suffix(suffix))
+			row.push_front(file_name.trim_suffix(".tscn"))
 			print(_format_row(row))
 	quit(0)
+
+
+## Whether the hero or any echo of a scenario scene has this job.
+func _scenario_has_job(path: String, job_id: StringName) -> bool:
+	var packed := ResourceLoader.load(path) as PackedScene
+	if packed == null:
+		return false
+	var scenario := packed.instantiate()
+	var jobs: Array = [scenario.get("player_job"), scenario.get("echo_job")]
+	jobs.append_array(scenario.get("echo_jobs"))
+	scenario.free()
+	return jobs.has(job_id)
+
+
+## Has everyone of the set's job wear it, and counts the Trial's needs again with
+## what they now wear (the scenario counted them in their starter sets).
+func _wear_set(main: Node, player: HeroActor, encounter: EncounterDirector) -> void:
+	var job: StringName = EquipmentCatalog.WEAPON_SETS[_set_id]["job"]
+	var actors: Array[HeroActor] = [player]
+	for echo_value: Variant in main.get("echoes"):
+		if is_instance_valid(echo_value):
+			actors.append(echo_value as HeroActor)
+	for actor in actors:
+		if actor.job_id == job:
+			var worn := actor.equipment.duplicate()
+			worn.set_weapon_set(_set_id)
+			actor.set_equipment(worn)
+	if encounter.state != EncounterDirector.STATE_IDLE:
+		encounter.party_jobs.assign(main._party_job_ids())
 
 
 func _has_loot() -> bool:
@@ -281,7 +386,7 @@ func _is_item_of_kind(item_id: StringName, kind: ItemDefinition.Kind) -> bool:
 func _run_scenario(path: String) -> Array:
 	var bot_side := "idle" if _idle else "hero"
 	var scene_error := ""
-	if _echo_level_override > 0:
+	if _echo_level_override > 0 or _hero_level_override > 0:
 		scene_error = _change_scene_with_echo_level(path)
 	elif change_scene_to_file(path) != OK:
 		scene_error = "load-error"
@@ -299,10 +404,14 @@ func _run_scenario(path: String) -> Array:
 
 	var player := main.get_node("Player") as HeroActor
 	var encounter := main.get_node("EncounterDirector") as EncounterDirector
+	if _skills:
+		SkillPlans.spend_party(main)
 	if _strategy != &"":
 		for echo_value: Variant in main.get("echoes"):
 			if is_instance_valid(echo_value):
 				(echo_value as EchoActor).set_strategy(_strategy)
+	if not _set_id.is_empty():
+		_wear_set(main, player, encounter)
 	var bot: PlayerBot
 	if not _idle:
 		player.set_physics_process(false)
@@ -402,10 +511,13 @@ func _change_scene_with_echo_level(path: String) -> String:
 	if jobs.size() > int(scenario.get("party_slots")):
 		scenario.free()
 		return "party too small"
+	if _hero_level_override > 0:
+		scenario.set("level", _hero_level_override)
 	var levels: Array[int] = []
 	for _job in jobs:
 		levels.append(_echo_level_override)
-	scenario.set("echo_levels", levels)
+	if _echo_level_override > 0:
+		scenario.set("echo_levels", levels)
 	var configured := PackedScene.new()
 	var pack_result := configured.pack(scenario)
 	scenario.free()

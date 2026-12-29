@@ -85,7 +85,8 @@ func _party(main: Node) -> void:
 	await _frames()
 	var area := 0.0
 	for panel: Control in main._hud_panels:
-		if panel.visible:
+		# The level-up cue is a notice, not the standing HUD, and now also counts skill points.
+		if panel.visible and panel != main.level_up_indicator:
 			area += panel.get_global_rect().get_area()
 	print("Compact 2-echo room footprint: %.2f%%" % (100 * area / (1280 * 720)))
 	_expect(area <= 0.09 * 1280 * 720, "the two-echo HUD stays near nine percent")
@@ -101,9 +102,13 @@ func _party(main: Node) -> void:
 	_expect(strip.recipient == 1 and not one.addressed and two.addressed, "wheel marks only Echo 2")
 	_key(KEY_Q)
 	await _frames()
-	_expect(strip.recipient == -1 and strip.acknowledgement == "2 holding · next: All"
-		and strip.strategies == [&"follow", &"hold"] and one.addressed and two.addressed,
-		"the addressed stance survives reset to All")
+	_expect(strip.recipient == 1 and strip.acknowledgement == "2 holding"
+		and strip.strategies == [&"follow", &"hold"] and not one.addressed and two.addressed,
+		"the echo that took the order stays addressed")
+	main.party_commander.step(PartyCommander.RETURN_SECONDS)
+	await _frames()
+	_expect(strip.recipient == -1 and strip.strategies == [&"follow", &"hold"] and one.addressed and two.addressed,
+		"its stance survives the return to All")
 	main.hud.refresh(2.0)
 	_expect(strip.acknowledgement.is_empty(), "the acknowledgement expires")
 	main.player.health = 12
@@ -124,8 +129,17 @@ func _party(main: Node) -> void:
 	await _frames()
 	var hero_at: Vector2 = main.player.get_global_transform_with_canvas().origin
 	var panel: Control = main.get_node("HUD/RunStatus")
-	_expect(not panel.get_global_rect().has_point(hero_at) and panel.modulate.a == 1.0,
-		"the corner panel moves without fading HP")
+	main.hud.refresh(1.0)
+	_expect(panel.position.is_equal_approx(Vector2(8, 8)) and panel.get_global_rect().has_point(hero_at)
+		and is_equal_approx(panel.modulate.a, RunHud.FADED), "a panel over the hero stays put and turns see-through")
+	main.player.position = Vector2.ZERO
+	main.player.get_node("Camera2D").reset_smoothing()
+	for actor: Node2D in get_nodes_in_group(&"enemies") + get_nodes_in_group(&"friendly_actors"):
+		if actor != main.player:
+			actor.position = Vector2(100, 0)
+	await _frames()
+	main.hud.refresh(1.0)
+	_expect(panel.position.is_equal_approx(Vector2(8, 8)) and panel.modulate.a == 1.0, "and solid again once clear")
 
 
 func _trial(main: Node) -> void:
@@ -136,8 +150,8 @@ func _trial(main: Node) -> void:
 		"the warning counts down")
 	var spell: Dictionary = hud.actions.spells[0]
 	_expect(spell.id == &"mend" and spell.state == &"ready", "the hero's live Mend fills slot one")
-	_expect(hud.actions.spells[1].state == &"locked" and hud.actions.spells[2].state == &"empty",
-		"Sanctuary shows locked until level 6 and slots 3 and 4 are empty")
+	_expect(hud.actions.spells[1].state == &"locked" and hud.actions.spells[2].state == &"tree",
+		"Sanctuary shows locked until level 6 and slots 3 and 4 say Skill tree")
 	main.player.spell_cooldowns[&"mend"] = 3.0
 	hud.refresh(0)
 	_expect(hud.actions.spells[0].state == &"cooling" and hud.actions.spells[0].cooldown_fraction > 0,
@@ -159,7 +173,9 @@ func _trial(main: Node) -> void:
 	_expect(not main.trial_report.visible and hud.summary.text.contains("F10"), "compact offers report inspection")
 	_key(KEY_F10)
 	_expect(main.trial_report.visible, "Full exposes the unexpired report")
-	main.player.position = RoomCatalog.EAST_EXIT.get_center()
+	# The last Trial's second door leads to the open arena.
+	main.room_runner.doors[0]["room"] = RoomCatalog.ARENA_ROOM_ID
+	main.player.position = (main.room_runner.doors[0]["rect"] as Rect2).get_center()
 	main._on_room_exit_reached()
 	await _frames()
 	_expect(not main.trial_panel.visible and not main.trial_report.visible

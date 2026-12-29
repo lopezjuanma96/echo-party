@@ -14,27 +14,6 @@ const DEFAULT_SAVE_PATH := "user://echo_party_save.json"
 ## Rooms are seeded from the persisted hero number, so a run can be replayed.
 const RUN_SEED_BASE := 1000
 const RUN_SEED_STEP := 7919
-const DEFAULT_KEY_BINDINGS := {
-	&"move_left": [KEY_A, KEY_LEFT],
-	&"move_right": [KEY_D, KEY_RIGHT],
-	&"move_up": [KEY_W, KEY_UP],
-	&"move_down": [KEY_S, KEY_DOWN],
-	&"dodge": [KEY_SPACE],
-	&"spell_1": [KEY_1],
-	&"spell_2": [KEY_2],
-	&"spell_3": [KEY_3],
-	&"spell_4": [KEY_4],
-	&"echo_regroup": [KEY_R],
-	&"echo_hold": [KEY_Q],
-	&"echo_strategy": [KEY_E],
-}
-const DEFAULT_MOUSE_BINDINGS := {
-	&"basic_attack": [MOUSE_BUTTON_LEFT],
-	&"secondary_attack": [MOUSE_BUTTON_RIGHT],
-	&"address_previous": [MOUSE_BUTTON_WHEEL_UP],
-	&"address_next": [MOUSE_BUTTON_WHEEL_DOWN],
-	&"echo_focus": [MOUSE_BUTTON_MIDDLE],
-}
 
 @onready var hud: RunHud = $HUD
 @onready var _hud_panels: Array[Control] = [
@@ -110,7 +89,10 @@ var focus_marker: Node2D:
 		return focus_markers[0] if not focus_markers.is_empty() else null
 var _defeat_transition_pending := false
 var _last_hero_damage_source: StringName = &""
+## The Trial in this room has paid its clear.
 var _clear_rewarded_this_run := false
+## What that clear earned, shown again with the zone's own news a moment later.
+var _trial_notes: Array[String] = []
 var _defeated_echo_slots := {}
 var _ability_feedback_time_left := 0.0
 var _weapon_cooling_fill: StyleBox
@@ -148,6 +130,20 @@ var _choice_undo: Dictionary = {}
 ## spawner's population for it.
 var _arena_seconds := 0.0
 var _arena_extra := 0
+## Set before `add_child` by the title: the hero walks a hub between runs. Off keeps
+## the direct start that tests and scenarios rely on.
+var hub_enabled := false
+var hub: HubController
+var in_hub := false
+var _run_outcome := RunSummary.OUTCOME_DEATH
+const ROOM_ASKS := {
+	&"clear": "Clear the room", &"survive": "Hold out until the door opens",
+	&"find": "Find the lost clappers", &"destroy": "Break the hex totems",
+	&"hunt": "Kill the marked enemy", &"defend": "Keep the old bell alive",
+}
+var _objective_label: Label
+var _bonus_label: Label
+var _bonus_state_shown := &""
 
 
 ## Nothing spawns until a room is chosen; the open arena restores the target.
@@ -167,6 +163,7 @@ func _ready() -> void:
 	choice_modal.chosen.connect(_apply_pending_choice)
 	choice_modal.close_requested.connect(close_level_up)
 	choice_modal.undo_requested.connect(undo_choice)
+	choice_modal.skill_requested.connect(learn_skill_for)
 	choice_modal.hidden.connect(func() -> void: _choice_undo.clear())
 	for panel in _hud_panels:
 		panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
@@ -195,7 +192,9 @@ func _ready() -> void:
 	_setup_rooms()
 	_setup_loot()
 	_setup_field_drops()
+	_setup_hub()
 	hud.setup()
+	player.equipment = document.hero_equipment.duplicate()
 	player.apply_progression(progression, true)
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -203,7 +202,9 @@ func _ready() -> void:
 	_update_run_hud()
 	_update_ability_hud()
 	_update_trial_hud()
-	if document.pending:
+	if hub_enabled:
+		hub.enter()
+	elif document.pending:
 		_restore_pending_resolution()
 	else:
 		_enter_first_room(start_room_id)
@@ -240,7 +241,8 @@ func _restore_pending_resolution() -> void:
 	var waiting := roster.candidate.display_name if roster.candidate != null else ""
 	resolution_screen.present(roster, {
 		"title": "%s HAS FALLEN" % waiting.to_upper() if not waiting.is_empty() else "ROSTER RESOLUTION",
-		"summary": "Saved where you left off." if waiting.is_empty() else "Saved where you left off · %s still needs a place." % waiting,
+		"summary": "Saved where you left off.",
+		"waiting_summary": "" if waiting.is_empty() else "Saved where you left off · %s still needs a place." % waiting,
 		"anchors": run_anchors,
 		"encounter_id": encounter_director.encounter_id,
 		"unlocks": unlocks,
@@ -267,7 +269,7 @@ func _save_progress(pending: bool) -> bool:
 ## Court, even → Slinger Gallery). Runs before the Trial panel, job annotations,
 ## coverage, and the roster screen's "Next Trial" line read the director.
 func _apply_trial_rotation() -> void:
-	encounter_director.encounter_id = EncounterCatalog.trial_for_hero(run_number)
+	encounter_director.encounter_id = ZoneCatalog.trial_for(ZoneCatalog.order()[0], run_number)
 
 
 func _total_trial_clears() -> int:
@@ -283,10 +285,12 @@ func _process(delta: float) -> void:
 	_update_ability_hud()
 	_update_loot_hud()
 	_update_run_hud()
+	_update_objective_hud()
 	_update_level_up_indicator()
 	_update_arena_pressure(delta)
 	_update_encounter(delta)
 	_update_run_notice(delta)
+	party_commander.step(delta)
 	hud.refresh(delta)
 	for slot in focus_markers.size():
 		var marker := focus_markers[slot]
@@ -297,7 +301,7 @@ func _process(delta: float) -> void:
 func _pause_blocked() -> bool:
 	return (
 		_defeat_transition_pending or resolution_screen.visible or choice_modal.visible
-		or encounter_director.state == EncounterDirector.STATE_WARNING
+		or (in_hub and hub.blocks_pause())
 	)
 
 
@@ -305,7 +309,8 @@ func _pause_run() -> void:
 	if get_tree().paused or _pause_blocked():
 		return
 	get_tree().paused = true
-	pause_menu.present(run_value.text)
+	pause_menu.hub_mode = in_hub
+	pause_menu.present("The hub · everything is saved" if in_hub else run_value.text)
 
 
 func _resume_run() -> void:
@@ -323,6 +328,8 @@ func _quit_run(to_title: bool) -> void:
 	# path writes the document or starts a defeat transition.
 	pause_menu.hide()
 	get_tree().paused = false
+	if in_hub:
+		hub.leave_for_title()
 	if to_title:
 		get_tree().change_scene_to_file("res://src/ui/title_screen.tscn")
 	else:
@@ -330,6 +337,9 @@ func _quit_run(to_title: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if in_hub and hub.handle_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(&"hud_detail"):
 		hud.toggle_detail()
 		get_viewport().set_input_as_handled()
@@ -348,7 +358,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_run_hud()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"echo_focus"):
-		command_echo_focus_at(player.get_global_mouse_position())
+		command_echo_focus_at(player.get_focus_point())
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"echo_regroup"):
 		var count := party_commander.regroup(echoes)
@@ -415,8 +425,8 @@ func _update_weapon_cooldown_hud() -> void:
 			&"fill",
 			_weapon_ready_fill if weapon_ready else _weapon_cooling_fill
 		)
-	%DodgeBar.value = 1.0 - player.dodge_cooldown_left / maxf(player.dodge_cooldown, 0.001)
-	dodge_value.text = "[%s] Dodge — %s" % [ActionBar.DODGE_KEY, HeroActor.format_cooldown(player.dodge_cooldown_left)]
+	%DodgeBar.value = 1.0 - player.dodge_cooldown_left / maxf(player.get_dodge_cooldown(), 0.001)
+	dodge_value.text = "%s Dodge — %s" % [InputPrompt.for_action(&"dodge"), HeroActor.format_cooldown(player.dodge_cooldown_left)]
 
 
 ## The legacy full-detail row shows the first spell the hero knows. The compact
@@ -436,7 +446,7 @@ func _update_ability_hud() -> void:
 	var status := "Ready"
 	if player.get_spell_cooldown_left(spell.id) > 0.0:
 		status = "%.1fs" % player.get_spell_cooldown_left(spell.id)
-	ability_value.text = "[%s] %s — %s" % [ActionBar.SPELL_KEYS[slot], spell.display_name, status]
+	ability_value.text = "%s %s — %s" % [InputPrompt.for_action(ActionBar.SPELL_ACTIONS[slot]), spell.display_name, status]
 
 
 func _on_player_spell_feedback(message: String) -> void:
@@ -447,27 +457,7 @@ func _on_player_spell_feedback(message: String) -> void:
 
 
 func _setup_default_bindings() -> void:
-	for action: StringName in DEFAULT_KEY_BINDINGS:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-		if not InputMap.action_get_events(action).is_empty():
-			continue
-
-		for keycode: Key in DEFAULT_KEY_BINDINGS[action]:
-			var event := InputEventKey.new()
-			event.physical_keycode = keycode
-			InputMap.action_add_event(action, event)
-
-	for action: StringName in DEFAULT_MOUSE_BINDINGS:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-		if not InputMap.action_get_events(action).is_empty():
-			continue
-
-		for button: MouseButton in DEFAULT_MOUSE_BINDINGS[action]:
-			var event := InputEventMouseButton.new()
-			event.button_index = button
-			InputMap.action_add_event(action, event)
+	InputBindings.install()
 
 
 func _on_player_health_changed(current_health: float, maximum_health: float) -> void:
@@ -498,9 +488,14 @@ func _start_next_run() -> void:
 	var offered := roster.offer_candidate(HeroRecord.capture(
 		"hero-%d" % fallen_number,
 		"Hero %d" % fallen_number,
-		progression.chosen_only()
+		progression.chosen_only(),
+		player.equipment
 	))
-	var fallen_summary := _fallen_summary(fallen_number, offered)
+	var victory := _run_outcome == RunSummary.OUTCOME_VICTORY
+	var fallen_summary := _victory_summary(fallen_number, offered) if victory else _fallen_summary(fallen_number, offered)
+	if hub_enabled:
+		hub.snapshot_run(_run_outcome, ResolutionScreen.cause_label(_last_hero_damage_source))
+	_run_outcome = RunSummary.OUTCOME_DEATH
 	var reached_note := ResolutionScreen.reached_note(progression.level, progression.chosen_only().level) if offered else ""
 	_last_hero_damage_source = &""
 	_clear_transient_combat()
@@ -514,6 +509,11 @@ func _start_next_run() -> void:
 	_clear_party()
 	run_number += 1
 	_apply_trial_rotation()
+	if hub_enabled:
+		hub.set_candidate_note(reached_note)
+		_save_progress(roster.candidate != null)
+		hub.enter(hub.take_summary())
+		return
 	if roster.candidate == null and roster.memorial.is_empty():
 		_show_run_notice(fallen_summary)
 		_save_progress(false)
@@ -521,7 +521,7 @@ func _start_next_run() -> void:
 		return
 	_save_progress(true)
 	resolution_screen.present(roster, {
-		"title": "HERO %d HAS FALLEN" % fallen_number,
+		"title": "HERO %d CAME HOME VICTORIOUS" % fallen_number if victory else "HERO %d HAS FALLEN" % fallen_number,
 		"summary": fallen_summary,
 		"candidate_note": reached_note,
 		"anchors": run_anchors,
@@ -531,6 +531,17 @@ func _start_next_run() -> void:
 	})
 	_update_trial_hud()
 	get_tree().paused = true
+
+
+func _victory_summary(hero_number: int, offered: bool) -> String:
+	var line := "Hero %d cleared %s and walks home." % [
+		hero_number, ZoneCatalog.get_display_name(ZoneCatalog.order().back()),
+	]
+	if offered:
+		return "%s They stand ready to be an echo as %s." % [
+			line, ResolutionScreen.with_article(_job_display_name(progression.get_job_id())),
+		]
+	return line + " They never chose a job, so they leave no echo."
 
 
 func _fallen_summary(fallen_number: int, offered: bool) -> String:
@@ -566,7 +577,7 @@ func _on_resolution_changed() -> void:
 
 func _save_open_resolution() -> bool:
 	run_anchors = resolution_screen.anchors
-	return _save_progress(true)
+	return _save_progress(not in_hub or roster.candidate != null)
 
 
 ## "Return to title": keep the pending resolution exactly as it stands now.
@@ -599,6 +610,8 @@ func resolve_default() -> bool:
 
 
 func _begin_run() -> void:
+	if in_hub:
+		hub.leave()
 	if _trial_report_time_left > 0.0:
 		$HUD/TrialReport/Margin/Content/Previous.show()
 		if not hud.settings.full:
@@ -612,6 +625,8 @@ func _begin_run() -> void:
 	party_commander.address = PartyCommander.ADDRESS_ALL
 	_clear_loot()
 	player.reset_for_new_run(Vector2.ZERO)
+	player.equipment = document.hero_equipment.duplicate()
+	player.apply_progression(progression, true)
 	player.suppress_combat_input_until_released()
 	_enter_first_room()
 	_spawn_party()
@@ -621,6 +636,29 @@ func _begin_run() -> void:
 	_update_run_hud()
 	_update_trial_hud()
 	_defeat_transition_pending = false
+	if hub_enabled:
+		hub.run_started()
+
+
+func _setup_hub() -> void:
+	if not hub_enabled:
+		return
+	hub = HubController.new()
+	hub.setup(self)
+	add_child(hub)
+	# Above the floor, below every actor.
+	move_child(hub, $Arena.get_index() + 1)
+
+
+## The one way a run ends. A death calls it through `_on_player_defeated`; a win calls
+## it with `RunSummary.OUTCOME_VICTORY` (Go home): the living hero is placed like a
+## fallen one and the hero wakes in the hub.
+func end_run(outcome: StringName = RunSummary.OUTCOME_DEATH) -> void:
+	if _defeat_transition_pending:
+		return
+	_run_outcome = outcome
+	_defeat_transition_pending = true
+	call_deferred(&"_start_next_run")
 
 
 func _setup_rooms() -> void:
@@ -632,7 +670,28 @@ func _setup_rooms() -> void:
 	room_runner.director = encounter_director
 	room_runner.arena_population = _arena_population
 	room_runner.exit_reached.connect(_on_room_exit_reached, CONNECT_DEFERRED)
+	room_runner.announced.connect(_show_run_notice)
+	room_runner.experience_awarded.connect(_on_room_experience)
 	add_child(room_runner)
+	room_runner.attach(self)
+	_objective_label = _add_status_line("Objective", 15)
+	_bonus_label = _add_status_line("Bonus", 13)
+
+
+## A line under the run line, in the run panel; both modes show it, hidden when empty.
+func _add_status_line(line_name: String, font_size: int) -> Label:
+	var label := Label.new()
+	label.name = line_name
+	label.theme_type_variation = &"GuideText"
+	label.add_theme_font_size_override(&"font_size", font_size)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.visible = false
+	var content := $HUD/RunStatus/Content
+	content.add_child(label)
+	content.move_child(label, run_value.get_index() + 1)
+	return label
 
 
 func _run_seed() -> int:
@@ -644,20 +703,39 @@ func _run_seed() -> int:
 ## Starts a run's room sequence, or a fixture's chosen room.
 func _enter_first_room(room_id: StringName = &"") -> void:
 	var run_seed := _run_seed()
-	var first_id := room_id if not room_id.is_empty() else RoomCatalog.build_sequence(run_seed)[0]
+	($Enemies as EnemySpawner).begin_run(run_seed)
+	var first_id := room_id if not room_id.is_empty() else RunPlan.first_room(run_seed)
 	_enter_room(first_id, run_seed, RoomCatalog.get_tier(first_id))
 
 
-func _enter_room(room_id: StringName, run_seed: int, index: int) -> void:
+func _enter_room(room_id: StringName, run_seed: int, index: int, reward := &"") -> void:
 	_arena_seconds = 0.0
 	_arena_extra = 0
 	player.position = RoomCatalog.get_entry(room_id)
 	player.velocity = Vector2.ZERO
 	player.dodge_time_left = 0.0
+	player.disarm()
 	(player.get_node("Camera2D") as Camera2D).reset_smoothing()
 	field_drops.begin_room(run_seed, index)
 	room_runner.echo_count = _entering_echo_count()
-	room_runner.enter(room_id, run_seed, index)
+	room_runner.unavailable_rewards = RoomRewards.unavailable(document.owned_equipment, room_runner.echo_count)
+	# Leaving a cleared Trial for the next zone names that zone's Trial at once, so its
+	# needs can be planned for.
+	var kind := RoomCatalog.get_kind(room_id)
+	var cleared := encounter_director.state == EncounterDirector.STATE_CLEARED
+	if kind == RoomCatalog.KIND_TRIAL or (kind == RoomCatalog.KIND_COMBAT and cleared):
+		_arm_zone_trial(index)
+	room_runner.enter(room_id, run_seed, index, reward)
+
+
+## The Trial of the zone the hero is in. The first zone's is named at the start of
+## the run; a later one arms the director again.
+func _arm_zone_trial(index: int) -> void:
+	if encounter_director.state != EncounterDirector.STATE_IDLE:
+		encounter_director.reset_for_new_run()
+	encounter_director.encounter_id = ZoneCatalog.trial_for(RunPlan.zone_at(maxi(index, 0)), run_number)
+	encounter_director.armed = true
+	_clear_rewarded_this_run = false
 
 
 ## Living echoes, or before the party spawns, the ones about to. Rooms add
@@ -687,6 +765,7 @@ func _update_arena_pressure(delta: float) -> void:
 		return
 	_arena_seconds += delta
 	var extra := ArenaPressure.extra_enemies(room_runner.arena_population, _arena_seconds)
+	ZoneScaling.press(ArenaPressure.toughness(room_runner.arena_population, _arena_seconds))
 	if extra != _arena_extra:
 		spawner.set_population(spawner.target_population + extra - _arena_extra)
 		_arena_extra = extra
@@ -700,18 +779,36 @@ func _on_room_exit_reached() -> void:
 		or not room_runner.is_hero_at_exit()
 	):
 		return
+	var next_id := room_runner.get_next_room_id()
+	if next_id == RunPlan.HOME_ID:
+		end_run(RunSummary.OUTCOME_VICTORY)
+		return
 	_clear_transient_combat()
 	_clear_loot()
-	var next_id := room_runner.get_next_room_id()
-	_enter_room(next_id, room_runner.run_seed, room_runner.index + 1)
+	_enter_room(next_id, room_runner.run_seed, room_runner.index + 1, room_runner.get_next_reward())
 	room_runner.arena.light_entry(player.position)
 	party_commander.arrive(echoes, player.position)
 	for marker in focus_markers:
 		if is_instance_valid(marker):
 			marker.target = null
 	_apply_entry_heal(RoomCatalog.get_entry_heal_fraction(next_id))
+	_announce_room()
 	_update_run_hud()
 	_update_encounter(0.0)
+
+
+## Names the room and what it asks as the party walks in, bonus goal included: the
+## compact HUD keeps the bonus out of its lines.
+func _announce_room() -> void:
+	if RoomCatalog.get_kind(room_runner.room_id) != RoomCatalog.KIND_COMBAT:
+		return
+	var text := RoomCatalog.get_display_name(room_runner.room_id)
+	if RunPlan.slot_at(room_runner.index) == 0:
+		text = "%s · %s" % [ZoneCatalog.get_display_name(room_runner.zone_id), text]
+	text += "\n" + ROOM_ASKS.get(room_runner.objective.kind, "Clear the room")
+	if room_runner.bonus != null:
+		text += "\n" + room_runner.bonus.get_text()
+	_show_run_notice(text)
 
 
 func _apply_entry_heal(fraction: float) -> void:
@@ -748,20 +845,109 @@ func _add_loot_line(line_name: String) -> Label:
 
 
 func _on_room_cleared(room_id: StringName, index: int) -> void:
-	if _defeat_transition_pending or RoomCatalog.get_kind(room_id) != RoomCatalog.KIND_COMBAT:
+	if _defeat_transition_pending:
 		return
+	match RoomCatalog.get_kind(room_id):
+		RoomCatalog.KIND_TRIAL:
+			_on_zone_cleared(index)
+		RoomCatalog.KIND_COMBAT:
+			_pay_room_reward(room_id, index)
+
+
+## What the door promised, then what a met bonus goal adds. Items lie on the floor
+## for one to be taken; everything else is paid at once, with a callout.
+func _pay_room_reward(room_id: StringName, index: int) -> void:
 	_clear_loot()
-	var offered := LootTable.offer(room_runner.run_seed, index)
+	var bonus := room_runner.bonus
+	var bonus_met := bonus != null and bonus.is_done()
+	var run_seed := room_runner.run_seed
+	var notes: Array[String] = []
+	var reward := room_runner.reward_type
+	match reward:
+		RunPlan.REWARD_CHARM, RunPlan.REWARD_CONSUMABLE:
+			var better := bonus_met and not bonus.rewards_equipment()
+			_offer_loot(LootTable.offer(run_seed, index, reward, better), room_id)
+		RunPlan.REWARD_EQUIPMENT:
+			notes.append_array(_unlock_equipment(run_seed, index, 0))
+		RunPlan.REWARD_HEALING:
+			var fraction := 1.0 if bonus_met and not bonus.rewards_equipment() else RoomRewards.HEAL_FRACTION
+			_apply_entry_heal(fraction)
+			notes.append("Healed %d%%" % roundi(fraction * 100.0))
+		RunPlan.REWARD_ECHO_XP:
+			var amount := RoomRewards.ECHO_XP * (2 if bonus_met and not bonus.rewards_equipment() else 1)
+			notes.append("Echoes gained %d XP" % _grant_echo_experience(amount))
+	if bonus_met and bonus.rewards_equipment():
+		notes.append_array(_unlock_equipment(run_seed, index, 1))
+	if bonus != null:
+		notes.push_front(bonus.get_text())
+	if not notes.is_empty():
+		_show_run_notice(" · ".join(notes))
+		_replace_loot_callout(notes[notes.size() - 1], player.global_position)
+
+
+func _offer_loot(offered: Array[StringName], room_id: StringName) -> void:
+	var places := LootTable.pickup_positions(room_id, offered.size(), room_runner.doors.size())
 	for slot in offered.size():
 		var pickup := LootPickup.new()
 		pickup.name = "Loot%d" % (slot + 1)
 		pickup.setup(offered[slot], player as HeroActor)
-		pickup.position = LootTable.PICKUP_POSITIONS[slot]
+		pickup.position = places[slot]
 		pickup.taken.connect(_on_loot_taken)
 		add_child(pickup)
 		# Above the floor, below every actor.
 		move_child(pickup, $Arena.get_index() + 1 + slot)
 		_loot_pickups.append(pickup)
+
+
+## Adds a piece to everything the party owns; the save keeps it at the next save point.
+func _unlock_equipment(run_seed: int, index: int, salt: int) -> Array[String]:
+	var item_id := RoomRewards.roll_equipment(run_seed, index, document.owned_equipment, salt)
+	if item_id.is_empty():
+		return []
+	document.owned_equipment.append(item_id)
+	return ["Unlocked: %s" % EquipmentCatalog.get_display_name(item_id)]
+
+
+## Raw XP to every living echo, after its own fade. Returns the most any got.
+func _grant_echo_experience(amount: int) -> int:
+	var most := 0
+	for current_echo in echoes:
+		if is_instance_valid(current_echo) and not current_echo.is_defeated:
+			var gained := ExperienceRules.reward_for(amount, current_echo.progression.level, false)
+			current_echo.grant_shared_experience(gained)
+			most = maxi(most, gained)
+	_update_run_hud()
+	_update_level_up_indicator()
+	return most
+
+
+## A zone's Trial is done. The first time, it also unlocks a piece of equipment.
+func _on_zone_cleared(index: int) -> void:
+	var zone_id := RunPlan.zone_at(index)
+	var key := String(zone_id)
+	var first := int(document.zone_clears.get(key, 0)) == 0
+	document.zone_clears[key] = int(document.zone_clears.get(key, 0)) + 1
+	var notes: Array[String] = ["%s cleared" % ZoneCatalog.get_display_name(zone_id)]
+	if first:
+		notes.append_array(_unlock_equipment(room_runner.run_seed, index, 2))
+	if RunPlan.is_last_trial(index):
+		notes.append("Go home or walk on")
+	_replace_loot_callout(notes[notes.size() - 1], player.global_position)
+	notes.append_array(_trial_notes)
+	_trial_notes = []
+	_show_run_notice(" · ".join(notes))
+	# The Trial's own save came first and knew nothing of the zone.
+	_save_progress(false)
+
+
+## The room's unpaid XP, once its objective is done.
+func _on_room_experience(amount: int) -> void:
+	if _defeat_transition_pending:
+		return
+	_grant_party_experience(amount, true)
+	_update_progression_hud()
+	_update_run_hud()
+	_update_level_up_indicator()
 
 
 ## Taking one removes the whole offer.
@@ -844,7 +1030,7 @@ func _update_loot_hud() -> void:
 	]
 	var item := (player as HeroActor).get_held_item()
 	var item_text := item.display_name if item != null else hud.actions.spent
-	_loot_item_label.text = "[%s] %s" % [ActionBar.ITEM_KEY, item_text if item_text else "Empty"]
+	_loot_item_label.text = "%s %s" % [InputPrompt.for_action(&"use_item"), item_text if item_text else "Empty"]
 
 
 ## The Trial chip note for an uncovered need the held charm helps with. It
@@ -895,17 +1081,65 @@ func _loot_state() -> Dictionary:
 
 
 func _room_line_suffix() -> String:
-	if room_runner.room_id.is_empty() or room_runner.index < 0:
+	var line := room_runner.get_room_line()
+	if line.is_empty():
 		return ""
-	if room_runner.index >= room_runner.sequence.size():
-		return " · Beyond the Trial"
-	var suffix := " · Room %d/%d" % [room_runner.index + 1, room_runner.sequence.size()]
+	if room_runner.index >= RunPlan.total():
+		return " · " + line
+	var suffix := " · " + line
 	# Pickups can be off-screen at the last kill.
 	if not _loot_pickups.is_empty():
 		suffix += " · Loot on floor"
 	if room_runner.is_exit_open():
-		suffix += " · Exit east ▶"
+		suffix += " · Exit %s" % room_runner.exit_arrow()
 	return suffix
+
+
+## The second HUD line: what this room asks, how far along it is, and the bonus
+## goal. A Trial that waits for a level choice says so.
+func _objective_line() -> String:
+	if room_runner.room_id.is_empty() or _defeat_transition_pending:
+		return ""
+	if _trial_waits_for_choice():
+		return "Choose your level-up to begin the Trial (%s)" % _level_up_key_hint().trim_prefix("[").trim_suffix("]")
+	if RoomCatalog.get_kind(room_runner.room_id) != RoomCatalog.KIND_COMBAT:
+		return ""
+	if room_runner.state == RoomRunner.STATE_CLEARED:
+		return "Room clear"
+	return room_runner.objective.get_status_text()
+
+
+func _bonus_line() -> String:
+	var bonus := room_runner.bonus
+	if bonus == null or room_runner.state == RoomRunner.STATE_IDLE or room_runner.room_id.is_empty():
+		return ""
+	return bonus.get_text()
+
+
+## The Trial Hall is waiting only for an unspent level choice; skill points never
+## block it, because they can be kept.
+func _trial_waits_for_choice() -> bool:
+	return (
+		RoomCatalog.get_kind(room_runner.room_id) == RoomCatalog.KIND_TRIAL
+		and encounter_director.state == EncounterDirector.STATE_IDLE
+		and encounter_director.armed
+		and progression.has_pending_choice()
+	)
+
+
+func _update_objective_hud() -> void:
+	var line := _objective_line()
+	var quiet := not hud.settings.full and (line.is_empty() or line == "Room clear" or room_runner.objective.kind == &"clear" and not _trial_waits_for_choice())
+	_objective_label.text = line
+	_objective_label.visible = not line.is_empty() and not quiet
+	var bonus_text := _bonus_line()
+	_bonus_label.text = bonus_text
+	_bonus_label.visible = hud.settings.full and not bonus_text.is_empty()
+	var state: StringName = room_runner.bonus.state if room_runner.bonus != null else &""
+	if state != _bonus_state_shown:
+		_bonus_state_shown = state
+		if state == BonusGoal.STATE_MISSED or state == BonusGoal.STATE_DONE:
+			_show_run_notice(bonus_text)
 
 
 func _show_run_notice(text: String) -> void:
@@ -1064,7 +1298,7 @@ func _enemies_alive() -> int:
 ## True when `open_level_up()` would show the sheets right now: whenever play is
 ## live, with or without pending choices.
 func can_open_level_up() -> bool:
-	return LevelUpPolicy.can_open_sheets(
+	return not in_hub and LevelUpPolicy.can_open_sheets(
 		_defeat_transition_pending, resolution_screen.visible, pause_menu.visible, choice_modal.visible
 	)
 
@@ -1110,7 +1344,7 @@ func toggle_level_up() -> void:
 
 
 func _update_level_up_indicator() -> void:
-	var count := _pending_choice_count()
+	var count := _pending_choice_count() + _skill_point_count()
 	var visible_now := (
 		count > 0
 		and not choice_modal.visible
@@ -1123,14 +1357,16 @@ func _update_level_up_indicator() -> void:
 	if not visible_now:
 		level_up_indicator.present(0, "", "", false)
 		return
-	var echo_pending := count > progression.get_pending_choice_levels().size()
+	var mine := progression.get_pending_choice_levels().size() + SkillPoints.spendable(progression)
+	var echo_pending := count > mine
 	var owners: Array[String] = []
-	var mine := progression.get_pending_choice_levels().size()
 	if mine > 0:
 		owners.append("You %d" % mine)
 	for actor in echoes:
-		if is_instance_valid(actor) and not actor.get_pending_extension_levels().is_empty():
-			owners.append("E%d ×%d" % [actor.slot_index + 1, actor.get_pending_extension_levels().size()])
+		if is_instance_valid(actor) and not actor.is_defeated:
+			var theirs := actor.get_pending_extension_levels().size() + SkillPoints.spendable(actor.get_skill_plan())
+			if theirs > 0:
+				owners.append("E%d ×%d" % [actor.slot_index + 1, theirs])
 	level_up_indicator.present(count, _level_up_key_hint(), reason, echo_pending, " · ".join(owners))
 
 
@@ -1145,14 +1381,7 @@ func place_level_indicator(layout: HudLayout) -> void:
 
 
 func _level_up_key_hint() -> String:
-	var hints: Array[String] = []
-	for event in InputMap.action_get_events(&"level_up"):
-		if event is InputEventKey:
-			hints.append(OS.get_keycode_string((event as InputEventKey).get_physical_keycode_with_modifiers()))
-		elif event is InputEventJoypadButton:
-			var button := (event as InputEventJoypadButton).button_index
-			hints.append("RB" if button == JOY_BUTTON_RIGHT_SHOULDER else "Pad %d" % button)
-	return "[%s]" % " / ".join(PackedStringArray(hints))
+	return InputPrompt.for_action(&"level_up")
 
 
 ## Show the live party. Queue order supplies initial focus and the default for
@@ -1172,7 +1401,8 @@ func _present_sheets() -> void:
 	elif choice_modal.visible and choice_modal.active != null:
 		focus_slot = choice_modal.active.slot
 	choice_modal.present(player, progression, "Hero %d" % run_number, echoes,
-		needs, _pending_choice_count(), focus_slot, can_spend_level_up(), _undoable_slots())
+		needs, _pending_choice_count(), focus_slot, can_spend_level_up(), _undoable_slots(),
+		_skill_views())
 
 
 func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) -> void:
@@ -1242,6 +1472,68 @@ func _apply_echo_extension(slot: int, choice_level: int, attribute_id: StringNam
 	return true
 
 
+## Unspent skill points that can still be spent, over the hero and every living echo.
+## They never block anything: the sheets are the only place they are spent.
+func _skill_point_count() -> int:
+	var count := SkillPoints.spendable(progression)
+	for current_echo in echoes:
+		if is_instance_valid(current_echo) and not current_echo.is_defeated:
+			count += SkillPoints.spendable(current_echo.get_skill_plan())
+	return count
+
+
+## What each sheet's Skills tab shows, by slot (-1 is the hero): the build whose points
+## are spent (`plan`), the one whose ranks are live now, and whether buying is allowed.
+func _skill_views() -> Dictionary:
+	var allowed := LevelUpPolicy.can_choose(1, level_up_requires_clear, _enemies_alive() if level_up_requires_clear else 0)
+	var views := {-1: {"plan": progression, "live": progression, "can_buy": allowed}}
+	for slot in echoes.size():
+		var current_echo := echoes[slot]
+		if is_instance_valid(current_echo) and not current_echo.is_defeated:
+			views[slot] = {"plan": current_echo.get_skill_plan(), "live": current_echo.progression, "can_buy": allowed}
+	return views
+
+
+## Buys the next rank of a skill on a character sheet with one of its points. The hero
+## learns it at once; an echo's purchase goes into its roster record, which the live
+## echo replays as soon as its levels allow. Undo until the sheets close.
+func learn_skill_for(slot: int, skill_id: StringName) -> bool:
+	if not choice_modal.visible or _defeat_transition_pending:
+		return false
+	if not LevelUpPolicy.can_choose(1, level_up_requires_clear, _enemies_alive() if level_up_requires_clear else 0):
+		return false
+	if slot < 0:
+		if not progression.learn_skill(skill_id):
+			return false
+		_remember_undo(-1, {"skill": skill_id})
+	elif not _learn_echo_skill(slot, skill_id):
+		return false
+	player.suppress_combat_input_until_released()
+	_update_ability_hud()
+	_update_run_hud()
+	_present_sheets()
+	_update_level_up_indicator()
+	return true
+
+
+func _learn_echo_skill(slot: int, skill_id: StringName) -> bool:
+	if slot < 0 or slot >= echoes.size() or not is_instance_valid(echoes[slot]) or echoes[slot].is_defeated:
+		return false
+	var current_echo := echoes[slot]
+	var record_before := current_echo.hero_record
+	var skills_before := current_echo.progression.get_skills().size()
+	# The record owns the points, so the purchase goes into it; the echo replays it as its levels allow.
+	var after := record_before.with_skill(skill_id)
+	if after == null:
+		return false
+	if not roster.replace_record(after.runtime_id, after):
+		return false
+	current_echo.hero_record = after
+	current_echo.replay_recorded_skills()
+	_remember_undo(slot, {"echo": current_echo, "record": record_before, "skills": skills_before, "skill": skill_id})
+	return true
+
+
 func _remember_undo(slot: int, entry: Dictionary) -> void:
 	if not choice_modal.visible:
 		return
@@ -1269,13 +1561,24 @@ func undo_choice(slot: int) -> bool:
 	if not choice_modal.visible or not _undoable_slots().has(slot):
 		return false
 	var entry: Dictionary = _choice_undo[slot][-1]
-	if slot < 0:
+	if slot < 0 and entry.has("skill"):
+		if progression.undo_last_skill() != entry["skill"]:
+			return false
+		player.forget_unknown_spells()
+	elif slot < 0:
 		var undone := progression.undo_last_choice()
 		if undone.is_empty():
 			return false
 		if undone.has("job_id"):
 			player.apply_job_loadout(progression.get_job_id())
 		player.revert_progression_stats(progression)
+	elif entry.has("skills"):
+		var skilled_echo: EchoActor = entry["echo"]
+		var earlier: HeroRecord = entry["record"]
+		if skilled_echo != echoes[slot] or not roster.replace_record(earlier.runtime_id, earlier):
+			return false
+		skilled_echo.hero_record = earlier
+		skilled_echo.undo_skills_to(int(entry["skills"]))
 	else:
 		var echo_actor: EchoActor = entry["echo"]
 		var record: HeroRecord = entry["record"]
@@ -1368,20 +1671,22 @@ func _update_echo_slot(
 
 
 func _party_job_ids() -> Array[StringName]:
-	# Runtime IDs identify the records; extension only appends attributes, so a
-	# record replaced under the same ID keeps its job.
+	# Records never change: an echo that grows or changes equipment gets a new one.
 	var cache_key := "party:"
 	for record: HeroRecord in roster.party:
-		cache_key += record.runtime_id + "|"
+		cache_key += str(record.get_instance_id()) + "|"
 	if cache_key != _party_cache_key:
 		_party_cache_key = cache_key
-		_party_cache_echo_jobs = roster.party_job_ids()
+		_party_cache_echo_jobs = roster.party_provider_ids()
 	var jobs := _party_cache_echo_jobs.duplicate()
-	jobs.append(progression.get_job_id())
+	jobs.append(PartyNeeds.provider_id(progression.get_job_id(), player.equipment))
 	return jobs
 
 
 func _update_encounter(delta: float) -> void:
+	if in_hub:
+		_update_trial_hud()
+		return
 	if (
 		not _defeat_transition_pending
 		and room_runner.allows_trial()
@@ -1392,6 +1697,16 @@ func _update_encounter(delta: float) -> void:
 			progression.has_pending_choice(),
 			_party_job_ids()
 		)
+	elif (
+		not _defeat_transition_pending
+		and RoomCatalog.get_kind(room_runner.room_id) == RoomCatalog.KIND_TRIAL
+		and RunPlan.zone_index_at(room_runner.index) > 0
+		and encounter_director.state == EncounterDirector.STATE_IDLE
+		and encounter_director.armed
+		and not progression.has_pending_choice()
+	):
+		# A later zone's Trial can ask for more than the hero has; the room starts it.
+		encounter_director.start_encounter(_party_job_ids())
 	_trial_report_time_left = maxf(0.0, _trial_report_time_left - delta)
 	_update_trial_hud()
 
@@ -1426,11 +1741,14 @@ func _ensure_trial_chips(count: int) -> void:
 
 
 func _update_trial_hud() -> void:
+	if in_hub:
+		hub.hide_run_panels()
+		return
 	var encounter_id := encounter_director.encounter_id
 	var needs := EncounterCatalog.get_needs(encounter_id)
 	# During resolution the next hero is still unchosen; the fallen job must
 	# not cover the next Trial's needs on the panel behind the roster screen.
-	var jobs: Array[StringName] = roster.party_job_ids() if resolution_screen.visible else _party_job_ids()
+	var jobs: Array[StringName] = roster.party_provider_ids() if resolution_screen.visible else _party_job_ids()
 	var coverage := PartyNeeds.evaluate(jobs, needs)
 	var covered: Dictionary = coverage["covered"]
 	_ensure_trial_chips(needs.size())
@@ -1442,7 +1760,7 @@ func _update_trial_hud() -> void:
 		if is_covered:
 			chip_text = "✓ %s\n%s" % [
 				PartyNeeds.need_label(need),
-				JobCatalog.get_display_name(covered[need]),
+				PartyNeeds.member_label(covered[need]),
 			]
 		else:
 			chip_text = "✗ %s\nMissing%s" % [PartyNeeds.need_label(need), _loot_assist_suffix(need)]
@@ -1520,12 +1838,15 @@ func _on_trial_report_ready(report: Dictionary) -> void:
 		unlocks.append(unlock_id)
 	party_slots = RosterCapacity.party_slots(unlocks)
 	roster.set_capacity(party_slots, RosterCapacity.memorial_slots(unlocks))
-	run_anchors = mini(run_anchors + 1, 1)
 	var toast_parts: Array[String] = []
 	for unlock_id: StringName in earned:
 		toast_parts.append("Unlocked: %s" % _unlock_label(unlock_id))
-	toast_parts.append("Echo Anchor found")
-	_show_run_notice(" · ".join(toast_parts))
+	if run_anchors == 0:
+		toast_parts.append("Echo Anchor found")
+	run_anchors = 1
+	_trial_notes = toast_parts
+	if not toast_parts.is_empty():
+		_show_run_notice(" · ".join(toast_parts))
 	_update_run_hud()
 	_save_progress(false)
 
@@ -1587,7 +1908,7 @@ static func format_trial_report_body(report: Dictionary) -> String:
 	if uncovered.is_empty():
 		lines.append("All needs covered ✓")
 	for need: String in uncovered:
-		lines.append(PartyNeeds.missing_line(StringName(need)))
+		lines.append(PartyNeeds.missing_line(StringName(need), report.get("party_jobs", [])))
 	return "\n".join(lines)
 
 
@@ -1664,6 +1985,7 @@ func apply_scenario(
 	party_commander.last_command = {}
 	_party_cache_key = ""
 	player.reset_for_new_run(RoomCatalog.get_entry(room_id))
+	player.equipment = document.hero_equipment.duplicate()
 	player.apply_progression(progression, true)
 	_spawn_party()
 	for index in echoes.size():
@@ -1851,6 +2173,10 @@ func _mcp_state() -> Dictionary:
 		"save_read_only": roster_store.read_only,
 		"unlocks": unlock_values,
 		"trial_clears": clear_values,
+		"zone_clears": document.zone_clears.duplicate(),
+		"owned_equipment": document.owned_equipment.map(func(id: StringName) -> String: return String(id)),
+		"objective_line": _objective_line(),
+		"bonus_line": _bonus_line(),
 		"next_hero_number": document.next_hero_number,
 		"pending_saved": document.pending,
 		"level": progression.level,
@@ -1886,6 +2212,8 @@ func _mcp_state() -> Dictionary:
 		"roster_memorial": roster_memorial,
 		"run_anchors": run_anchors,
 		"resolution": resolution_screen._mcp_state(),
+		"hub": hub._mcp_state() if hub != null else {},
+		"in_hub": in_hub,
 		"run_notice_visible": run_notice.visible,
 		"run_notice_text": run_notice_text.text,
 		"paused": get_tree().paused,

@@ -17,6 +17,11 @@ var _origin := Vector2i.ZERO
 
 
 func draw() -> Error:
+	_build()
+	return _atlas.save_png("res://assets/art/court.png")
+
+
+func _build() -> void:
 	_paving()
 	_origin = Vector2i(0, 128)
 	_wall()
@@ -36,7 +41,6 @@ func draw() -> Error:
 	_band()
 	_origin = Vector2i(128, 224)
 	_chevrons()
-	return _atlas.save_png("res://assets/art/court.png")
 
 
 func _box(x: int, y: int, w: int, h: int, color: Color) -> void:

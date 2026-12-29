@@ -1,20 +1,37 @@
 extends Control
-## Shared controls page, menu focus trim and controller shortcuts.
+## Shared controls page and menu focus trim. The pad reaches menus through the
+## ui_* actions, which `InputBindings` completes with A and B.
+
+const GUIDE_NAME_WIDTH := 178
+const GUIDE_KEY_WIDTH := 194
 
 @onready var menu: VBoxContainer = $Menu
 @onready var controls: Button = $Menu/Controls
 @onready var guide: Control = $Guide
 @onready var columns: HBoxContainer = $Guide/Panel/Content/Columns
 @onready var back: Button = $Guide/Panel/Content/Back
+@onready var _hud_note: Label = $Guide/Panel/Content/HudDetail
 
 
 func _ready() -> void:
 	for button: Button in find_children("*", "Button"):
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.draw.connect(_draw_selection.bind(button))
+	_link_column(menu)
 	controls.pressed.connect(_show_controls.bind(true))
 	back.pressed.connect(_show_controls.bind(false))
 	_build_guide()
+
+
+## Up and down walk the buttons in order and wrap, whatever the layout has measured.
+func _link_column(column: Container) -> void:
+	var buttons: Array[Button] = []
+	for child in column.get_children():
+		if child is Button:
+			buttons.append(child)
+	for i in buttons.size():
+		buttons[i].focus_neighbor_top = buttons[i].get_path_to(buttons[posmod(i - 1, buttons.size())])
+		buttons[i].focus_neighbor_bottom = buttons[i].get_path_to(buttons[(i + 1) % buttons.size()])
 
 
 func _show_controls(open: bool) -> void:
@@ -27,19 +44,8 @@ func _show_controls(open: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
-		return
-	# Godot supplies D-pad navigation, but this project's built-in UI actions
-	# only map accept and cancel to the keyboard. Keep pad shortcuts local.
-	var pad := event as InputEventJoypadButton
-	if pad and pad.pressed and pad.button_index == JOY_BUTTON_A:
-		var button := get_viewport().gui_get_focus_owner() as Button
-		if button and is_ancestor_of(button):
-			get_viewport().set_input_as_handled()
-			button.pressed.emit()
-		return
-	var pad_back := pad != null and pad.pressed and pad.button_index == JOY_BUTTON_B
-	if event.is_action_pressed(&"ui_cancel") or pad_back:
+	# A and B reach the menu through ui_accept and ui_cancel (see InputBindings).
+	if visible and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_go_back()
 
@@ -59,49 +65,66 @@ func _draw_selection(button: Button) -> void:
 
 
 func _build_guide() -> void:
+	columns.add_theme_constant_override("separation", 14)
 	var left := _column()
 	_section(left, "Combat", [
-		["WASD / Arrows", "Move"], ["Space", "Dodge roll"],
-		["Mouse", "Aim"], ["Left click", "Attack, first weapon"],
-		["Right click", "Attack, second weapon"],
-		["1 – 4", "Spells: hold to aim, release to cast"],
-		["Right click / Esc", "While aiming: cancel"],
-		["F / LB", "Use held item"],
-		["Esc / Start", "Pause or resume"],
+		["Move", "WASD / Arrows", "Left stick"], ["Aim", "Mouse", "Right stick"],
+		["First weapon", &"basic_attack", &"basic_attack"],
+		["Second weapon", &"secondary_attack", &"secondary_attack"],
+		["Dodge roll", &"dodge", &"dodge"],
+		["Spells", "1  2  3  4", "X  Y  B  RB"],
+		["Use held item", &"use_item", &"use_item"], ["Pause or resume", &"pause", &"pause"],
+		["Interact", &"interact", &"interact"],
 	])
-	_section(left, "Level up", [
-		["C / RB", "Character sheets"], ["Arrows / D-pad", "Move between choices"],
-		["1 / 2 / 3", "Choose attribute or job"],
+	_section(left, "Casting", [
+		["Aim a spell", "Press its key", "Press its button"],
+		["Cast it", &"basic_attack", &"basic_attack"],
+		["Cancel", "RMB / Esc / same key", "LT / Start / same"],
+		["Self spells", "Cast on the press", "Cast on the press"],
 	])
 	var right := _column()
 	_section(right, "Echo commands", [
-		["Wheel", "Cycle All / Echo 1 / Echo 2"], ["Middle click", "Focus nearby enemy"],
-		["R", "Regroup and clear orders"], ["Q", "Toggle hold / follow"],
-		["E", "Cycle follow / press / keep back"],
+		["Address echoes", "Wheel", "D-Left / D-Right"],
+		["Focus enemy", &"echo_focus", &"echo_focus"], ["Regroup", &"echo_regroup", &"echo_regroup"],
+		["Hold / follow", &"echo_hold", &"echo_hold"], ["Strategy", &"echo_strategy", &"echo_strategy"],
 	])
-	_section(right, "Roster", [
-		["1 – 5", "Select a row"], ["Backspace / Esc", "Cancel selection"],
-		["X", "Discard with an Echo Anchor"], ["Enter", "Confirm or start run"],
+	_section(right, "Sheets and roster", [
+		["Character sheets", &"level_up", &"level_up"],
+		["Move", "Arrows", "D-pad / stick"],
+		["Choose or select", "1 – 5", "A"], ["Undo / discard", "Z / X", "X"],
+		["Echo pages", "PgUp / PgDn", "LB / RB"],
+		["Close or cancel", "Esc", "B"], ["Start run", "Enter", "Start"],
 	])
-	_section(right, "Selection", [
-		["Enter / A", "Confirm focused button"], ["Left click", "Select a choice or roster action"],
-	])
+	_hud_note.text = "%s   Compact / Full HUD   ·   HUD size, casting and rumble in Pause" % InputPrompt.for_action(&"hud_detail")
 
 
 func _column() -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 3)
 	columns.add_child(column)
 	return column
 
 
 func _section(column: VBoxContainer, heading: String, rows: Array) -> void:
-	_label(column, heading, &"Heading")
-	for pair: Array in rows:
+	var title := HBoxContainer.new()
+	column.add_child(title)
+	_label(title, heading, &"Heading").custom_minimum_size.x = GUIDE_NAME_WIDTH
+	_label(title, "Keys · Mouse", &"GuideText").custom_minimum_size.x = GUIDE_KEY_WIDTH
+	_label(title, "Controller", &"GuideText")
+	for entry: Array in rows:
 		var row := HBoxContainer.new()
 		column.add_child(row)
-		_label(row, pair[0], &"GuideKey").custom_minimum_size.x = 174
-		_label(row, pair[1], &"GuideText")
+		_label(row, entry[0], &"GuideText").custom_minimum_size.x = GUIDE_NAME_WIDTH
+		_label(row, _cell(entry[1], InputPrompt.Device.KEYBOARD_MOUSE), &"GuideKey").custom_minimum_size.x = GUIDE_KEY_WIDTH
+		_label(row, _cell(entry[2], InputPrompt.Device.GAMEPAD), &"GuideKey")
+
+
+## An action is named from the live input map; any other text is shown as written.
+func _cell(value: Variant, device: InputPrompt.Device) -> String:
+	if value is StringName:
+		var text := InputPrompt.label_on(value, device)
+		return text if not text.is_empty() else "—"
+	return value
 
 
 func _label(parent: Container, text: String, variation: StringName) -> Label:

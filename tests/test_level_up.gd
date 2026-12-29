@@ -136,7 +136,7 @@ func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
 	)
 	_expect(main._pending_choice_count() == 2, "both levels are queued")
 	_expect(
-		main.level_up_indicator.visible and main.level_up_indicator.accessibility_name == "LEVEL UP ×2 · [C / RB] · You 2",
+		main.level_up_indicator.visible and main.level_up_indicator.accessibility_name == "LEVEL UP ×2 · [C] · You 2",
 		"the indicator shows the count and both keys: %s" % main.level_up_indicator.accessibility_name
 	)
 	_expect(
@@ -205,8 +205,8 @@ func _test_hotkey_and_cancel_keys() -> void:
 	_expect(paused and main.choice_modal.visible, "C opens the panel")
 	_key(KEY_C)
 	_expect(not paused and not main.choice_modal.visible and main._pending_choice_count() == 1, "C closes it again with nothing chosen")
-	_pad(JOY_BUTTON_RIGHT_SHOULDER)
-	_expect(paused and main.choice_modal.visible, "the right shoulder button opens it")
+	_pad(JOY_BUTTON_BACK)
+	_expect(paused and main.choice_modal.visible, "Back opens it")
 	_key(KEY_ESCAPE)
 	_expect(not paused and not main.choice_modal.visible and not main.pause_menu.visible, "Esc closes it without pausing")
 	_key(KEY_C)
@@ -236,9 +236,9 @@ func _test_echo_choices_share_the_queue() -> void:
 	_expect(not paused and not main.choice_modal.visible, "echo extension levels do not open anything either")
 	_expect(main._pending_choice_count() == 3, "the hero and both echoes are counted: %d" % main._pending_choice_count())
 	_expect(
-		main.level_up_indicator.has_echo and main.level_up_indicator.count == 3
-		and main.level_up_indicator.accessibility_name == "LEVEL UP ×3 · [C / RB] · Echo choice pending · You 1 · E1 ×1 · E2 ×1",
-		"the indicator counts the echoes' levels too"
+		main.level_up_indicator.has_echo and main.level_up_indicator.count == 6
+		and main.level_up_indicator.accessibility_name == "LEVEL UP ×6 · [C] · Echo choice pending · You 2 · E1 ×2 · E2 ×2",
+		"the indicator counts the echoes' levels and every skill point too"
 	)
 	var titles: Array[String] = []
 	main.open_level_up()
@@ -287,7 +287,7 @@ func _test_pending_survives_the_door_and_still_gates_the_trial() -> void:
 	main.debug_grant_experience(200)
 	main.room_runner.debug_clear_room()
 	main.room_runner.step()
-	main.player.position = RoomCatalog.get_exit(&"gate_yard").get_center()
+	main.player.position = (main.room_runner.doors[0]["rect"] as Rect2).get_center()
 	main._on_room_exit_reached()
 	_expect(main.room_runner.index == 1, "the hero can leave a room with level-ups still pending")
 	_expect(main._pending_choice_count() == 2, "and they come along to the next room")
@@ -416,7 +416,7 @@ func _test_mcp_state_fields() -> void:
 	var state: Dictionary = main._mcp_state()
 	_expect(
 		state["level_up_pending"] == 1 and state["sheets_openable"] and state["level_up_spendable"]
-		and state["level_up_indicator_visible"] and state["level_up_indicator_text"] == "LEVEL UP · [C / RB] · You 1"
+		and state["level_up_indicator_visible"] and state["level_up_indicator_text"] == "LEVEL UP · [C] · You 1"
 		and not state["choice_modal_visible"],
 		"and then one waiting level with its indicator text"
 	)
@@ -481,7 +481,7 @@ func _test_sheet_pages() -> void:
 		and panel.sheets[2].slot == 3 and not panel.sheets[3].visible,
 		"pending echoes 2 and 4 lead page one in slot order"
 	)
-	_pad(JOY_BUTTON_LEFT_SHOULDER)
+	_pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_expect(
 		panel.page == 1 and panel.active.slot == 0 and panel.sheets[4].slot == 2
 		and not panel.sheets[1].visible and panel.sheets[4].visible
@@ -512,8 +512,8 @@ func _test_sheet_pages() -> void:
 	click.pressed = false
 	root.push_input(click)
 	_expect(main.echoes[1].get_record_level() == 5, "a click reaches the correct plus button")
-	_pad(JOY_BUTTON_RIGHT_SHOULDER)
-	_expect(not paused and not panel.visible and main._pending_choice_count() == 2, "RB closes even with pages")
+	_pad(JOY_BUTTON_BACK)
+	_expect(not paused and not panel.visible and main._pending_choice_count() == 2, "Back closes even with pages")
 	_finish(fixture)
 
 

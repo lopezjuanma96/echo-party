@@ -8,16 +8,32 @@ extends CanvasLayer
 @onready var summary: Label = $Trial/Summary
 @onready var hero: HeroActor = $"../Player"
 
+const FADED := 0.45
+const FADE_SPEED := 6.0
+
 var settings := HudSettings.new()
 var ui_scale := 1.0
 var layout: HudLayout
 var _compact_panel: StyleBoxFlat
 var _health_at := Vector2.ZERO
+var feedback := CombatFeedback.new()
+var hints := FirstHints.new()
 
 
 func setup() -> void:
 	main.pause_menu.detail_requested.connect(toggle_detail)
 	main.pause_menu.size_requested.connect(_cycle_size)
+	main.pause_menu.casting_requested.connect(_toggle_casting)
+	main.pause_menu.rumble_requested.connect(_toggle_rumble)
+	main.pause_menu.shake_requested.connect(_toggle_shake)
+	add_child(feedback)
+	feedback.setup(hero)
+	var cursor := AimCursor.new()
+	cursor.main = main
+	add_child(cursor)
+	hints.theme = $RunNotice.theme
+	add_child(hints)
+	hints.setup(main, settings)
 	hero.draw.connect(_draw_hero_health)
 	hero.health_changed.connect(hero.queue_redraw.unbind(2))
 	_compact_panel = $RunStatus.get_theme_stylebox(&"panel").duplicate()
@@ -53,8 +69,29 @@ func _cycle_size() -> void:
 	settings.save()
 
 
+func _toggle_casting() -> void:
+	settings.click_casting = not settings.click_casting
+	_apply_settings()
+	settings.save()
+
+
+func _toggle_rumble() -> void:
+	settings.rumble = not settings.rumble
+	_apply_settings()
+	settings.save()
+
+
+func _toggle_shake() -> void:
+	settings.shake = not settings.shake
+	_apply_settings()
+	settings.save()
+
+
 func _apply_settings() -> void:
 	main.pause_menu.show_preferences(settings)
+	hero.click_casting = settings.click_casting
+	hero.rumble_enabled = settings.rumble
+	feedback.enabled = settings.shake
 	for control: Control in [$Health, main.run_value, $Weapon/Content/Equipped,
 			$Weapon/Content/Dodge, main._loot_charm_label, $Trial/Content]:
 		control.visible = settings.full
@@ -102,7 +139,9 @@ func refresh(delta: float) -> void:
 	ui_scale = settings.ui_scale(viewport.get_stretch_transform().get_scale().x)
 	layout = HudLayout.new(viewport.get_visible_rect())
 	_obstacles()
-	_place_panels()
+	if main.hub_enabled:
+		hints.step(delta)
+	_place_panels(delta)
 	_place_world_labels()
 	_place_loot()
 
@@ -121,12 +160,23 @@ func _obstacles() -> void:
 		if field and field.active:
 			var radius := Vector2.ONE * field.radius
 			layout.actors.append(Rect2(field.get_global_transform_with_canvas().origin - radius, radius * 2))
-	for actor: HeroActor in get_tree().get_nodes_in_group(&"friendly_actors"):
+	for actor: Node2D in get_tree().get_nodes_in_group(&"friendly_actors"):
 		var at := actor.get_global_transform_with_canvas().origin
 		layout.actors.append(Rect2(at - Vector2(36, 58), Vector2(72, 110)))
 
 
-func _place_panels() -> void:
+## Panels never move out of the way: a readout is where the player last saw it. One
+## that covers an actor turns see-through instead.
+func _pin(panel: Control, at: Vector2, delta: float) -> void:
+	var extent := panel.size * ui_scale
+	var rect := Rect2(at.round().clamp(layout.screen.position, layout.screen.end - extent), extent)
+	panel.position = rect.position
+	layout.panels.append(rect.grow(3))
+	var covers := layout.actors.any(func(actor: Rect2) -> bool: return actor.intersects(rect))
+	panel.modulate.a = move_toward(panel.modulate.a, FADED if covers else 1.0, delta * FADE_SPEED)
+
+
+func _place_panels(delta: float) -> void:
 	var view := layout.screen.size + Vector2.ONE * 8
 	var party_panel: Control = $RunStatus
 	var health: Control = $Health
@@ -144,23 +194,19 @@ func _place_panels() -> void:
 	var left := Vector2(width * ui_scale, dy + party_panel.size.y * ui_scale)
 	var right := weapon.size * ui_scale
 	var x := view.x - right.x - 8
-	var left_at := layout.choose(left, [Vector2(8, 8), Vector2(8, view.y - left.y - 8)]).position
-	health.position = left_at
-	party_panel.position = left_at + Vector2(0, dy)
-	weapon.position = layout.choose(right, [Vector2(x, 8), Vector2(x, view.y - right.y - 8),
-		Vector2(x, (view.y - right.y) / 2)]).position
+	if settings.full:
+		_pin(health, Vector2(8, 8), delta)
+	_pin(party_panel, Vector2(8, 8 + dy), delta)
+	_pin(weapon, Vector2(x, 8), delta)
 	if trial.visible:
 		var extent := trial.size * ui_scale
 		var center := clampf((view.x - extent.x) / 2, left.x + 16, x - extent.x - 8)
-		var spots: Array[Vector2] = [Vector2(center, 8)]
-		if not $TrialBanner.visible:
-			spots.append(Vector2(center, view.y - extent.y - 8))
-		trial.position = layout.choose(extent, spots).position
+		_pin(trial, Vector2(center, 8), delta)
 	if $TrialBanner.visible:
 		var extent: Vector2 = $TrialBanner.size * ui_scale
 		var y := trial.get_global_rect().end.y + 16 if trial.visible else 8.0
 		var center := clampf((view.x - extent.x) / 2, left.x + 16, x - extent.x - 8)
-		$TrialBanner.position = layout.choose(extent, [Vector2(center, y)]).position
+		_pin($TrialBanner, Vector2(center, y), delta)
 	var report_size := report.size * ui_scale
 	var top := weapon.get_global_rect().end.y + 8.0
 	report.position = Vector2(view.x - report_size.x - 8, top)
@@ -172,8 +218,12 @@ func _place_panels() -> void:
 	if notice.visible:
 		var extent := notice.size * ui_scale
 		var center := (view.x - extent.x) / 2
-		notice.position = layout.choose(extent, [Vector2(center, view.y - extent.y - 8),
-			Vector2(8, view.y - extent.y - 8), Vector2(view.x - extent.x - 8, view.y - extent.y - 8)]).position
+		_pin(notice, Vector2(center, view.y - extent.y - 8), delta)
+	if hints.visible:
+		hints.scale = Vector2.ONE * ui_scale
+		var extent := hints.size * ui_scale
+		var lift := notice.size.y * ui_scale + 8.0 if notice.visible else 0.0
+		_pin(hints, Vector2((view.x - extent.x) / 2, view.y - extent.y - 56.0 - lift), delta)
 	if indicator.visible:
 		main.place_level_indicator(layout)
 

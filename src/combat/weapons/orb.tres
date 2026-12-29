@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/weapon_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"orb"
+display_name = "Orb"
+attack_kind = 1
+cooldown = 0.7
+attack_range = 480.0
+projectile_speed = 260.0
+projectile_color = Color(1, 0.62, 0.35, 1)
+damage_multiplier = 1.5
+pierces = true
+summary = "Slow orb that hits everything it passes"

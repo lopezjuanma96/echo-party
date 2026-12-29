@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/weapon_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"censer_swing"
+display_name = "Censer"
+cooldown = 0.3
+attack_range = 54.0
+arc_degrees = 80.0
+damage_multiplier = 0.65
+summary = "Short, quick swing"

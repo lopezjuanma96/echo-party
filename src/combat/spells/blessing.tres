@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpellDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/spell_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"blessing"
+display_name = "Blessing"
+cooldown = 16.0
+targeting = &"friend"
+cast_range = 280.0
+icon = &"blessing"
+color = Color(0.78, 0.93, 0.45, 1)
+effect = &"blessing"
+amount = 0.2
+duration = 8.0
+speed_bonus = 0.1

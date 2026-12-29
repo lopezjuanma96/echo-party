@@ -3,7 +3,22 @@ extends Control
 ## Idle portraits share the actors' first frame. The small equipment and
 ## attribute emblems use a 16px grid and need no imported textures.
 
-const SPELLS := [&"mend", &"sanctuary", &"guard", &"shield_bash", &"frost_ring", &"meteor"]
+const SPELLS := [&"mend", &"sanctuary", &"guard", &"shield_bash", &"frost_ring", &"meteor",
+	&"challenge", &"bell_breaker", &"ember_wall", &"chain_spark", &"blessing", &"still_air"]
+const EMBLEMS := [
+	&"challenge", &"bell_breaker", &"ember_wall", &"chain_spark", &"blessing", &"still_air",
+	&"iron_hide", &"battle_rhythm", &"brittle", &"quick_study", &"warm_light", &"swift_prayers",
+	&"iron_helm", &"bell_crown", &"scout_hood", &"traveler_coat", &"plate_coat", &"woven_robe",
+	&"swift_boots", &"tumbler_boots", &"anchor_greaves",
+	&"sword_lance", &"sword_shield", &"greatsword", &"wand_staff", &"storm_rod", &"orb_ward",
+	&"mace_sling", &"bell_staff", &"censer",
+	&"shield", &"greatsword_slash", &"greatsword_whirl", &"storm_bolt", &"storm_burst",
+	&"orb", &"ward", &"bell_swing", &"bell_toll", &"censer_swing", &"censer_smoke",
+	&"charm", &"consumable", &"equipment", &"healing", &"echo_xp",
+	&"clear", &"survive", &"find", &"destroy", &"hunt", &"defend",
+]
+const EMBLEM_SHEET := "res://assets/art/depth_icons.png"
+static var _emblems: Texture2D
 const SPELL_SHEET := "res://assets/art/spell_icons.png"
 static var _spells: Texture2D
 
@@ -30,10 +45,10 @@ func _draw() -> void:
 	if _portrait:
 		draw_texture_rect_region(_portrait, Rect2(origin, Vector2.ONE * side), Rect2(0, 0, 32, 32))
 		return
-	if _id in SPELLS:
-		draw_spell(self, _id, (size * 0.5).floor(), floorf(side / 16.0))
+	if _id in SPELLS or _id in EMBLEMS:
+		draw_spell(self, _id, (size * 0.5).floor(), maxf(1, floorf(side / 16.0)))
 		return
-	draw_set_transform(origin, 0, Vector2.ONE * floorf(side / 16.0))
+	draw_set_transform(origin, 0, Vector2.ONE * maxf(1, floorf(side / 16.0)))
 	match _id:
 		&"vitality":
 			for i in 6:
@@ -76,12 +91,33 @@ func _draw() -> void:
 				for i in 6:
 					_box(2 + i, 7 + i, 2, 2, "ffe376")
 			_box(1, 13, 2, 2, "f4aa37")
+		_:
+			if _id != &"":
+				_letter(self, _id, Vector2(8, 8), 1.0)
+
+
+static func _letter(canvas: CanvasItem, id: StringName, center: Vector2, pixel: float) -> void:
+	var letter := String(id).left(1).to_upper() if id != &"" else "?"
+	canvas.draw_string(ThemeDB.fallback_font, center + Vector2(-8, 5) * pixel,
+		letter, HORIZONTAL_ALIGNMENT_CENTER, 16 * pixel, int(14 * pixel), PixelFX.LIGHT)
 
 
 ## Shared by controls and directly drawn emblems. One art pixel is two in the world.
 static func draw_spell(canvas: CanvasItem, id: StringName, center: Vector2, pixel := 1.0) -> void:
+	var emblem := EMBLEMS.find(id)
+	if emblem >= 0:
+		if _emblems == null and ResourceLoader.exists(EMBLEM_SHEET):
+			_emblems = load(EMBLEM_SHEET)
+		if _emblems:
+			var size_px := Vector2(16, 16) * pixel
+			canvas.draw_texture_rect_region(_emblems, Rect2(center - size_px * 0.5, size_px),
+				Rect2(emblem * 16, 0, 16, 16))
+		else:
+			_letter(canvas, id, center, pixel)
+		return
 	var frame := SPELLS.find(id)
 	if frame < 0:
+		_letter(canvas, id, center, pixel)
 		return
 	if _spells == null and ResourceLoader.exists(SPELL_SHEET):
 		_spells = load(SPELL_SHEET)

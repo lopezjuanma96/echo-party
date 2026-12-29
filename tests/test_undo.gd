@@ -334,7 +334,7 @@ func _test_pending_owners_and_wording() -> void:
 	_expect(not solo.choice_modal.get_node("Summary").text.contains("×"), "one owner needs no names")
 	solo._apply_pending_choice(MIGHT)
 	var texts := PackedStringArray()
-	for child in solo.choice_modal.sheets[0].get_children():
+	for child in solo.choice_modal.sheets[0]._build_page.get_children():
 		if child is Label:
 			texts.append((child as Label).text)
 	_expect(not "Choices apply immediately." in texts, "the old wording is gone")
@@ -342,7 +342,7 @@ func _test_pending_owners_and_wording() -> void:
 	_expect(solo.choice_modal.get_node("Hint").text.contains("Z / X   Undo"), "the hint lists the key")
 	solo.undo_choice(-1)
 	var again := PackedStringArray()
-	for child in solo.choice_modal.sheets[0].get_children():
+	for child in solo.choice_modal.sheets[0]._build_page.get_children():
 		if child is Label:
 			again.append((child as Label).text)
 	_expect("Applies now · Undo until you close." in again, "pending choices say they apply now and can be undone")

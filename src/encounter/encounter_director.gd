@@ -48,6 +48,8 @@ var party_jobs: Array[StringName] = []
 var last_report := {}
 var random := RandomNumberGenerator.new()
 var _spawn_count := 0
+## Enemies handed over by `adopt_enemy` that have not entered the tree yet.
+var _pending_adoptions := 0
 var _saved_population := 0
 var _population_paused := false
 var _healing_baselines := {}
@@ -125,7 +127,7 @@ func reset_for_new_run() -> void:
 
 
 func get_alive_enemy_count() -> int:
-	var count := 0
+	var count := _pending_adoptions
 	for child in get_children():
 		var enemy := child as EnemyActor
 		if enemy != null and not enemy.is_queued_for_deletion() and not enemy.is_defeated:
@@ -198,30 +200,60 @@ func _spawn_wave(wave: Dictionary) -> void:
 				var angle := random.randf_range(0.0, TAU)
 				var distance := sqrt(random.randf()) * jitter_radius
 				spawn_position += Vector2.RIGHT.rotated(angle) * distance
-			_spawn_enemy(spawn["enemy_id"], spawn_position, grace)
+			_spawn_enemy(spawn["enemy_id"], spawn_position, grace, StringName(spawn.get("modifier", &"")))
 
 
-func _spawn_enemy(enemy_id: StringName, spawn_position: Vector2, grace: float) -> EnemyActor:
-	var enemy := EnemyCatalog.instantiate(enemy_id)
-	if enemy == null:
+func _spawn_enemy(
+	enemy_id: StringName, spawn_position: Vector2, grace: float, modifier: StringName = &""
+) -> EnemyActor:
+	var group := EnemyCatalog.instantiate_group(enemy_id)
+	if group.is_empty():
 		push_error("Unknown encounter enemy ID: %s" % enemy_id)
 		return null
-	_spawn_count += 1
-	enemy.name = "Court%d" % _spawn_count
-	enemy.stable_spawn_order = STABLE_ORDER_BASE + _spawn_count
-	enemy.position = spawn_position
-	enemy.spawn_grace = grace
-	_apply_enemy_overrides(enemy, _enemy_overrides.get(enemy_id, {}))
-	enemy.max_health *= _enemy_health_multiplier
-	enemy.set_simulation_seed(random.randi())
+	for index in group.size():
+		var enemy := group[index]
+		_spawn_count += 1
+		enemy.name = "Court%d" % _spawn_count
+		enemy.stable_spawn_order = STABLE_ORDER_BASE + _spawn_count
+		enemy.position = spawn_position + Vector2(56.0, 0.0) * float(index)
+		enemy.spawn_grace = grace
+		_apply_enemy_overrides(enemy, _enemy_overrides.get(enemy_id, {}))
+		enemy.max_health *= _enemy_health_multiplier
+		if not modifier.is_empty():
+			enemy.apply_modifier(modifier)
+		enemy.set_simulation_seed(random.randi())
+		_wire_enemy(enemy)
+		add_child(enemy)
+	return group[0]
+
+
+func _wire_enemy(enemy: EnemyActor) -> void:
 	enemy.defeated.connect(_on_enemy_defeated)
 	enemy.killed.connect(enemy_killed.emit)
 	enemy.dealt_damage.connect(_on_enemy_dealt_damage)
 	if enemy.has_signal(&"cast_resolved"):
 		enemy.connect(&"cast_resolved", _on_cast_resolved)
 		enemy.connect(&"cast_interrupted", _on_cast_interrupted)
-	add_child(enemy)
-	return enemy
+
+
+## Takes in an enemy another enemy made (a called Skitter, a split shard, a revived
+## wisp): it is wired like any spawn and joins the room next frame. Until then it
+## still counts as alive, so the encounter cannot clear in between.
+func adopt_enemy(enemy: EnemyActor) -> void:
+	_spawn_count += 1
+	enemy.name = "Court%d" % _spawn_count
+	enemy.stable_spawn_order = STABLE_ORDER_BASE + _spawn_count
+	if not enemy.health_fixed_by_parent:
+		enemy.max_health *= _enemy_health_multiplier
+	_wire_enemy(enemy)
+	_pending_adoptions += 1
+	_finish_adoption.call_deferred(enemy)
+
+
+func _finish_adoption(enemy: EnemyActor) -> void:
+	_pending_adoptions = maxi(_pending_adoptions - 1, 0)
+	if is_instance_valid(enemy):
+		add_child(enemy)
 
 
 ## Unknown keys and invalid values are ignored without consuming RNG. Require
@@ -314,6 +346,7 @@ func _clear_counters() -> void:
 	echo_survived = true
 	echo_survival.clear()
 	_spawn_count = 0
+	_pending_adoptions = 0
 	_healing_baselines = {}
 	_echoes.clear()
 	_echo_job_ids.clear()

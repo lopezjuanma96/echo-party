@@ -21,9 +21,15 @@ const VITALITY_HEALTH_BONUS := 20
 const FLAT_LEVELS := 4
 const FLAT_LEVEL_COST := 100
 const CURVE_STEP := 25
+## Every level from this one gives a skill point beside its attribute. The point
+## arrives when that level's attribute is chosen, so a record that keeps only its
+## chosen levels never holds more skills than it earned.
+const FIRST_SKILL_POINT_LEVEL := 4
 
 var _experience := 0
 var _choices: Array[Dictionary] = []
+## Skill ranks bought, in order. Each entry is one point.
+var _skills: Array[StringName] = []
 
 var level: int:
 	get:
@@ -114,13 +120,78 @@ func apply_job_choice(choice_level: int, job_id: StringName) -> bool:
 	return true
 
 
-## Removes the newest choice and returns it, or {} when there is none. XP is
-## untouched, so the level returns to pending and every derived number follows
-## from the shorter list.
+## Removes the newest choice and returns it, or {} when there is none or when a
+## skill was bought with its point (undo that first). XP is untouched, so the level
+## returns to pending and every derived number follows from the shorter list.
 func undo_last_choice() -> Dictionary:
-	if _choices.is_empty():
+	if _choices.is_empty() or (not _skills.is_empty() and get_skill_points() <= 0):
 		return {}
 	return _choices.pop_back()
+
+
+## The level whose choices are all made: 1 for a hero that has chosen nothing.
+func get_chosen_level() -> int:
+	return _choices.size() + 1
+
+
+func get_skill_points_earned() -> int:
+	return maxi(get_chosen_level() - FIRST_SKILL_POINT_LEVEL + 1, 0)
+
+
+## Points not spent yet. They keep: nothing forces a hero to spend them.
+func get_skill_points() -> int:
+	return get_skill_points_earned() - _skills.size()
+
+
+func get_skills() -> Array[StringName]:
+	return _skills.duplicate()
+
+
+## The rank held: points spent on it, plus the free rank of a job's own spell from
+## its level on. 0 for a skill not known or of another job.
+func get_skill_rank(skill_id: StringName) -> int:
+	if SkillCatalog.get_skill(skill_id).get("job", &"") != get_job_id():
+		return 0
+	var innate := SkillCatalog.get_innate_level(skill_id)
+	return _skills.count(skill_id) + (1 if innate > 0 and level >= innate else 0)
+
+
+## Why the next rank cannot be bought, in words for the player, or "" when it can.
+func get_skill_block(skill_id: StringName) -> String:
+	if not SkillCatalog.has_skill(skill_id) or SkillCatalog.get_skill(skill_id)["job"] != get_job_id():
+		return "Not a skill of this job"
+	if get_skill_rank(skill_id) >= SkillCatalog.get_max_rank(skill_id):
+		return "Highest rank"
+	var innate := SkillCatalog.get_innate_level(skill_id)
+	if innate > get_chosen_level():
+		return "Opens at level %d" % innate
+	var requires: Dictionary = SkillCatalog.get_skill(skill_id)["requires"]
+	for needed: StringName in requires:
+		if get_skill_rank(needed) < int(requires[needed]):
+			return "Needs %s %d" % [SkillCatalog.get_display_name(needed), int(requires[needed])]
+	return "" if get_skill_points() > 0 else "No skill points"
+
+
+## Buys the next rank with one point.
+func learn_skill(skill_id: StringName) -> bool:
+	if not get_skill_block(skill_id).is_empty():
+		return false
+	_skills.append(skill_id)
+	return true
+
+
+## Takes back the newest rank bought and returns its ID, or empty when none is.
+func undo_last_skill() -> StringName:
+	return _skills.pop_back() if not _skills.is_empty() else &""
+
+
+## Learns the next recorded skills this level allows, in their recorded order, and
+## returns how many. An entry that is not open yet waits, and so do those after it.
+func replay_skills(recorded: Array[StringName]) -> int:
+	var learned := 0
+	while _skills.size() < recorded.size() and learn_skill(recorded[_skills.size()]):
+		learned += 1
+	return learned
 
 
 func get_job_id() -> StringName:
@@ -147,6 +218,7 @@ func to_dict() -> Dictionary:
 		"level": level,
 		"experience": _experience,
 		"choices": get_choices(),
+		"skills": _skills.map(func(id: StringName) -> String: return String(id)),
 	}
 
 
@@ -160,6 +232,7 @@ func chosen_only() -> HeroProgression:
 		"level": chosen.size() + 1,
 		"experience": xp_to_reach(chosen.size() + 1),
 		"choices": chosen,
+		"skills": to_dict()["skills"],
 	})
 
 
@@ -167,15 +240,13 @@ static func from_dict(data: Variant) -> HeroProgression:
 	if not data is Dictionary:
 		return null
 	var dictionary: Dictionary = data
-	if dictionary.size() != 3:
-		return null
-	if not dictionary.has("level") or not dictionary.has("experience") or not dictionary.has("choices"):
+	if dictionary.size() != 4 or not dictionary.has_all(["level", "experience", "choices", "skills"]):
 		return null
 	if not _is_nonnegative_integer(dictionary["experience"]):
 		return null
 	if not _is_positive_integer(dictionary["level"]):
 		return null
-	if not dictionary["choices"] is Array:
+	if not dictionary["choices"] is Array or not dictionary["skills"] is Array:
 		return null
 
 	var experience_value := int(dictionary["experience"])
@@ -220,6 +291,9 @@ static func from_dict(data: Variant) -> HeroProgression:
 	var progression := new()
 	progression._experience = experience_value
 	progression._choices = validated_choices
+	for value: Variant in dictionary["skills"]:
+		if not value is String or not progression.learn_skill(StringName(value)):
+			return null
 	return progression
 
 

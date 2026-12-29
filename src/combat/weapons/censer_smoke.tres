@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/weapon_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"censer_smoke"
+display_name = "Smoke"
+attack_kind = 6
+cooldown = 7.0
+attack_range = 280.0
+cloud_radius = 90.0
+cloud_duration = 5.0
+cloud_weaken = 0.4
+summary = "Cloud: enemies inside deal less damage"

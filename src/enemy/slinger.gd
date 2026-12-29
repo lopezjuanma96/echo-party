@@ -56,7 +56,8 @@ func _tick_kite() -> void:
 	state_time_left = fire_cooldown_left
 	velocity = Vector2.ZERO
 	var nearest := EnemyTargeting.nearest_friendly(self)
-	if fire_cooldown_left <= 0.0:
+	var in_view := EnemyTargeting.in_hero_view(self)
+	if fire_cooldown_left <= 0.0 and in_view:
 		var victim := EnemyTargeting.weakest_friendly(self, TARGET_RANGE)
 		if victim != null:
 			_start_windup(victim)
@@ -67,7 +68,10 @@ func _tick_kite() -> void:
 	if to_nearest.is_zero_approx():
 		return
 	var distance := to_nearest.length()
-	if distance < flee_distance:
+	if not in_view:
+		# Off screen it keeps closing in until the player could see it.
+		velocity = to_nearest.normalized() * move_speed
+	elif distance < flee_distance:
 		velocity = -to_nearest.normalized() * move_speed
 	elif distance > keep_distance:
 		velocity = to_nearest.normalized() * move_speed

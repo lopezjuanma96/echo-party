@@ -19,9 +19,7 @@ func _physics_process(delta: float) -> void:
 	target = EnemyTargeting.nearest_friendly(self)
 	velocity = Vector2.ZERO
 	if is_instance_valid(target):
-		var to_target := target.global_position - global_position
-		if not to_target.is_zero_approx():
-			velocity = to_target.normalized() * move_speed
+		velocity = EnemyChase.velocity(self, target, move_speed)
 	move_and_slide()
 	_damage_contact(delta)
 
