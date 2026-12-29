@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SpellDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/spell_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"frost_ring"
+display_name = "Frost Ring"
+cooldown = 12.0
+targeting = &"around_self"
+radius = 150.0
+icon = &"frost_ring"
+color = Color(0.3, 0.89, 0.86, 1)
+effect = &"freeze"
+duration = 1.5

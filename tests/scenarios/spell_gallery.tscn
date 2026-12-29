@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/spell_gallery.gd" id="1_gallery"]
+[ext_resource type="Script" path="res://src/main/arena.gd" id="2_arena"]
+
+[node name="SpellGallery" type="Node2D"]
+script = ExtResource("1_gallery")
+
+[node name="Arena" type="Node2D" parent="."]
+position = Vector2(640, 360)
+script = ExtResource("2_arena")

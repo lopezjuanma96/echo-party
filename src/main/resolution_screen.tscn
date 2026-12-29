@@ -39,19 +39,19 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(1144, 0)
+custom_minimum_size = Vector2(1168, 0)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="Center/Panel"]
 layout_mode = 2
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 18
+theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_bottom = 14
 
 [node name="Content" type="VBoxContainer" parent="Center/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="Center/Panel/Margin/Content"]
 layout_mode = 2
@@ -65,137 +65,143 @@ theme_type_variation = &"Caption"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Columns" type="HBoxContainer" parent="Center/Panel/Margin/Content"]
+[node name="Strip" type="HBoxContainer" parent="Center/Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Trial" type="Label" parent="Center/Panel/Margin/Content/Strip"]
+layout_mode = 2
+theme_type_variation = &"Heading"
+theme_override_font_sizes/font_size = 19
+
+[node name="Needs" type="HBoxContainer" parent="Center/Panel/Margin/Content/Strip"]
 layout_mode = 2
 theme_override_constants/separation = 26
 
-[node name="Rows" type="VBoxContainer" parent="Center/Panel/Margin/Content/Columns"]
-custom_minimum_size = Vector2(610, 392)
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Row1" type="Button" parent="Center/Panel/Margin/Content/Columns/Rows"]
-custom_minimum_size = Vector2(0, 70)
-layout_mode = 2
-size_flags_vertical = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-alignment = 0
-clip_text = true
-text_overrun_behavior = 3
-script = ExtResource("3_card")
-
-[node name="Row2" type="Button" parent="Center/Panel/Margin/Content/Columns/Rows"]
-custom_minimum_size = Vector2(0, 70)
-layout_mode = 2
-size_flags_vertical = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-alignment = 0
-clip_text = true
-text_overrun_behavior = 3
-script = ExtResource("3_card")
-
-[node name="Row3" type="Button" parent="Center/Panel/Margin/Content/Columns/Rows"]
-custom_minimum_size = Vector2(0, 70)
-layout_mode = 2
-size_flags_vertical = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-alignment = 0
-clip_text = true
-text_overrun_behavior = 3
-script = ExtResource("3_card")
-
-[node name="Row4" type="Button" parent="Center/Panel/Margin/Content/Columns/Rows"]
-custom_minimum_size = Vector2(0, 70)
-layout_mode = 2
-size_flags_vertical = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-alignment = 0
-clip_text = true
-text_overrun_behavior = 3
-script = ExtResource("3_card")
-
-[node name="Row5" type="Button" parent="Center/Panel/Margin/Content/Columns/Rows"]
-custom_minimum_size = Vector2(0, 70)
-layout_mode = 2
-size_flags_vertical = 3
-focus_mode = 0
-mouse_default_cursor_shape = 2
-alignment = 0
-clip_text = true
-text_overrun_behavior = 3
-script = ExtResource("3_card")
-
-[node name="Info" type="VBoxContainer" parent="Center/Panel/Margin/Content/Columns"]
+[node name="Spacer" type="Control" parent="Center/Panel/Margin/Content/Strip"]
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="Details" type="Button" parent="Center/Panel/Margin/Content/Strip"]
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+flat = true
+text = "Details [D]"
+
+[node name="Notes" type="HBoxContainer" parent="Center/Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Missing" type="Label" parent="Center/Panel/Margin/Content/Notes"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"Missing"
+
+[node name="Unlock" type="Label" parent="Center/Panel/Margin/Content/Notes"]
+layout_mode = 2
+theme_type_variation = &"Caption"
+horizontal_alignment = 2
+
+[node name="DetailsLine" type="Label" parent="Center/Panel/Margin/Content"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"Caption"
+
+[node name="Rows" type="VBoxContainer" parent="Center/Panel/Margin/Content"]
+layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Trial" type="Label" parent="Center/Panel/Margin/Content/Columns/Info"]
+[node name="Row1" type="Button" parent="Center/Panel/Margin/Content/Rows"]
+custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-theme_type_variation = &"Heading"
-theme_override_font_sizes/font_size = 19
-autowrap_mode = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+alignment = 0
+clip_text = true
+text_overrun_behavior = 3
+script = ExtResource("3_card")
 
-[node name="Coverage" type="Label" parent="Center/Panel/Margin/Content/Columns/Info"]
+[node name="Row2" type="Button" parent="Center/Panel/Margin/Content/Rows"]
+custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-theme_type_variation = &"Caption"
-text = "Roster covers:"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+alignment = 0
+clip_text = true
+text_overrun_behavior = 3
+script = ExtResource("3_card")
 
-[node name="Needs" type="GridContainer" parent="Center/Panel/Margin/Content/Columns/Info"]
+[node name="Row3" type="Button" parent="Center/Panel/Margin/Content/Rows"]
+custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 4
-columns = 4
+focus_mode = 0
+mouse_default_cursor_shape = 2
+alignment = 0
+clip_text = true
+text_overrun_behavior = 3
+script = ExtResource("3_card")
 
-[node name="NextHero" type="Label" parent="Center/Panel/Margin/Content/Columns/Info"]
-custom_minimum_size = Vector2(0, 50)
+[node name="Row4" type="Button" parent="Center/Panel/Margin/Content/Rows"]
+custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-size_flags_vertical = 3
-theme_type_variation = &"GuideText"
-theme_override_font_sizes/font_size = 18
-vertical_alignment = 1
-autowrap_mode = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+alignment = 0
+clip_text = true
+text_overrun_behavior = 3
+script = ExtResource("3_card")
 
-[node name="Anchors" type="Label" parent="Center/Panel/Margin/Content/Columns/Info"]
-custom_minimum_size = Vector2(0, 36)
+[node name="Row5" type="Button" parent="Center/Panel/Margin/Content/Rows"]
+custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-theme_type_variation = &"Heading"
-theme_override_font_sizes/font_size = 19
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Capacity" type="Label" parent="Center/Panel/Margin/Content/Columns/Info"]
-layout_mode = 2
-theme_type_variation = &"Caption"
-autowrap_mode = 3
-horizontal_alignment = 1
+focus_mode = 0
+mouse_default_cursor_shape = 2
+alignment = 0
+clip_text = true
+text_overrun_behavior = 3
+script = ExtResource("3_card")
 
 [node name="Outcome" type="Label" parent="Center/Panel/Margin/Content"]
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
 [node name="Buttons" type="HBoxContainer" parent="Center/Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 70)
 layout_mode = 2
 theme_override_constants/separation = 12
-alignment = 1
 
-[node name="Discard" type="Button" parent="Center/Panel/Margin/Content/Buttons"]
-custom_minimum_size = Vector2(246, 48)
+[node name="Title" type="Button" parent="Center/Panel/Margin/Content/Buttons"]
+custom_minimum_size = Vector2(196, 48)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "Return to title [T]"
+
+[node name="DiscardBox" type="VBoxContainer" parent="Center/Panel/Margin/Content/Buttons"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 2
+
+[node name="Discard" type="Button" parent="Center/Panel/Margin/Content/Buttons/DiscardBox"]
+custom_minimum_size = Vector2(500, 48)
 layout_mode = 2
 focus_mode = 0
-text = "Discard (Anchor) [X]"
+text = "Discard [X]"
+
+[node name="DiscardNote" type="Label" parent="Center/Panel/Margin/Content/Buttons/DiscardBox"]
+layout_mode = 2
+theme_type_variation = &"Caption"
+horizontal_alignment = 1
 
 [node name="Confirm" type="Button" parent="Center/Panel/Margin/Content/Buttons"]
 visible = false
 custom_minimum_size = Vector2(258, 48)
 layout_mode = 2
+size_flags_vertical = 4
 focus_mode = 0
 theme_type_variation = &"DangerButton"
 text = "Confirm loss [Enter]"
@@ -205,18 +211,15 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="Cancel" type="Button" parent="Center/Panel/Margin/Content/Buttons"]
-custom_minimum_size = Vector2(190, 48)
+custom_minimum_size = Vector2(150, 48)
 layout_mode = 2
+size_flags_vertical = 4
 focus_mode = 0
 text = "Cancel [Esc]"
 
 [node name="Start" type="Button" parent="Center/Panel/Margin/Content/Buttons"]
-custom_minimum_size = Vector2(246, 48)
+custom_minimum_size = Vector2(224, 48)
 layout_mode = 2
+size_flags_vertical = 4
 focus_mode = 0
 text = "Start run [Enter]"
-
-[node name="KeyHint" type="Label" parent="Center/Panel/Margin/Content"]
-layout_mode = 2
-theme_type_variation = &"Caption"
-horizontal_alignment = 1

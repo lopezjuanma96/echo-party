@@ -202,20 +202,18 @@ func _test_vitality_preserves_missing_health() -> void:
 func _test_job_loadouts_and_selection() -> void:
 	var player = PlayerScript.new()
 	_expect(player.get_weapon_loadout() == [&"knife"], "Novice starts with Knife only")
-	_expect(not player.select_weapon_slot(1), "Novice slot 2 does nothing")
+	_expect(not player.attack_slot(1), "Novice has no right-click attack")
 	_expect(player.apply_job_loadout(HeroProgressionScript.JOB_VANGUARD), "Vanguard loadout applies")
 	_expect(player.get_weapon_loadout() == [&"sword", &"lance"], "Vanguard has Sword and Lance")
-	_expect(player.get_selected_weapon_id() == &"sword", "job change selects slot 1")
-	_expect(player.select_weapon_slot(1) and player.get_selected_weapon_id() == &"lance", "slot 2 selects Lance")
+	_expect(player.get_selected_weapon_id() == &"sword", "job change holds the first loadout weapon")
 	_expect(player.apply_job_loadout(HeroProgressionScript.JOB_ARCANIST), "Arcanist loadout applies")
 	_expect(player.get_weapon_loadout() == [&"wand", &"staff"], "Arcanist has Wand and Staff")
-	_expect(player.cycle_weapon(1) and player.get_selected_weapon_id() == &"staff", "wheel-style cycling uses available weapons")
 	_expect(player.apply_job_loadout(HeroProgressionScript.JOB_MENDER), "Mender loadout applies")
 	_expect(
 		player.get_weapon_loadout() == [&"mace", &"sling"]
 		and player.get_selected_weapon_id() == &"mace"
-		and player.ability_id == &"mend",
-		"Mender has Mace, Sling, and Mend"
+		and player.get_spell_slots() == [&"", &"", &"", &""],
+		"Mender has Mace and Sling and no spell below level 3"
 	)
 	player.free()
 

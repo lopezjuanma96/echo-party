@@ -1,7 +1,6 @@
 class_name LootPickup
 extends Node2D
-## One offered item on the floor. Stand on it to take it. Placeholder drawing
-## and panel: the visual designer can replace everything but the take rule.
+## The marker stays on the floor. Its card follows the viewport reservations.
 
 
 signal taken(pickup: LootPickup)
@@ -9,7 +8,8 @@ signal taken(pickup: LootPickup)
 const THEME := preload("res://assets/ui/echo_party_theme.tres")
 const TAKE_RADIUS := 36.0
 const TAKE_SECONDS := 0.75
-const PANEL_WIDTH := 220.0
+const INSPECT_RADIUS := 180.0
+const PANEL_WIDTH := 244.0
 ## Gap between the floor marker and the panel, clear of the hero standing on it.
 const PANEL_GAP := 40.0
 const MARKER_SIZE := 18.0
@@ -22,6 +22,8 @@ var progress_seconds := 0.0
 ## A pickup that appears under the hero waits until they step off.
 var armed := false
 var is_taken := false
+var panel := PanelContainer.new()
+var summary: Label
 var _replaces_label: Label
 var _progress_bar: ProgressBar
 
@@ -103,23 +105,19 @@ func _refresh() -> void:
 
 
 func _build_panel() -> void:
-	var panel := PanelContainer.new()
 	panel.theme = THEME
 	panel.theme_type_variation = &"HudPanel"
 	panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-	# Open toward the room's middle: an upper panel would sit under the HUD.
-	var below := position.y < 0.0
-	panel.grow_vertical = Control.GROW_DIRECTION_END if below else Control.GROW_DIRECTION_BEGIN
-	panel.offset_left = -PANEL_WIDTH / 2.0
-	panel.offset_right = PANEL_WIDTH / 2.0
-	panel.offset_top = PANEL_GAP if below else -PANEL_GAP
-	panel.offset_bottom = panel.offset_top
+	panel.custom_minimum_size.x = PANEL_WIDTH
+	panel.z_index = 3
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override(&"separation", 1)
 	panel.add_child(content)
 	content.add_child(_make_label(item.display_name, &"Heading", 17))
 	content.add_child(_make_label("%s · stand to take" % get_kind_label(), &"Caption", 14))
-	content.add_child(_make_label(item.summary, &"", 14))
+	summary = _make_label(item.summary.replace(" s.", " s."), &"", 14)
+	summary.hide()
+	content.add_child(summary)
 	_replaces_label = _make_label("", &"Missing", 14)
 	content.add_child(_replaces_label)
 	_progress_bar = ProgressBar.new()
@@ -129,6 +127,31 @@ func _build_panel() -> void:
 	_progress_bar.custom_minimum_size = Vector2(0.0, 7.0)
 	content.add_child(_progress_bar)
 	add_child(panel)
+
+
+func place_card(layout: HudLayout, ui_scale: float, inspect: bool) -> void:
+	var at := get_global_transform_with_canvas().origin
+	panel.visible = layout.screen.grow(22).has_point(at)
+	if not panel.visible:
+		return
+	summary.visible = inspect
+	panel.reset_size()
+	panel.scale = Vector2.ONE * ui_scale
+	var extent := panel.size * ui_scale
+	var above := at - Vector2(extent.x / 2, extent.y + PANEL_GAP)
+	var below := at + Vector2(-extent.x / 2, PANEL_GAP)
+	var points: Array[Vector2] = [below, above]
+	if position.y >= 0:
+		points.reverse()
+	for side in [-1, 1]:
+		var x := at.x - extent.x - PANEL_GAP if side < 0 else at.x + PANEL_GAP
+		for dy in [-extent.y / 2, PANEL_GAP, -extent.y - PANEL_GAP]:
+			points.append(Vector2(x, at.y + dy))
+	# Crowded corners and the largest Full report may block all adjacent slots.
+	for y in range(8, int(layout.screen.end.y), 60):
+		points.append(Vector2(at.x - extent.x / 2, y))
+		points.append(Vector2(layout.screen.get_center().x - extent.x / 2, y))
+	panel.position = layout.choose(extent, points).position - at
 
 
 func _make_label(text: String, variation: StringName, font_size: int) -> Label:

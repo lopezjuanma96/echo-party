@@ -6,6 +6,7 @@ const Court := preload("res://tools/art/court.gd")
 const Heroes := preload("res://tools/art/heroes.gd")
 const Enemies := preload("res://tools/art/enemies.gd")
 const RosterIcons := preload("res://tools/art/roster_icons.gd")
+const SpellIcons := preload("res://tools/art/spell_icons.gd")
 
 
 func _initialize() -> void:
@@ -15,6 +16,10 @@ func _initialize() -> void:
 		return
 	if RosterIcons.draw() != OK:
 		push_error("Could not write roster icons")
+		quit(1)
+		return
+	if SpellIcons.draw() != OK:
+		push_error("Could not write spell icons")
 		quit(1)
 		return
 	for job: String in ["novice", "vanguard", "arcanist", "mender"]:

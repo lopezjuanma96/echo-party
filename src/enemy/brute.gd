@@ -96,6 +96,21 @@ func _chase_target() -> void:
 		velocity = to_target.normalized() * move_speed
 
 
+func get_threat() -> Dictionary:
+	if state != &"windup" or spawn_grace > 0.0:
+		return {}
+	return {
+		"kind": &"circle",
+		"id": get_instance_id(),
+		"center": global_position,
+		"radius": SLAM_RADIUS,
+		"time_left": state_time_left + get_freeze_left(),
+		"damage": SLAM_DAMAGE,
+		"interruptible": false,
+		"source_position": global_position,
+	}
+
+
 func _slam() -> void:
 	for actor_node in get_tree().get_nodes_in_group(&"friendly_actors"):
 		var actor := actor_node as Node2D
@@ -120,4 +135,5 @@ func _mcp_state() -> Dictionary:
 		"state_time_left": spawn_grace if spawn_grace > 0.0 else state_time_left,
 		"target": String(target.name) if is_instance_valid(target) else "",
 		"stable_spawn_order": stable_spawn_order,
+		"is_frozen": is_frozen(),
 	}

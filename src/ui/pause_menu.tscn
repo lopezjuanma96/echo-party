@@ -28,9 +28,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -224.0
-offset_top = -212.0
+offset_top = -296.0
 offset_right = 224.0
-offset_bottom = 212.0
+offset_bottom = 296.0
 
 [node name="Menu" type="VBoxContainer" parent="."]
 anchors_preset = 8
@@ -39,9 +39,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -184.0
-offset_top = -192.0
+offset_top = -276.0
 offset_right = 184.0
-offset_bottom = 192.0
+offset_bottom = 276.0
 theme_override_constants/separation = 16
 alignment = 1
 
@@ -52,6 +52,11 @@ theme_type_variation = &"DisplayHeading"
 text = "PAUSED"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="Run" type="Label" parent="Menu"]
+layout_mode = 2
+theme_type_variation = &"Caption"
+horizontal_alignment = 1
 
 [node name="Resume" type="Button" parent="Menu"]
 layout_mode = 2
@@ -65,6 +70,18 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 theme_type_variation = &"MenuButtonLarge"
 text = "Controls"
+
+[node name="Detail" type="Button" parent="Menu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 56)
+theme_override_font_sizes/font_size = 19
+text = "HUD detail: Compact  [F10]"
+
+[node name="Size" type="Button" parent="Menu"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 56)
+theme_override_font_sizes/font_size = 19
+text = "HUD size: Auto"
 
 [node name="Title" type="Button" parent="Menu"]
 layout_mode = 2
@@ -87,9 +104,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -184.0
-offset_top = -192.0
+offset_top = -276.0
 offset_right = 184.0
-offset_bottom = 192.0
+offset_bottom = 276.0
 theme_override_constants/separation = 22
 alignment = 1
 

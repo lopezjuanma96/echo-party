@@ -9,6 +9,7 @@ packages are inputs.
 | --- | --- | --- |
 | `court.png` | [court.gd](../../tools/art/court.gd) | 256×256 atlas of flagstones, inlays, walls, shadows, pillars, gates and exit chevrons |
 | `roster_icons.png` | [roster_icons.gd](../../tools/art/roster_icons.gd) | Echo Anchor, interrupt, area, sustain and range in 16×16 cells |
+| `spell_icons.png` | [spell_icons.gd](../../tools/art/spell_icons.gd) | Mend, Sanctuary, Guard, Shield Bash, Frost Ring and Meteor in 16×16 cells |
 | `bolt.png` | [generate.gd](../../tools/art/generate.gd) | Wand comet, two flight frames |
 | `staff_bolt.png` | [generate.gd](../../tools/art/generate.gd) | Staff prism, two flight frames |
 | `sling_stone.png` | [generate.gd](../../tools/art/generate.gd) | Sling pebble, two flight frames |

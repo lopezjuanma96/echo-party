@@ -31,14 +31,14 @@ to read, what may be edited, and what to report.
 
 | Role | T3 provider / model | Options | Responsibilities |
 | --- | --- | --- | --- |
-| Coordinator | `claudeAgent` / `claude-opus-5-5` | session default | Scoping, integration, review, validation, docs, user decisions |
+| Coordinator | `claudeAgent` / `claude-opus-5-6` | session default | Scoping, integration, review, validation, docs, user decisions |
 | Designer | `claudeAgent` / `claude-sonnet-5-5` | `effort: high` | Ideas, design specs, implementation slices, explorations |
 | Implementer | `claudeAgent` / `claude-sonnet-5-5` | `effort: high` | Dense GDScript, scenes, and headless tests |
 | Fallback implementer | `codex` / `gpt-6.1-sol` | `reasoningEffort: high` | Continuations when the implementer is rate-limited |
-| Playtester | `codex` / `gpt-6-luna` | `reasoningEffort: medium` | Godot MCP runtime checks and selective screenshots |
+| Playtester | `codex` / `gpt-6-luna` | `reasoningEffort: high` | Godot MCP runtime checks and selective screenshots |
 | Visual designer | `codex` / `gpt-6.3-astra` | `reasoningEffort: high` | Art direction, sprites, tiles, effects, HUD, and menus |
 | Interface designer | `claudeAgent` / `claude-fable-5-2` | `effort: high` | Fallback for the visual designer; HUD, menus, and character designs |
-| Footage reviewer | `codex` / `gpt-6.3-astra` | `reasoningEffort: high` | Later stage: reviews recorded play sessions (video and audio) |
+| Footage reviewer | `codex` / `gpt-6.3-astra` | `reasoningEffort: high` | Reviews recorded play sessions (video and audio) |
 
 Notes:
 
@@ -55,9 +55,11 @@ Notes:
   slice. Astra cannot use the Godot MCP from a worktree, because the bridge
   serves the editor on the main checkout. It checks its frames with the
   movie writer described below.
-- Footage review is for a later stage: the user records a play session with
-  voice and Astra reviews the video and audio. Brief it from
-  `.opencode/skills/playtest-footage-review/SKILL.md`.
+- Footage review was first used on 2026-12-28: the user recorded a narrated
+  play session and Astra reviewed it. Brief it from
+  `.opencode/skills/playtest-footage-review/SKILL.md`. Also give it a Whisper
+  transcript with timestamps and still frames, and check its claims against
+  them.
 - `claude-fable-5-2` produces high-quality interfaces, especially when it can
   read design skills, but over-elaborates on general tasks. Call it only for
   slices about interface quality, interactivity, or character design. Give it
@@ -78,6 +80,17 @@ Notes:
 - All children share the main checkout unless `isolation: worktree` is used.
   Run only one editing child at a time. Read-only design or test children may
   run alongside it if they stay out of the files being edited.
+- Several editing children can run at once if each has its own worktree. When
+  the user has not allowed commits, uncommitted work still has to travel:
+  1. Save the main checkout as a base patch. Each child applies it with
+     `git apply --index` and leaves its own work unstaged, so
+     `git diff` in its worktree is exactly its slice.
+  2. The coordinator collects each slice as a binary patch, applies it to the
+     main checkout with `git apply --3way`, resolves conflicts, and unstages.
+  3. All suites run after every merge, before the next one.
+- A test script can exit with 0 after a runtime `SCRIPT ERROR`. Search the
+  output for `SCRIPT ERROR` and `Parse Error` as well as checking the exit
+  code.
 - The playtester needs the Godot editor open with the MCP plugin listening on
   `127.0.0.1:6550`. An agent shell may lack display variables. If launching the
   editor from there, pass the user's session values, for example

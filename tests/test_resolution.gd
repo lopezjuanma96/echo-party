@@ -351,23 +351,28 @@ func _test_coverage_updates_after_moves() -> void:
 	var main := _resolution_main(&"mender", 5, [&"vanguard"], 1, [], 1, 0)
 	var screen: ResolutionScreen = main.resolution_screen
 	_expect(
+		screen.discard_button.text == "Discard Hero 2 · needs 1 Echo Anchor · 0 held [X]"
+		and screen.discard_button.disabled
+		and screen.discard_note.visible
+		and screen.discard_note.text == "Clear a Trial to earn one",
+		"with no Anchor the disabled Discard button shows cost, count and source: %s" % screen.discard_button.text
+	)
+	_expect(
 		screen.get_coverage_text() == "Roster covers: INTERRUPT ✓ Vanguard · AREA ✓ Vanguard · SUSTAIN ✗"
-		and screen.next_hero_label.text == "Your next hero should fill: SUSTAIN → Mender provides SUSTAIN",
-		"coverage names the covering jobs and the missing need: %s | %s" % [screen.get_coverage_text(), screen.next_hero_label.text]
+		and screen.missing_label.text == "Missing SUSTAIN: Mender",
+		"coverage names the covering jobs and the missing need: %s | %s" % [screen.get_coverage_text(), screen.missing_label.text]
 	)
 	screen.select_row(Roster.ZONE_CANDIDATE, 0)
 	screen.select_row(Roster.ZONE_PARTY, 0)
 	_expect(
 		screen.get_coverage_text() == "Roster covers: INTERRUPT ✗ · AREA ✗ · SUSTAIN ✓ Mender"
-		and screen.next_hero_label.text.contains("INTERRUPT")
-		and screen.next_hero_label.text.contains("AREA"),
+		and screen.missing_label.text == "Missing INTERRUPT: Vanguard · AREA: Vanguard or Arcanist",
 		"coverage updates after the Mender takes the party slot: %s" % screen.get_coverage_text()
 	)
 	_expect(
 		screen.trial_label.text.contains("Bell Court")
-		and screen.capacity_label.text.begins_with("Next unlock: Party slot 2")
-		and screen.anchors_label.text == "Echo Anchors: 0",
-		"the screen shows the next Trial, unlock hint, and Anchor count"
+		and screen.capacity_label.text.begins_with("Next unlock: Party slot 2"),
+		"the screen shows the next Trial and the unlock hint"
 	)
 	main.free()
 	paused = false
@@ -520,19 +525,18 @@ func _test_screen_layout() -> void:
 		rows_ok = rows_ok and screen.row_buttons[index].visible and rect.position.y >= previous_end and panel_rect.encloses(rect)
 		previous_end = rect.end.y
 	_expect(rows_ok, "the five rows stack without overlap inside the panel")
-	var info_ok := true
-	previous_end = -1.0
-	for label: Label in [screen.trial_label, screen.coverage_label, screen.next_hero_label, screen.anchors_label, screen.capacity_label]:
-		var rect := label.get_global_rect()
-		info_ok = info_ok and rect.position.y >= previous_end and panel_rect.encloses(rect)
-		previous_end = rect.end.y
-	_expect(info_ok, "the info column labels stack without overlap inside the panel")
-	var rows_right := screen.row_buttons[0].get_global_rect().end.x
+	var first_row_top := screen.row_buttons[0].get_global_rect().position.y
+	var strip_ok := true
+	for control: Control in [screen.trial_label, screen.needs_box, screen.details_button, screen.missing_label, screen.capacity_label]:
+		var rect := control.get_global_rect()
+		strip_ok = strip_ok and rect.end.y <= first_row_top and panel_rect.encloses(rect)
+	_expect(strip_ok, "the Trial strip and the missing line sit above the rows inside the panel")
 	_expect(
-		screen.trial_label.get_global_rect().position.x >= rows_right,
-		"the info column sits to the right of the rows"
+		screen.trial_label.get_global_rect().end.x <= screen.needs_box.get_global_rect().position.x
+		and screen.needs_box.get_global_rect().end.x <= screen.details_button.get_global_rect().position.x,
+		"the Trial name, need chips and Details toggle sit side by side without overlap"
 	)
-	var buttons := [screen.discard_button, screen.confirm_button, screen.cancel_button, screen.start_button]
+	var buttons := [screen.title_button, screen.discard_button, screen.confirm_button, screen.cancel_button, screen.start_button]
 	var buttons_ok := true
 	var previous_right := -1.0
 	for button: Button in buttons:
@@ -556,6 +560,15 @@ func _test_screen_layout() -> void:
 		viewport_rect.encloses(panel_rect) and screen.confirm_button.visible and panel_rect.encloses(screen.confirm_button.get_global_rect()),
 		"the panel still fits with a pending loss and the Confirm button: %s" % panel_rect
 	)
+	screen.toggle_details()
+	await process_frame
+	await process_frame
+	panel_rect = screen.panel.get_global_rect()
+	_expect(
+		viewport_rect.encloses(panel_rect) and screen.details_label.visible
+		and panel_rect.encloses(screen.details_label.get_global_rect()),
+		"the panel still fits with the provider details open: %s" % panel_rect
+	)
 	current_scene = null
 	main.free()
 	paused = false
@@ -578,6 +591,8 @@ func _resolution_main(
 		fallen_job, fallen_level, party_jobs, party_levels, memorial_jobs, memorial_slot_count, anchor_count, 5
 	)
 	_expect(applied, "resolution scenario builds")
+	# The opening input guard has its own tests; the rest drive the screen at once.
+	main.resolution_screen.end_input_guard()
 	return main
 
 

@@ -23,6 +23,9 @@ var hero: HeroActor
 var director: EncounterDirector
 ## Population the open arena keeps alive; every other room spawns its own.
 var arena_population := 0
+## Echoes that walked into this room. Each one brings that wave's next
+## `per_echo` reinforcements, so an early room is not over before the hero acts.
+var echo_count := 0
 
 var room_id := &""
 ## Position in the run: a tier index, `sequence.size()` past the last tier, or
@@ -140,16 +143,28 @@ func _spawn_due_waves() -> void:
 
 func _spawn_wave(wave: Dictionary) -> void:
 	for spawn: Dictionary in wave["spawns"]:
-		for member in int(spawn.get("count", 1)):
-			var spawn_position: Vector2 = spawn["position"]
-			if member > 0:
-				var angle := random.randf_range(0.0, TAU)
-				var distance := sqrt(random.randf()) * PACK_JITTER_RADIUS
-				spawn_position += Vector2.RIGHT.rotated(angle) * distance
-			var enemy := spawner.spawn_authored(
-				spawn["enemy_id"], spawn_position, random.randi(), ENEMY_SPAWN_GRACE
-			)
-			slide_around_pillars(enemy)
+		_spawn_group(spawn)
+	for reinforcements: Array in (wave.get("per_echo", []) as Array).slice(0, echo_count):
+		for spawn: Dictionary in reinforcements:
+			for enemy in _spawn_group(spawn):
+				# The rooms' XP totals must not depend on the party.
+				enemy.experience_reward = 0
+
+
+func _spawn_group(spawn: Dictionary) -> Array[EnemyActor]:
+	var group: Array[EnemyActor] = []
+	for member in int(spawn.get("count", 1)):
+		var spawn_position: Vector2 = spawn["position"]
+		if member > 0:
+			var angle := random.randf_range(0.0, TAU)
+			var distance := sqrt(random.randf()) * PACK_JITTER_RADIUS
+			spawn_position += Vector2.RIGHT.rotated(angle) * distance
+		var enemy := spawner.spawn_authored(
+			spawn["enemy_id"], spawn_position, random.randi(), ENEMY_SPAWN_GRACE
+		)
+		slide_around_pillars(enemy)
+		group.append(enemy)
+	return group
 
 
 ## Godot's default motion mode stops a body that meets a face within 15 degrees

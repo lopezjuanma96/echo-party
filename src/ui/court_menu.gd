@@ -62,8 +62,10 @@ func _build_guide() -> void:
 	var left := _column()
 	_section(left, "Combat", [
 		["WASD / Arrows", "Move"], ["Space", "Dodge roll"],
-		["Mouse", "Aim"], ["Left click", "Basic attack"],
-		["1 / 2", "Select weapon slot"], ["E", "Job ability (Mend)"],
+		["Mouse", "Aim"], ["Left click", "Attack, first weapon"],
+		["Right click", "Attack, second weapon"],
+		["1 – 4", "Spells: hold to aim, release to cast"],
+		["Right click / Esc", "While aiming: cancel"],
 		["F / LB", "Use held item"],
 		["Esc / Start", "Pause or resume"],
 	])
@@ -73,8 +75,9 @@ func _build_guide() -> void:
 	])
 	var right := _column()
 	_section(right, "Echo commands", [
-		["Wheel", "Cycle All / Echo 1 / Echo 2"], ["Right click", "Focus nearby enemy"],
+		["Wheel", "Cycle All / Echo 1 / Echo 2"], ["Middle click", "Focus nearby enemy"],
 		["R", "Regroup and clear orders"], ["Q", "Toggle hold / follow"],
+		["E", "Cycle follow / press / keep back"],
 	])
 	_section(right, "Roster", [
 		["1 – 5", "Select a row"], ["Backspace / Esc", "Cancel selection"],

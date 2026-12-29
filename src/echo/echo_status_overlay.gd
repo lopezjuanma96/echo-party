@@ -12,10 +12,12 @@ const INTENT_STYLES := {
 	&"follow": {"glyph": &"dots", "color": Color("4d8bff")},
 	&"regroup": {"glyph": &"ring_dot", "color": Color("4d8bff")},
 	&"heal": {"glyph": &"plus", "color": Color("5bd98a")},
+	&"cast": {"glyph": &"burst", "color": Color("4ce2dc")},
 	&"interrupt": {"glyph": &"zigzag", "color": Color("ffd23f")},
+	&"evade": {"glyph": &"diamond", "color": Color("ff6ad5")},
 }
 ## Intents that draw a line from the echo to its target.
-const LINE_INTENTS: Array[StringName] = [&"attack", &"approach", &"retreat", &"interrupt", &"heal"]
+const LINE_INTENTS: Array[StringName] = [&"attack", &"approach", &"retreat", &"interrupt", &"heal", &"cast"]
 const BAR_WIDTH := 48.0
 const HEALTH_BAR_Y := 30.0
 const HEALTH_BAR_HEIGHT := 6.0
@@ -24,6 +26,7 @@ const COOLDOWN_BAR_HEIGHT := 3.0
 const GLYPH_CENTER := Vector2(-35.0, 34.0)
 const PIP_CENTER := Vector2(36.0, 34.0)
 const PIP_RADIUS := 5.0
+const PIP_SPACING := 13.0
 const BACKING_COLOR := Color(0.04, 0.06, 0.1, 0.85)
 const TRACK_COLOR := Color(0.2, 0.23, 0.29, 1.0)
 const COOLDOWN_COLOR := Color("f4a259")
@@ -31,10 +34,41 @@ const COOLDOWN_READY_COLOR := Color(0.72, 0.78, 0.88, 1.0)
 const LINE_WIDTH := 2.0
 
 var echo: EchoActor
+var addressed := true
+var full := true
+var badge_rect := Rect2()
+var track_rect := Rect2()
+var _badge_at := Vector2.ZERO
+var _track_offset := Vector2.ZERO
+
+
+func place(layout: HudLayout, detailed: bool, recipient: int) -> void:
+	# Suppress the standalone label even when actor physics is frozen.
+	echo.get_node("EchoLabel").hide()
+	full = detailed
+	addressed = recipient in [PartyCommander.ADDRESS_ALL, echo.slot_index]
+	var at := echo.get_global_transform_with_canvas().origin
+	var extent := Vector2((78 if full else 24) + (24 if echo.is_holding_position else 0), 24)
+	var above := at - Vector2(extent.x / 2, 55)
+	badge_rect = layout.choose(extent, [above, above - Vector2(0, 31),
+		above + Vector2(0, 105), above - Vector2(0, 62), above + Vector2(0, 136)])
+	_badge_at = badge_rect.position - at
+	var below := at + Vector2(-44, 27)
+	track_rect = layout.choose(Vector2(88, 18), [below, below + Vector2(0, 22),
+		below + Vector2(0, 44), below - Vector2(0, 106), below + Vector2(0, 66)])
+	_track_offset = track_rect.position - at - Vector2(-44, 26)
+
+
+static func draw_number(canvas: CanvasItem, box: Rect2, value: String, active: bool, enabled := true) -> void:
+	canvas.draw_rect(box.grow(1), Color("101126"))
+	canvas.draw_rect(box, Color("fffefa") if active else Color("174964") if enabled else Color("343451"))
+	var color := Color("101126") if active else Color("c0ffef") if enabled else Color("adc7dc")
+	canvas.draw_string(ThemeDB.fallback_font, box.position + Vector2(0, 18), value,
+		HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 16, color)
 
 
 func _ready() -> void:
-	z_index = 2
+	z_index = 4
 	echo = get_parent() as EchoActor
 
 
@@ -45,7 +79,21 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if echo == null:
 		return
-	_draw_intent_line()
+	if full:
+		_draw_intent_line()
+	if badge_rect.has_area():
+		draw_rect(Rect2(_badge_at, badge_rect.size), BACKING_COLOR)
+		draw_number(self, Rect2(_badge_at, Vector2(24, 24)), str(echo.slot_index + 1), addressed)
+		if echo.is_holding_position:
+			for x in [30, 38]:
+				draw_rect(Rect2(_badge_at + Vector2(x, 5), Vector2(4, 14)), Color("ffe376"))
+		if full:
+			var level := "Lv %d" % echo.progression.level
+			if not echo.get_pending_extension_levels().is_empty():
+				level += "*"
+			draw_string(ThemeDB.fallback_font, _badge_at + Vector2(53 if echo.is_holding_position else 29, 17), level,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("c0ffef"))
+	draw_set_transform(_track_offset)
 	_draw_health_bar()
 	_draw_cooldown_bar()
 	_draw_ability_pip()
@@ -80,25 +128,33 @@ func _draw_cooldown_bar() -> void:
 	_draw_bar(COOLDOWN_BAR_Y, COOLDOWN_BAR_HEIGHT, 1.0 - remaining, color)
 
 
+## One pip per known spell, the first nearest the centre, each charging in its colour.
 func _draw_ability_pip() -> void:
-	var ability := AbilityCatalog.get_ability(echo.ability_id)
-	if ability == null:
-		return
-	var charge := 1.0 - echo.get_ability_cooldown_fraction()
-	draw_circle(PIP_CENTER, PIP_RADIUS + 1.0, BACKING_COLOR)
+	var index := 0
+	for spell_id in echo.get_spell_slots():
+		var spell := SpellCatalog.get_spell(spell_id)
+		if spell == null:
+			continue
+		_draw_spell_pip(PIP_CENTER + Vector2(PIP_SPACING * index, 0.0), spell)
+		index += 1
+
+
+func _draw_spell_pip(center: Vector2, spell: SpellDefinition) -> void:
+	var charge := 1.0 - echo.get_spell_cooldown_fraction(spell.id)
+	draw_circle(center, PIP_RADIUS + 1.0, BACKING_COLOR)
 	if charge >= 1.0:
-		draw_circle(PIP_CENTER, PIP_RADIUS, ability.color)
-		draw_arc(PIP_CENTER, PIP_RADIUS, 0.0, TAU, 20, Color.WHITE, 1.0)
+		draw_circle(center, PIP_RADIUS, spell.color)
+		draw_arc(center, PIP_RADIUS, 0.0, TAU, 20, Color("c0ffef"), 1.0)
 		return
-	draw_circle(PIP_CENTER, PIP_RADIUS, TRACK_COLOR)
+	draw_circle(center, PIP_RADIUS, TRACK_COLOR)
 	if charge > 0.02:
-		var points := PackedVector2Array([PIP_CENTER])
+		var points := PackedVector2Array([center])
 		var steps := maxi(int(ceil(charge * 24.0)), 2)
 		for step in range(steps + 1):
 			var angle := -PI / 2.0 + TAU * charge * float(step) / float(steps)
-			points.append(PIP_CENTER + Vector2.from_angle(angle) * PIP_RADIUS)
-		draw_colored_polygon(points, ability.color)
-	draw_arc(PIP_CENTER, PIP_RADIUS, 0.0, TAU, 20, ability.color, 1.0)
+			points.append(center + Vector2.from_angle(angle) * PIP_RADIUS)
+		draw_colored_polygon(points, spell.color)
+	draw_arc(center, PIP_RADIUS, 0.0, TAU, 20, spell.color, 1.0)
 
 
 func _draw_intent_line() -> void:
@@ -159,6 +215,17 @@ static func draw_glyph(canvas: CanvasItem, center: Vector2, intent: StringName, 
 		&"plus":
 			canvas.draw_line(center + Vector2(-4, 0), center + Vector2(4, 0), color, 2.0)
 			canvas.draw_line(center + Vector2(0, -4), center + Vector2(0, 4), color, 2.0)
+		&"burst":
+			for index in 4:
+				var axis := Vector2.from_angle(index * TAU / 4.0 + PI / 4.0)
+				canvas.draw_line(center + axis * 1.5, center + axis * 5.5, color, 2.0)
+			canvas.draw_circle(center, 1.5, color)
+		&"diamond":
+			var diamond := PackedVector2Array([
+				center + Vector2(0, -5), center + Vector2(5, 0), center + Vector2(0, 5),
+				center + Vector2(-5, 0), center + Vector2(0, -5),
+			])
+			canvas.draw_polyline(diamond, color, 2.0)
 		&"zigzag":
 			var zigzag := PackedVector2Array([
 				center + Vector2(-5, 3), center + Vector2(-2, -3), center + Vector2(1, 3),

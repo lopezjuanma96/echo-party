@@ -75,7 +75,7 @@ func _test_death_resolve_relaunch_and_hero_counter() -> void:
 		and main.document.pending_anchors == 1
 		and main.encounter_director.encounter_id == &"slinger_gallery"
 		and main.trial_title.text == "TRIAL · Slinger Gallery · Lv 5"
-		and main.resolution_screen.trial_label.text == "Next Trial: Slinger Gallery\nNeeds: INTERRUPT · AREA · RANGE",
+		and main.resolution_screen.trial_label.text == "Next Trial: Slinger Gallery",
 		"death saves the next counter and a pending candidate with its Anchor"
 	)
 	var saved := _load_document(path)
@@ -120,7 +120,7 @@ func _test_death_resolve_relaunch_and_hero_counter() -> void:
 		and main.roster.candidate.runtime_id == "hero-2"
 		and main.run_number == 3
 		and main.encounter_director.encounter_id == &"bell_court"
-		and main.resolution_screen.trial_label.text == "Next Trial: Bell Court\nNeeds: INTERRUPT · AREA · SUSTAIN",
+		and main.resolution_screen.trial_label.text == "Next Trial: Bell Court",
 		"the next fallen hero uses the persisted counter instead of reusing hero-1"
 	)
 	_expect(main.resolve_default(), "the second candidate resolves into the empty memorial")

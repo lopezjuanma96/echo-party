@@ -20,7 +20,9 @@ Pre-production. The current combat prototype includes:
 - run-only loot: stand on a pickup to take one of three charms (interrupt, echo healing, or splash) or one of two single-use items (a party heal or an area interrupt, used with `F`), offered after the combat rooms;
 - Drifter, Skitter, Slinger, Brute, and Hexcaller enemies, mixed by hero level in the arena;
 - a player-controlled Novice that advances to Vanguard, Arcanist, or Mender at level 3;
-- seven weapon-defined basic attacks, job-exclusive loadouts, and the Mend ability;
+- two weapons per job, one on each mouse button, and spells on `1`-`4`: Mend and Sanctuary (Mender), Guard and Shield Bash (Vanguard), Frost Ring and Meteor (Arcanist);
+- echoes that step out of telegraphed attacks and darts, cast their own spells, and follow one of four strategies;
+- healing and freezing drops from killed enemies, and extra enemies in the early rooms for each echo you bring;
 - renewable, deterministically seeded enemies and ordered level-up choices;
 - two rotating Trials, met at level 5 in the fourth room: Bell Court (interrupt/area/sustain) and Slinger Gallery (interrupt/area/range), with a Trial panel, job annotations, and after-action reports;
 - up to two inspectable tactical echoes with slot-based commands, HUD rows, and shared XP;
@@ -55,24 +57,34 @@ godot --path .
 Run the focused domain, progression, party, combat, feedback, and encounter checks with:
 
 ```sh
+godot --headless --path . --script res://tests/test_arena_pressure.gd
+godot --headless --path . --script res://tests/test_armour.gd
+godot --headless --path . --script res://tests/test_attacks.gd
+godot --headless --path . --script res://tests/test_casters.gd
+godot --headless --path . --script res://tests/test_echo.gd
+godot --headless --path . --script res://tests/test_echo_spells.gd
+godot --headless --path . --script res://tests/test_echo_strategies.gd
+godot --headless --path . --script res://tests/test_echo_tactics.gd
+godot --headless --path . --script res://tests/test_encounter.gd
+godot --headless --path . --script res://tests/test_enemies.gd
+godot --headless --path . --script res://tests/test_extension.gd
+godot --headless --path . --script res://tests/test_feedback.gd
+godot --headless --path . --script res://tests/test_field_drops.gd
+godot --headless --path . --script res://tests/test_hero_progression.gd
+godot --headless --path . --script res://tests/test_hud.gd
+godot --headless --path . --script res://tests/test_level_up.gd
+godot --headless --path . --script res://tests/test_loot.gd
+godot --headless --path . --script res://tests/test_mender.gd
+godot --headless --path . --script res://tests/test_party.gd
+godot --headless --path . --script res://tests/test_pause_menu.gd
+godot --headless --path . --script res://tests/test_persistence_flow.gd
+godot --headless --path . --script res://tests/test_resolution.gd
+godot --headless --path . --script res://tests/test_resolution_exit.gd
+godot --headless --path . --script res://tests/test_rooms.gd
 godot --headless --path . --script res://tests/test_roster.gd
 godot --headless --path . --script res://tests/test_save.gd
-godot --headless --path . --script res://tests/test_hero_progression.gd
-godot --headless --path . --script res://tests/test_echo.gd
-godot --headless --path . --script res://tests/test_party.gd
-godot --headless --path . --script res://tests/test_extension.gd
-godot --headless --path . --script res://tests/test_resolution.gd
-godot --headless --path . --script res://tests/test_persistence_flow.gd
-godot --headless --path . --script res://tests/test_mender.gd
-godot --headless --path . --script res://tests/test_enemies.gd
-godot --headless --path . --script res://tests/test_casters.gd
-godot --headless --path . --script res://tests/test_feedback.gd
-godot --headless --path . --script res://tests/test_encounter.gd
-godot --headless --path . --script res://tests/test_rooms.gd
-godot --headless --path . --script res://tests/test_pause_menu.gd
-godot --headless --path . --script res://tests/test_loot.gd
-godot --headless --path . --script res://tests/test_level_up.gd
-godot --headless --path . --script res://tests/test_arena_pressure.gd
+godot --headless --path . --script res://tests/test_spells.gd
+godot --headless --path . --script res://tests/test_undo.gd
 ```
 
 Scenario scenes under `tests/scenarios/` start a chosen party at a chosen level
@@ -81,7 +93,7 @@ The `vanguard_mender_arcanist_5` scenes exercise two echoes, with and without
 the Bell Court; `vanguard_mender_vanguard_5_hurt` exercises healing with two
 echoes. Every `*_5_court.tscn` scene starts the Bell Court at level 5 through
 its 3-second warning. `vanguard_mender_arcanist_5_focus2` sets the command
-address to Echo 2 and focuses a Brute through the right-click path, so a
+address to Echo 2 and focuses a Brute through the focus-command path, so a
 tester without a mouse can read the result from `_mcp_state`. The
 `resolution_*` scenes open the roster screen directly: `resolution_room` (a
 free memorial slot), `resolution_full_anchor` (everything full, one Anchor),
@@ -107,6 +119,14 @@ level-3 Vanguard in those rooms, `room_skitter_pens` and `room_brute_yard`
 start one with an Arcanist and a Mender echo, and `room_trial_hall_entry` starts a level-5
 Vanguard and Mender echo arriving at the Trial. Other scenarios that set up a
 party start in the open arena; the `persist_*` ones boot a normal run.
+
+`input_tour.tscn` plays the real game with injected mouse buttons and keys (attacks,
+spell aiming and cancelling, echo commands, sheets, HUD), prints each check and
+exits with the number that failed. It needs a display and can record itself:
+
+```sh
+godot --path . --fixed-fps 60 --write-movie /tmp/tour.avi res://tests/scenarios/input_tour.tscn -- --job=mender
+```
 
 Play whole runs, from the Gate Yard to the end of the Trial, with the run
 matrix. It exits 1 if a solo job does not reach the Trial Hall or a combat room
@@ -177,22 +197,25 @@ Mid-run positions, health and level are not saved. A save from before the XP cur
 - Move: `WASD` or arrow keys
 - Dodge roll: `Space`
 - Aim: mouse pointer
-- Basic attack: left mouse button
-- Job ability (Mend): `E` (listed in the controls panel)
+- Attack with the first weapon: left mouse button (hold to repeat)
+- Attack with the second weapon: right mouse button (hold to repeat)
+- Spells: `1` to `4`. The first opens with the job at level 3, the second at level 6; slots 3 and 4 are empty for now. Hold to see the range and area, release to cast at the cursor, tap to cast at once. Right click or `Esc` cancels while aiming. Spells around yourself cast on press
 - Use the held item: `F` or controller left shoulder button (`LB`)
-- Select available weapon slot: `1` / `2`
 - Cycle command address `All → Echo 1 → Echo 2 → All`: mouse wheel
-- Focus an enemy for addressed echoes: right mouse button near that enemy
-- Regroup addressed echoes and clear focus/hold: `R`
+- Focus an enemy for addressed echoes: middle mouse button near that enemy
+- Cycle the addressed echoes' strategy, follow → press → keep back: `E`
+- Regroup addressed echoes and clear focus: `R`
 - Toggle addressed hold-position/follow stance: `Q`; on `All`, hold everyone unless everyone is already holding
+- Switch between the compact and full HUD: `F10` (HUD detail and size are also in the pause menu)
 
 The command address returns to `All` after every command and when the addressed
 echo falls.
 
 - Press `C` or `RB` at any time during play to open the party's character sheets (stats, equipment, job) and pause play, with or without level-ups waiting. Close with the same button, `Esc`, Start, `B` or **Close**. They stay open after the last choice until you close them.
 - Move between sheets and options with arrows or the D-pad. Click a `+` or job, press Enter or A, or use `1` / `2` / `3` on the focused sheet. Each choice takes effect immediately.
+- Take back a choice made since the sheets opened: `Z`, controller `X`, or **Undo** on that sheet. Closing the sheets makes it final.
 - With more than two echoes, page using the on-screen arrows, Page Up / Page Down, the D-pad across the page edge or `LB` to cycle. The hero stays pinned.
-- Roster screen (modal, only while it is open): `1`-`5` pick a row, `Backspace` or `Esc` cancels a selection, `X` discards the fallen hero with an Echo Anchor, `Enter` confirms a pending loss or discard (otherwise starts the run), plus a mouse button for each action
+- Roster screen (modal, only while it is open): `1`-`5` pick a row, `Backspace` or `Esc` cancels a selection (`Esc` with nothing selected returns to the title), `T` returns to the title with the decision saved, `D` shows details, `X` discards the fallen hero with an Echo Anchor, `Enter` confirms a pending loss or discard (otherwise starts the run), plus a mouse button for each action
 
 **Pause menu.** Resume returns to play. Controls opens the same guide as the
 title menu. Esc or controller B backs out of the guide or a quit confirmation.
@@ -205,7 +228,8 @@ The controls use named Godot input actions so they can be exposed through a
 keybinding menu later.
 
 **Rooms.** A run goes through four rooms, picked by the hero number. In each
-combat room the next wave arrives only when the last is dead:
+combat room the next wave arrives only when the last is dead. Each living echo
+adds a few enemies to every wave, worth no XP:
 
 1. Gate Yard: two waves of two Drifters (leaves you at 200 XP, level 3).
 2. Slinger Walk (a Slinger, then a Skitter pack) or Skitter Pens (the reverse)
@@ -218,8 +242,8 @@ Rooms 2 and 3 have solid pillars that stop movement, bolts, and darts.
 
 Clearing a room raises the barred gate on the east wall. Look for `Exit east ▶`
 on the run line and gold chevrons at the screen edge. Walk into the lit
-doorway to move on. Echoes arrive with you and drop their focus and hold
-orders. Cooldowns and health carry over, and arriving heals the
+doorway to move on. Echoes arrive with you, drop their focus and keep their
+strategy. Cooldowns and health carry over, and arriving heals the
 party by 25% of maximum health in rooms 2 and 3 and fully in the Trial Hall.
 The Trial Hall's door leads to the open arena (`Beyond the Trial`), where the
 run continues until you die.

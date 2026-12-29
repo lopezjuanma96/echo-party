@@ -909,6 +909,7 @@ func _test_modal_annotations() -> void:
 func _test_trial_hud_and_report() -> void:
 	var main := MainScene.instantiate()
 	root.add_child(main)
+	main.hud.toggle_detail()
 	main._update_trial_hud()
 	_expect(
 		main.trial_panel.visible
@@ -920,6 +921,7 @@ func _test_trial_hud_and_report() -> void:
 		"run 1 with no echo shows every need uncovered from run start"
 	)
 	main.apply_scenario(&"vanguard", &"mender", 5, &"")
+	main._enter_first_room(&"gate_yard")
 	main._update_trial_hud()
 	_expect(
 		main._trial_chip_labels[0].text == "✓ INTERRUPT\nVanguard"
@@ -1063,6 +1065,7 @@ func _test_scenario_hook_and_main_trigger() -> void:
 	root.add_child(main)
 	director = main.encounter_director
 	main._enter_first_room(&"trial_hall")
+	main.hud.toggle_detail()
 	main.progression = HeroProgression.new()
 	main.progression.grant_experience(400)
 	main._update_encounter(0.0)

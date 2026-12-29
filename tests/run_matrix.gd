@@ -9,6 +9,10 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --no-evade
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/run_matrix.gd -- --loot=seeded
 ##
+## `--strategy=<follow|press|keep_back|hold>` sets every echo's strategy before the
+## run (the default is follow, as in the game). `--spells` lets the hero bot also use
+## its slot-1 spell (Guard, Frost Ring); Mend is always used.
+##
 ## `--loot=none` (the default) takes nothing. `--loot=seeded` walks to the first
 ## offered pickup of each room and takes it. `--loot=<item id>` gives that item
 ## when room 1 clears. Both add the Trial's casts landed/broken and healing done,
@@ -50,6 +54,7 @@ const CLEARED_ROOM_SECONDS := 30.0
 
 var _evade := true
 var _loot := LOOT_NONE
+var _strategy := &""
 
 
 class RunBot:
@@ -82,8 +87,8 @@ class RunBot:
 
 	func _leave_room() -> void:
 		player.velocity = Vector2.ZERO
-		if player.can_use_ability() and player.get_ability_target(CourtMatrix.MEND_THRESHOLD) != null:
-			player.use_ability()
+		if player.can_cast_spell(&"mend") and player.get_wounded_friend(CourtMatrix.MEND_THRESHOLD, 240.0) != null:
+			player.cast_spell(&"mend")
 		var pickups := player.get_tree().get_nodes_in_group(&"loot")
 		if take_pickups and not pickups.is_empty():
 			# Stand on the first offered pickup until it is taken.
@@ -206,13 +211,20 @@ func _run_matrix() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--loot="):
 			_loot = StringName(arg.trim_prefix("--loot="))
+		elif arg.begins_with("--strategy="):
+			_strategy = StringName(arg.trim_prefix("--strategy="))
+	if _strategy != &"" and not (_strategy == EchoActor.STRATEGY_HOLD or EchoActor.STRATEGY_CYCLE.has(_strategy)):
+		printerr("--strategy requires follow, press, keep_back, or hold")
+		quit(2)
+		return
 	if _loot != LOOT_NONE and _loot != LOOT_SEEDED and ItemCatalog.get_item(_loot) == null:
 		printerr("--loot requires none, seeded, or an item ID")
 		quit(2)
 		return
-	print("Run matrix (deterministic player bot, %s%s)" % [
+	print("Run matrix (deterministic player bot, %s%s%s)" % [
 		"walks out of slams and circles" if _evade else "never avoids a telegraph",
 		"" if _loot == LOOT_NONE else ", loot %s" % _loot,
+		"" if _strategy == &"" else ", echo strategy %s" % _strategy,
 	])
 	print("Combat cells: room, clear time, hero HP at entry>at clear, echo HP at clear.")
 	var header := ["party (hero+echoes)", "no.", "room 1", "room 2", "room 3", "Trial", "fight"]
@@ -257,6 +269,10 @@ func _play(party: Array, hero_number: int) -> Dictionary:
 		main.run_number = hero_number - 1
 		main._start_next_run()
 
+	if _strategy != &"":
+		for echo_value: Variant in main.get("echoes"):
+			if is_instance_valid(echo_value):
+				(echo_value as EchoActor).set_strategy(_strategy)
 	var runner: RoomRunner = main.room_runner
 	var director: EncounterDirector = main.encounter_director
 	var player := main.get_node("Player") as HeroActor
@@ -264,6 +280,7 @@ func _play(party: Array, hero_number: int) -> Dictionary:
 	var bot := RunBot.new(player, main)
 	bot.runner = runner
 	bot.evade = _evade
+	bot.use_spells = OS.get_cmdline_user_args().has("--spells")
 	bot.take_pickups = _loot == LOOT_SEEDED
 	var trial_charm_fires: Array[StringName] = []
 	var item_uses: Array[String] = []

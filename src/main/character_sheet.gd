@@ -4,6 +4,7 @@ extends Control
 
 signal chosen(option: int, slot: int, level: int)
 signal selected(sheet: CharacterSheet)
+signal undo_requested(slot: int)
 
 const WIDTH := 376
 const HEIGHT := 544
@@ -13,14 +14,18 @@ const STEEL := Color("adc7dc")
 const INK := Color("101126")
 const IVORY := Color("fff4d6")
 const JOB_KITS := {
-	&"vanguard": "Sword and Lance · Interrupt",
-	&"arcanist": "Wand and Staff · Splash",
+	&"vanguard": "Sword and Lance · Guard",
+	&"arcanist": "Wand and Staff · Frost Ring",
 	&"mender": "Mace and Sling · Mend",
 }
 const BONUSES := {
 	&"might": "+%d attack damage" % HeroProgression.MIGHT_ATTACK_BONUS,
 	&"vitality": "+%d current and max HP" % HeroProgression.VITALITY_HEALTH_BONUS,
 }
+const ATTRIBUTES_TOP := 314
+const ROW_TOP := 348
+const ROW_STRIDE := 72
+const ROW_HEIGHT := 64
 
 var slot: int
 var level := 0
@@ -28,6 +33,11 @@ var advancing := false
 ## False when nothing is pending here, or the room rule holds the choices back.
 var choosable := false
 var title: String
+## "PLAYER" or "ECHO 2", and how many levels wait here.
+var owner_name := ""
+var pending_count := 0
+## True when this visit made a choice here that can still be taken back.
+var can_undo := false
 var buttons: Array[Button] = []
 var _accent: Color
 var _active := false
@@ -36,13 +46,17 @@ var _keys: Array[Label] = []
 
 func present(
 	actor: HeroActor, build: HeroProgression, display_name: String,
-	index: int, pending: Array[int], needs: Array[StringName], can_choose := true
+	index: int, pending: Array[int], needs: Array[StringName], can_choose := true,
+	undoable := false
 ) -> void:
 	size = Vector2(WIDTH, HEIGHT)
 	slot = index
 	var echo := actor as EchoActor
 	_accent = GOLD if slot < 0 else GLASS
 	var role := "PLAYER" if slot < 0 else "ECHO %d" % (slot + 1)
+	owner_name = role.capitalize()
+	pending_count = pending.size()
+	can_undo = undoable
 	var job := JobCatalog.get_display_name(build.get_job_id())
 	level = pending[0] if not pending.is_empty() else 0
 	advancing = slot < 0 and level == HeroProgression.ADVANCEMENT_LEVEL
@@ -59,6 +73,16 @@ func present(
 	_label(Rect2(20, 10, 166, 30), role, 19, _accent)
 	var badge := "%d PENDING" % pending.size() if level > 0 else "UP TO DATE"
 	_label(Rect2(226, 12, 132, 28), badge, 15, INK if level > 0 else STEEL, HORIZONTAL_ALIGNMENT_CENTER)
+	if can_undo:
+		var undo := Button.new()
+		undo.text = "Undo  [Z / X]"
+		undo.add_theme_font_size_override(&"font_size", 14)
+		undo.focus_mode = FOCUS_NONE
+		undo.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		undo.accessibility_name = "Undo the last choice for %s" % title
+		undo.tooltip_text = "Take back the last choice made here, until the sheets close"
+		undo.pressed.connect(undo_requested.emit.bind(slot))
+		_place(undo, Rect2(112, 10, 108, 32))
 	_icon(build.get_job_id(), 16, 49, 96, echo != null)
 	_label(Rect2(124, 48, 234, 32), display_name, 24)
 	_label(Rect2(124, 81, 234, 24), "%s  ·  Lv %d" % [job, build.level], 18, _accent)
@@ -87,17 +111,18 @@ func present(
 		_loot(18, "Charm", actor.run_loadout.charm_id)
 		_loot(192, "Item", actor.run_loadout.item_id)
 
-	_icon(&"vitality", 20, 264, 32)
-	_label(Rect2(60, 262, 132, 36), "%d/%d HP" % [ceili(actor.health), actor.max_health], 17)
-	_icon(&"might", 194, 264, 32)
-	_label(Rect2(234, 262, 126, 36), "%d base ATK" % actor.attack_damage, 17)
+	_icon(&"vitality", 20, 260, 32)
+	_label(Rect2(60, 258, 132, 36), "%d/%d HP" % [ceili(actor.health), actor.max_health], 17)
+	_icon(&"might", 194, 260, 32)
+	_label(Rect2(234, 258, 126, 36), "%d base ATK" % actor.attack_damage, 17)
 	if advancing:
 		_jobs(needs)
 	else:
-		_label(Rect2(20, 305, 200, 30), "Attributes", 20, _accent)
+		_label(Rect2(20, 290, 336, 20), get_kit_line(build.get_job_id(), build.level), 15, _accent)
+		_label(Rect2(20, ATTRIBUTES_TOP + 2, 200, 28), "Attributes", 19, _accent)
 		if level > 0:
 			var verb := "Extend" if echo else "Choose"
-			_label(Rect2(211, 306, 145, 28), "%s Lv %d" % [verb, level], 16, STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
+			_label(Rect2(211, ATTRIBUTES_TOP + 3, 145, 26), "%s Lv %d" % [verb, level], 16, STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
 		_attributes(build)
 
 
@@ -109,32 +134,27 @@ func _loot(x: int, kind: String, id: StringName) -> void:
 
 func _attributes(build: HeroProgression) -> void:
 	var ids := HeroProgression.ATTRIBUTE_IDS
-	var stride := mini(76, floori(198.0 / ids.size()))
 	for i in ids.size():
 		var id := ids[i]
-		var y := 342 + i * stride
-		var tall := stride >= 54
-		var h := stride - (8 if tall else 2)
+		var y := ROW_TOP + i * ROW_STRIDE
 		var attribute := String(id).capitalize()
-		var amount := build.get_attribute_points(id)
-		_label(Rect2(28, y + 3 if tall else y, 164, 30 if tall else h), attribute, 19 if tall else 16)
-		if tall:
-			_label(Rect2(28, y + 31, 246, 28), BONUSES.get(id, ""), 16, STEEL)
-		_label(Rect2(186, y, 44, 36 if tall else h), str(amount), 21 if tall else 16, _accent, HORIZONTAL_ALIGNMENT_RIGHT)
-		_keys.append(_label(Rect2(248, y, 40, h), "[%d]" % (i + 1), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
-		var button_height := mini(50, h)
-		var plus := _option(Rect2(294, y + floorf((h - button_height) * 0.5), 60, button_height), "+", 26 if tall else 13)
+		_label(Rect2(28, y + 3, 150, 28), attribute, 19)
+		_label(Rect2(28, y + 31, 228, 26), BONUSES.get(id, ""), 16, STEEL)
+		_label(Rect2(184, y + 3, 60, 28), str(build.get_attribute_points(id)), 20, _accent, HORIZONTAL_ALIGNMENT_RIGHT)
+		_keys.append(_label(Rect2(256, y + 1, 32, ROW_HEIGHT - 2), "[%d]" % (i + 1), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+		var plus := _option(Rect2(294, y + 7, 60, ROW_HEIGHT - 14), "+", 26)
 		plus.accessibility_name = "Increase %s for %s" % [attribute, title]
 		plus.tooltip_text = BONUSES.get(id, "")
-	if ids.size() == 2:
-		var note := "Choices apply immediately."
-		if slot >= 0:
-			note = "Extends this echo’s history." if level > 0 else "Replays recorded choices."
-		elif level == 0:
-			note = "No choices pending."
-		if level > 0 and not choosable:
-			note = "Clear the room first."
-		_label(Rect2(16, 496, 344, 30), note, 16, STEEL, HORIZONTAL_ALIGNMENT_CENTER)
+	var note := "Applies now · Undo until you close."
+	if slot >= 0:
+		note = "Extends its history · Undo until you close." if level > 0 else "Replays recorded choices."
+	elif level == 0:
+		note = "No choices pending."
+	if level == 0 and can_undo:
+		note = "Final once you close the sheets."
+	if level > 0 and not choosable:
+		note = "Clear the room first."
+	_label(Rect2(16, ROW_TOP + ids.size() * ROW_STRIDE + 2, 344, 26), note, 16, STEEL, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _jobs(needs: Array[StringName]) -> void:
@@ -148,6 +168,21 @@ func _jobs(needs: Array[StringName]) -> void:
 		var button := _option(Rect2(14, y, 348, 74), text)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_icon(job, 20, y + 4, 64)
+
+
+## The job's spells, with the level of any not opened yet, and its armour.
+static func get_kit_line(job: StringName, at_level: int) -> String:
+	var parts: Array[String] = []
+	for slot in JobCatalog.SPELL_SLOTS:
+		var spell := SpellCatalog.get_spell(JobCatalog.get_slot_spell_id(job, slot))
+		if spell == null:
+			continue
+		var opens := JobCatalog.get_slot_unlock_level(slot)
+		parts.append(spell.display_name if at_level >= opens else "%s at Lv %d" % [spell.display_name, opens])
+	var reduction := JobCatalog.get_damage_reduction(job)
+	if reduction > 0.0:
+		parts.append("%d%% armour" % roundi(reduction * 100.0))
+	return "  ·  ".join(parts)
 
 
 func _option(rect: Rect2, text: String, pixels := 0) -> Button:
@@ -225,10 +260,9 @@ func _draw() -> void:
 	if slot >= 0:
 		draw_rect(Rect2(18, 204, 340, 50), INK)
 	if not advancing:
-		draw_rect(Rect2(18, 301, 340, 2), Color("505879"))
-	if not advancing and HeroProgression.ATTRIBUTE_IDS.size() == 2:
-		for i in 2:
-			draw_rect(Rect2(18, 342 + i * 76, 340, 68), Color("242547"))
+		draw_rect(Rect2(18, ATTRIBUTES_TOP - 2, 340, 2), Color("505879"))
+		for i in HeroProgression.ATTRIBUTE_IDS.size():
+			draw_rect(Rect2(18, ROW_TOP + i * ROW_STRIDE, 340, ROW_HEIGHT), Color("242547"))
 	draw_rect(Rect2(Vector2.ZERO, size), edge, false, 3)
 	for x in [0, WIDTH - 12]:
 		for y in [0, HEIGHT - 12]:

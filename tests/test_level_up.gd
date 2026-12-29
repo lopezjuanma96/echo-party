@@ -28,6 +28,7 @@ func _run_tests() -> void:
 	_test_mcp_state_fields()
 	_test_sheets_open_with_nothing_pending()
 	_test_rule_on_opens_for_viewing_but_not_choosing()
+	_test_kit_line()
 	_test_sheet_navigation()
 	_test_sheet_pages()
 	if _failures.is_empty():
@@ -108,9 +109,10 @@ func _test_indicator_placement() -> void:
 	var main := _main()
 	main.debug_grant_experience(100)
 	var cue: LevelUpIndicator = main.level_up_indicator
+	cue.place(INF, Vector2.ZERO, Rect2())
 	var center := cue.get_rect().get_center()
 	_expect(not cue.has_echo and not cue.locked, "a hero point has no echo marker or lock")
-	cue.place(640.0, center, Rect2(930, 550, 230, 100))
+	cue.place(640.0, Vector2(center.x, 604), Rect2(930, 550, 230, 100))
 	_expect(
 		cue.get_rect().end.y <= 632 and cue.get_rect().end.x < center.x
 		and Rect2(Vector2.ZERO, root.size).encloses(cue.get_rect()),
@@ -134,7 +136,7 @@ func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
 	)
 	_expect(main._pending_choice_count() == 2, "both levels are queued")
 	_expect(
-		main.level_up_indicator.visible and main.level_up_indicator.accessibility_name == "LEVEL UP ×2 · [C / RB]",
+		main.level_up_indicator.visible and main.level_up_indicator.accessibility_name == "LEVEL UP ×2 · [C / RB] · You 2",
 		"the indicator shows the count and both keys: %s" % main.level_up_indicator.accessibility_name
 	)
 	_expect(
@@ -235,7 +237,7 @@ func _test_echo_choices_share_the_queue() -> void:
 	_expect(main._pending_choice_count() == 3, "the hero and both echoes are counted: %d" % main._pending_choice_count())
 	_expect(
 		main.level_up_indicator.has_echo and main.level_up_indicator.count == 3
-		and main.level_up_indicator.accessibility_name == "LEVEL UP ×3 · [C / RB] · Echo choice pending",
+		and main.level_up_indicator.accessibility_name == "LEVEL UP ×3 · [C / RB] · Echo choice pending · You 1 · E1 ×1 · E2 ×1",
 		"the indicator counts the echoes' levels too"
 	)
 	var titles: Array[String] = []
@@ -310,7 +312,7 @@ func _test_require_clear_rule() -> void:
 	main._update_level_up_indicator()
 	_expect(
 		main.level_up_indicator.visible and main.level_up_indicator.locked
-		and main.level_up_indicator.accessibility_name == "LEVEL UP · clear the room first",
+		and main.level_up_indicator.accessibility_name == "LEVEL UP · clear the room first · You 1",
 		"the indicator says why: %s" % main.level_up_indicator.accessibility_name
 	)
 	enemy.queue_free()
@@ -414,11 +416,20 @@ func _test_mcp_state_fields() -> void:
 	var state: Dictionary = main._mcp_state()
 	_expect(
 		state["level_up_pending"] == 1 and state["sheets_openable"] and state["level_up_spendable"]
-		and state["level_up_indicator_visible"] and state["level_up_indicator_text"] == "LEVEL UP · [C / RB]"
+		and state["level_up_indicator_visible"] and state["level_up_indicator_text"] == "LEVEL UP · [C / RB] · You 1"
 		and not state["choice_modal_visible"],
 		"and then one waiting level with its indicator text"
 	)
 	_finish(main)
+
+
+func _test_kit_line() -> void:
+	_expect(CharacterSheet.get_kit_line(&"novice", 2).is_empty(), "a Novice has no spells to list")
+	_expect(CharacterSheet.get_kit_line(&"mender", 3) == "Mend  ·  Sanctuary at Lv 6", "a locked spell shows its level")
+	_expect(
+		CharacterSheet.get_kit_line(&"vanguard", 6) == "Guard  ·  Shield Bash  ·  20% armour",
+		"the Vanguard line lists both spells and the armour"
+	)
 
 
 func _test_sheet_navigation() -> void:

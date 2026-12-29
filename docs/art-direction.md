@@ -119,6 +119,27 @@ A short sea-glass crescent marks a swing and a straight point marks a Lance
 thrust. Use crosses for Mend, plus a rising amount on the recipient. Sparks
 radiate from successful hits in the attacker's colours.
 
+### Spells
+
+Keep friendly areas below actors. Tint the floor at 6% opacity and hold the
+outer edge at the supplied radius. Echoes use the same marks as the hero.
+Use the six [16 px emblems](../tools/art/spell_icons.gd) at 1× or 2×.
+
+| Spell | Emblem and motion |
+| --- | --- |
+| Mend | A cross. Keep the original expanding green pulse and its eight crosses. |
+| Sanctuary | A sprout over water. Two sprouts mark the pool, with rising crosses and one ripple per second. |
+| Guard | A broad blue shield with a brass boss. Flanking shields and a studded rim travel with the caster. |
+| Shield Bash | A shield edge striking a spark. Paired chevrons rush away from the impact. |
+| Frost Ring | A forked crystal. A wave carries the same three pale shards as a frozen enemy's crown. |
+| Meteor | An amethyst stone with three tails. Fragments spiral inward as it falls, then two shock waves travel outward. |
+
+For held casts, use sea-glass dots for reach and a gold edge for placement.
+Bracket friendly targets in sea glass with a cross below. Gold enemy brackets
+sit outside the white interrupt ring. Invalid targets and areas turn steel
+grey and show an X. Check the [gallery](../tests/scenarios/spell_gallery.tscn)
+at 20 fps for 70 frames to see the casts, previews and overlapping Trial fields.
+
 ## Title screen
 
 Frame the moonlit court in broken masonry and hang a cracked bell above the
@@ -156,12 +177,41 @@ $Hint.theme_type_variation = &"Caption"
   `Missing` with a check or cross and job text alongside the
   [Trial icons](../tools/art/roster_icons.gd). Keep labels usable without art.
 
+## In-run HUD
+
+Keep the same ink panels, steel edges, gold hero accents and sea-glass echo
+portraits. Compact is the default. At 1280 × 720, the party, actions and
+planning strip together should take about 9% of the court with two echoes.
+Use [RunHud](../src/ui/run_hud.gd) for placement. Scale these panels and
+pickup cards with the HUD size setting. Leave the camera and modal screens alone.
+
+- Put the portrait, job, level, current/maximum HP, red health track and thin
+  XP line above the party. Keep the hero on top in a pile. At 30% HP or less
+  repeat the number and a short red track beside the hero.
+- In the wheel strip, use dark type on ivory for the next recipient. Repeat
+  the selected number in a square on its row and in the world. All lights both
+  living numbers. White circles still mean an interruptible cast. Pair the
+  strategy word with dots for Follow, forward chevrons for Press, backward
+  chevrons for Keep back or bars for Hold. Keep focus and intent separate.
+- Give each attack a small [CourtIcon](../src/main/court_icon.gd) and an
+  independent readiness track. Keep the cast-breaking cue beside the weapon.
+  Draw spell emblems inside square slots with a small key, a dark radial sweep
+  and seconds while cooling, or a gold targeting edge. Empty slots have an
+  outline and locked slots have a padlock. Keep the F square in place when
+  spent and strike it through. Use a diamond for a held charm.
+- Reserve space for the party, action panel and Trial before placing notices,
+  level prompt, world badges, tracks and pickup cards. Try the opposite end
+  of the same edge if an actor or a field is under a panel. Never fade HP.
+- Full adds exact XP, run information, providers, timed Trial reports, echo
+  intent text, range, target lines and cooldowns. Keep the same recipient,
+  attack, spell and item positions within their panels.
+
 ## Pause menu
 
 Let Main open an always-processing HUD panel during live play only. Dim the
-court, focus **Resume**, then offer **Controls**, **Quit to title** and
-**Quit game** in the title menu style. Going back from Controls restores the
-paused menu. Confirm both exits with a warning about losing unsaved run
+court, show the run number and focus **Resume**. Offer **Controls**, **HUD
+detail**, **HUD size**, **Quit to title** and **Quit game** in that order.
+Going back from Controls restores the paused menu. Confirm both exits with a warning about losing unsaved run
 progress and keep initial focus on **Back**.
 
 The level-up panel and roster resolution each keep exclusive focus. While the
@@ -196,10 +246,10 @@ there are spells to assign.
 ## Level-up indicator
 
 Keep the [level-up cue](../src/main/level_up_indicator.gd) at bottom centre,
-above the run notice. Shift it aside if the hero or a rising loot callout
-would be covered. A double gold chevron sparkles on a gain, then pulses
-once a second. Only the chevrons change brightness so the count and key stay
-legible and the HUD can still dim the whole panel near combatants.
+above the run notice when one is present. Shift it aside for the hero,
+other actors, active ground fields and rising loot callouts. A double gold
+chevron sparkles on a gain, then pulses once a second. Only the chevrons change brightness so the count and key stay
+legible. Show the count for each owner below the key.
 
 Count all pending levels on one gold badge. Add a sea-glass diamond when
 an echo can extend its record. A steel padlock and “clear the room first”
@@ -215,12 +265,12 @@ shapes, for the visual pass to replace. The rules
 | What | Where |
 | --- | --- |
 | Floor marker: an inked gold diamond for a charm, a square for an item | `LootPickup._draw()` in [loot_pickup.gd](../src/loot/loot_pickup.gd) |
-| Pickup panel: name, `CHARM` kind, one-line effect, `Replaces <name>`, take meter. It opens toward the room's centre line (below the upper pickup) so the HUD does not cover it | `LootPickup._build_panel()` |
+| Pickup panel with name, kind, replacement and take meter. Expand the effect only on the nearest card within 180 px. Keep the unit and number together and move cards clear of the HUD | `LootPickup._build_panel()` |
 | Floating charm name where a charm fired, one at a time | [loot_callout.gd](../src/loot/loot_callout.gd) |
 | Salve Knot heal and Splinter burst, which reuse the Mend `+N` effect and the Staff splash sparks and could use their own | `HeroActor._salve_echo()` and `_splinter()` |
 | `Missing · <charm> helps` on a Trial chip | `Main._loot_assist_suffix()` |
-| `Charm — …` line under Dodge and Mend in the weapon panel | `Main._setup_loot()` and `_update_loot_hud()` in [main.gd](../src/main/main.gd) |
-| `[F] <item>` or `Item — none` line under the charm line. With it the panel reaches y=140, so the Trial report starts at y=148 | the same two functions, and `HUD/TrialReport` in `main.tscn` |
+| Charm diamond, name and recharge | [ActionBar](../src/ui/action_bar.gd) and Full diagnostics |
+| Fixed F slot with Empty, held name or spent state | `ActionBar._draw_loot()` and `Main._update_loot_hud()` |
 | `<item name>!`, `No one needs healing`, or `Nothing to interrupt` at the hero, replacing any charm callout | `Main._on_item_used()` and `_on_item_refused()` |
 | Rally Flask `+N` on each healed actor, reusing the Mend effect. Hush Powder has no area effect of its own: only the callout and each caster's `INTERRUPTED` | `HeroActor._drink_rally_flask()` and `_throw_hush_powder()` |
 | `F / LB · Use held item` row on the shared Controls page | `court_menu.gd` `_build_guide()` |
@@ -229,3 +279,11 @@ shapes, for the visual pass to replace. The rules
 A pickup must read as loot, never as an enemy or a telegraph: no red or orange
 damage cue and no white ring. Kind must not rely on colour alone. Pickups sit
 above the floor and below every actor.
+
+## Field drops
+
+Drops are two 2×2-pixel sprites with an ink contour, a stepped floor shadow and
+a pale ring that pulses with a four-step bob: a sea-glass heart with a brass
+core (no orange: that is incoming fire), and a cobalt bell, drawn in code with no text. Keep them off the brass
+diamond and square of charms and items. A frozen enemy wears a pale ice shell
+with a crown of three shards; the shard crown, not the tint, is what marks it.

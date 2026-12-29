@@ -733,7 +733,7 @@ func _test_rally_flask() -> void:
 	hero.item_used.connect(func(item_id: StringName) -> void: used.append(item_id))
 	hero.item_refused.connect(func(message: String) -> void: refusals.append(message))
 
-	_expect(main._loot_item_label.text == "Item — none", "the empty item slot is shown")
+	_expect(main._loot_item_label.text == "[F] Empty", "the empty item slot is shown")
 	_expect(not hero.use_item() and refusals.is_empty(), "an empty slot does nothing")
 	hero.take_loot(&"rally_flask")
 	main._update_loot_hud()
@@ -760,7 +760,7 @@ func _test_rally_flask() -> void:
 	)
 	_expect(
 		used == [&"rally_flask"] and hero.run_loadout.item_id.is_empty()
-		and main._loot_item_label.text == "Item — none" and _callouts(main) == ["Rally Flask!"],
+		and main._loot_item_label.text == "[F] Rally used" and _callouts(main) == ["Rally Flask!"],
 		"it is spent and named where it was used: %s" % [_callouts(main)]
 	)
 	hero.health = 10.0
@@ -897,7 +897,7 @@ func _test_item_carries_until_used() -> void:
 	main.player.take_damage(10000.0)
 	await process_frame
 	_expect(
-		main.player.run_loadout.item_id.is_empty() and main._loot_item_label.text == "Item — none",
+		main.player.run_loadout.item_id.is_empty() and main._loot_item_label.text == "[F] Empty",
 		"death empties the item slot"
 	)
 	_free_main(main)
@@ -906,6 +906,7 @@ func _test_item_carries_until_used() -> void:
 ## The fullest weapon panel (ability, charm, and item) ends above the report.
 func _test_weapon_panel_clears_the_report() -> void:
 	var main := _make_main(&"gate_yard", &"mender")
+	main.hud.toggle_detail()
 	main.player.take_loot(&"splinter_bead")
 	main.player.take_loot(&"hush_powder")
 	for _frame in 3:

@@ -16,6 +16,7 @@ func _run_tests() -> void:
 	_test_seed_coverage()
 	_test_wave_gating_and_door()
 	_test_transition_with_two_echoes()
+	_test_reinforcements_scale_with_echoes()
 	_test_death_returns_to_first_room()
 	_test_seed_determinism()
 	_test_scenario_rooms()
@@ -28,7 +29,7 @@ func _run_tests() -> void:
 	await _test_exit_signal_drives_one_transition()
 
 	if _failures.is_empty():
-		print("Room sequence tests passed (15 cases).")
+		print("Room sequence tests passed (16 cases).")
 		quit(0)
 	else:
 		for failure in _failures:
@@ -45,7 +46,7 @@ func _test_catalog() -> void:
 	for room_id: StringName in RoomCatalog.ROOMS:
 		var entry := RoomCatalog.get_entry(room_id)
 		for wave: Dictionary in RoomCatalog.get_waves(room_id):
-			for spawn: Dictionary in wave["spawns"]:
+			for spawn in _all_spawns(wave):
 				_expect(
 					entry.distance_to(spawn["position"]) >= 320.0,
 					"%s spawns at least 320 px from its entry: %s" % [room_id, spawn["position"]]
@@ -162,6 +163,7 @@ func _test_transition_with_two_echoes() -> void:
 	fallen.invulnerability_time_left = 0.0
 	fallen.take_damage(10000.0)
 	survivor.command_focus(spawner.get_child(0))
+	survivor.set_strategy(&"keep_back")
 	survivor.toggle_hold_position()
 	main.party_commander.address = 1
 	survivor.position = Vector2(500.0, 300.0)
@@ -176,7 +178,7 @@ func _test_transition_with_two_echoes() -> void:
 	main._on_room_exit_reached()
 
 	var next_id: StringName = runner.sequence[1]
-	var first_wave := _wave_size(next_id, 0)
+	var first_wave := _wave_size(next_id, 0, 1)
 	_expect(
 		runner.room_id == next_id
 		and runner.index == 1
@@ -195,13 +197,25 @@ func _test_transition_with_two_echoes() -> void:
 		survivor.position == main.player.position + EchoActor.FOLLOW_ANCHOR_OFFSETS[1]
 		and survivor.velocity == Vector2.ZERO
 		and survivor.focused_target == null
-		and not survivor.is_holding_position
+		and survivor.is_holding_position
+		and survivor.hold_point == survivor.position
 		and not survivor.is_regrouping
 		and main.party_commander.address == PartyCommander.ADDRESS_ALL,
-		"the living echo arrives at its anchor with no orders"
+		"the living echo arrives at its anchor with no focus; its hold strategy carries over with a fresh post"
+	)
+	_expect(
+		survivor.chosen_strategy == &"keep_back" and survivor.get_strategy() == &"hold",
+		"the strategy to return to survives a room transition"
 	)
 	_expect(main.echoes[0] == null, "a defeated echo stays absent")
 	_expect(main.run_value.text == "Run 1 · Room 2/4", "the run line counts up: %s" % main.run_value.text)
+	main._begin_run()
+	var all_follow: bool = not main.echoes.is_empty()
+	for echo_value: Variant in main.echoes:
+		if echo_value != null and is_instance_valid(echo_value):
+			var fresh := echo_value as EchoActor
+			all_follow = all_follow and fresh.get_strategy() == &"follow" and fresh.get_command_status() == &"follow"
+	_expect(all_follow, "every strategy resets to follow on a new run")
 	_free_main(main)
 
 
@@ -239,7 +253,8 @@ func _test_death_returns_to_first_room() -> void:
 	)
 	main.resolve_default()
 	_expect(
-		runner.room_id == &"gate_yard" and spawner.get_alive_enemy_count() == 2
+		runner.room_id == &"gate_yard"
+		and spawner.get_alive_enemy_count() == _wave_size(&"gate_yard", 0, 1)
 		and is_instance_valid(main.echo),
 		"starting the run enters the first room with the party"
 	)
@@ -307,7 +322,7 @@ func _test_pillar_clearances() -> void:
 		for offset in EchoActor.FOLLOW_ANCHOR_OFFSETS:
 			points.append(entry + offset)
 		for wave: Dictionary in RoomCatalog.get_waves(room_id):
-			for spawn: Dictionary in wave["spawns"]:
+			for spawn in _all_spawns(wave):
 				points.append(spawn["position"])
 		var exit := RoomCatalog.get_exit(room_id)
 		for pillar in obstacles:
@@ -446,6 +461,7 @@ func _test_exit_signal_drives_one_transition() -> void:
 ## falls in the first room.
 func _test_full_sequence(run_number: int, encounter_id: StringName) -> void:
 	var main := _make_main(2)
+	main.hud.toggle_detail()
 	for job: StringName in [&"vanguard", &"mender"]:
 		main.roster.party.append(HeroRecord.capture(
 			"test-%s" % job, String(job).capitalize(), main._build_scenario_progression(job, 3)
@@ -553,6 +569,7 @@ func _test_no_trial_in_combat_rooms() -> void:
 
 func _test_death_in_trial_room() -> void:
 	var main := _make_main()
+	main.hud.toggle_detail()
 	var levels: Array[int] = []
 	var jobs: Array[StringName] = []
 	_expect(
@@ -570,11 +587,58 @@ func _test_death_in_trial_room() -> void:
 	_free_main(main)
 
 
-func _wave_size(room_id: StringName, wave_index: int) -> int:
+## Every authored spawn of a wave, reinforcements for a full party included.
+func _all_spawns(wave: Dictionary) -> Array[Dictionary]:
+	var spawns: Array[Dictionary] = []
+	spawns.assign(wave["spawns"])
+	for group: Array in wave.get("per_echo", []):
+		spawns.append_array(group)
+	return spawns
+
+
+func _wave_size(room_id: StringName, wave_index: int, echo_count := 0) -> int:
+	var wave: Dictionary = RoomCatalog.get_waves(room_id)[wave_index]
+	var spawns: Array = wave["spawns"].duplicate()
+	for group: Array in (wave.get("per_echo", []) as Array).slice(0, echo_count):
+		spawns.append_array(group)
 	var size := 0
-	for spawn: Dictionary in RoomCatalog.get_waves(room_id)[wave_index]["spawns"]:
+	for spawn: Dictionary in spawns:
 		size += int(spawn.get("count", 1))
 	return size
+
+
+## Each living echo brings one reinforcement group per wave; they pay no XP, so
+## a room is worth the same to every party.
+func _test_reinforcements_scale_with_echoes() -> void:
+	for room_id: StringName in RoomCatalog.ROOMS:
+		for wave: Dictionary in RoomCatalog.get_waves(room_id):
+			_expect(
+				(wave.get("per_echo", []) as Array).size() >= EchoActor.FOLLOW_ANCHOR_OFFSETS.size(),
+				"%s has a reinforcement group per party slot" % room_id
+			)
+	var main := _make_main()
+	var runner: RoomRunner = main.room_runner
+	var spawner := main.get_node("Enemies") as EnemySpawner
+	for room_id: StringName in [&"gate_yard", &"skitter_pens", &"brute_yard"]:
+		for echo_count in 3:
+			runner.echo_count = echo_count
+			runner.enter(room_id, 77, RoomCatalog.get_tier(room_id))
+			var reward := 0
+			for enemy: EnemyActor in spawner.get_children():
+				reward += enemy.experience_reward
+			var solo_reward := 0
+			for spawn: Dictionary in RoomCatalog.get_waves(room_id)[0]["spawns"]:
+				var sample := EnemyCatalog.instantiate(spawn["enemy_id"])
+				solo_reward += sample.experience_reward * int(spawn.get("count", 1))
+				sample.free()
+			_expect(
+				spawner.get_alive_enemy_count() == _wave_size(room_id, 0, echo_count)
+				and reward == solo_reward,
+				"%s with %d echoes: %d enemies worth %d XP" % [
+					room_id, echo_count, spawner.get_alive_enemy_count(), reward,
+				]
+			)
+	_free_main(main)
 
 
 func _finish_combat_room(main: Node) -> void:

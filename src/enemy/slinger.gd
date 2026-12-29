@@ -126,6 +126,27 @@ func _on_shot_hit_friendly(hit_target: Node, applied: float) -> void:
 	dealt_damage.emit(enemy_id, hit_target, applied)
 
 
+## The dart's line once the aim has locked; while it still tracks the target the
+## line would move, so nothing is threatened yet. `delay` is the time until the
+## shot leaves, and the dart then flies from the muzzle for SHOT_MAX_DISTANCE.
+func get_threat() -> Dictionary:
+	if state != &"windup" or spawn_grace > 0.0:
+		return {}
+	if WINDUP_DURATION - state_time_left <= AIM_TRACK_DURATION:
+		return {}
+	return {
+		"kind": &"line",
+		"id": get_instance_id(),
+		"origin": global_position + aim_direction * SHOT_SPAWN_OFFSET,
+		"direction": aim_direction,
+		"length": SHOT_MAX_DISTANCE,
+		"speed": SHOT_SPEED,
+		"delay": state_time_left + get_freeze_left(),
+		"radius": EnemyShot.HIT_RADIUS,
+		"damage": shot_damage,
+	}
+
+
 func get_windup_progress() -> float:
 	if state != &"windup":
 		return 0.0
@@ -165,4 +186,5 @@ func _mcp_state() -> Dictionary:
 		"is_casting": is_casting(),
 		"target": String(target.name) if is_instance_valid(target) else "",
 		"stable_spawn_order": stable_spawn_order,
+		"is_frozen": is_frozen(),
 	}

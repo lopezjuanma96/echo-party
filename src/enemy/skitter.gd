@@ -37,4 +37,5 @@ func _mcp_state() -> Dictionary:
 		"state_time_left": spawn_grace,
 		"target": String(target.name) if is_instance_valid(target) else "",
 		"stable_spawn_order": stable_spawn_order,
+		"is_frozen": is_frozen(),
 	}

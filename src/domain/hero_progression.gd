@@ -114,6 +114,15 @@ func apply_job_choice(choice_level: int, job_id: StringName) -> bool:
 	return true
 
 
+## Removes the newest choice and returns it, or {} when there is none. XP is
+## untouched, so the level returns to pending and every derived number follows
+## from the shorter list.
+func undo_last_choice() -> Dictionary:
+	if _choices.is_empty():
+		return {}
+	return _choices.pop_back()
+
+
 func get_job_id() -> StringName:
 	for choice in _choices:
 		if choice.has("job_id"):

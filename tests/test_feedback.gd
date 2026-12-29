@@ -36,16 +36,17 @@ func _run_tests() -> void:
 func _test_cooldown_fractions() -> void:
 	var actor := HeroActor.new()
 	actor.apply_job_loadout(HeroProgression.JOB_MENDER)
+	actor.spell_level = 3
 	_expect(
-		actor.get_weapon_cooldown_fraction() == 0.0 and actor.get_ability_cooldown_fraction() == 0.0,
-		"ready weapon and ability report a 0 cooldown fraction"
+		actor.get_weapon_cooldown_fraction() == 0.0 and actor.get_spell_cooldown_fraction(&"mend") == 0.0,
+		"ready weapon and spell report a 0 cooldown fraction"
 	)
 	var mace := WeaponCatalog.get_weapon(&"mace")
 	actor.attack_cooldowns[&"mace"] = mace.cooldown
-	actor.ability_cooldown_left = AbilityCatalog.get_ability(&"mend").cooldown
+	actor.spell_cooldowns[&"mend"] = SpellCatalog.get_spell(&"mend").cooldown
 	_expect(
-		actor.get_weapon_cooldown_fraction() == 1.0 and actor.get_ability_cooldown_fraction() == 1.0,
-		"a just-used weapon and ability report a 1 cooldown fraction"
+		actor.get_weapon_cooldown_fraction() == 1.0 and actor.get_spell_cooldown_fraction(&"mend") == 1.0,
+		"a just-used weapon and spell report a 1 cooldown fraction"
 	)
 	actor.tick_combat(mace.cooldown / 2.0)
 	_expect(
@@ -55,11 +56,11 @@ func _test_cooldown_fractions() -> void:
 	)
 	var novice := HeroActor.new()
 	_expect(
-		novice.get_ability_cooldown_fraction() == 0.0
+		novice.get_spell_cooldown_fraction(&"") == 0.0
 		and novice.get_weapon_cooldown_fraction(&"missing") == 0.0
 		and HeroActor.format_cooldown(0.0) == "Ready"
 		and HeroActor.format_cooldown(3.44) == "3.4s",
-		"no ability, unknown weapon, and cooldown text are handled"
+		"no spell, unknown weapon, and cooldown text are handled"
 	)
 	actor.free()
 	novice.free()
@@ -225,10 +226,11 @@ func _test_target_heal_feedback() -> void:
 	_clear_transient_combat()
 	var caster := _friendly_actor("Mender")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
+	caster.spell_level = 3
 	var ally := _friendly_actor("Ally")
 	ally.position = Vector2(80.0, 0.0)
 	ally.health = 20.0
-	_expect(caster.use_ability(), "Mend casts for the feedback check")
+	_expect(caster.cast_spell(&"mend"), "Mend casts for the feedback check")
 	var target_effects: Array[Node] = []
 	for node in get_nodes_in_group(HeroActor.TRANSIENT_COMBAT_GROUP):
 		if node.get_script() == HeroActor.HEAL_TARGET_EFFECT:
@@ -251,6 +253,7 @@ func _test_overlay_glyphs_are_distinct() -> void:
 		glyphs[EchoStatusOverlay.INTENT_STYLES[intent]["glyph"]] = true
 	var intents := [
 		&"attack", &"approach", &"retreat", &"hold", &"follow", &"regroup", &"heal", &"interrupt",
+		&"evade", &"cast",
 	]
 	var covered := true
 	for intent in intents:
@@ -278,7 +281,7 @@ func _test_hud_text_and_state() -> void:
 	var state: Dictionary = main._mcp_state()
 	_expect(
 		main.echo_intent_value.text.begins_with("Intent: ")
-		and main.echo_cooldowns_value.text == "Cooldowns: Mace Ready · Sling Ready · Mend Ready"
+		and main.echo_cooldowns_value.text == "Cooldowns: Mace Ready · Sling Ready · Mend"
 		and main.dodge_value.text == "[Space] Dodge — Ready",
 		"HUD rows show intent, echo cooldowns, and dodge: %s | %s | %s" % [
 			main.echo_intent_value.text, main.echo_cooldowns_value.text, main.dodge_value.text,
@@ -286,16 +289,16 @@ func _test_hud_text_and_state() -> void:
 	)
 	main.player.dodge_cooldown_left = 0.4
 	main.player.attack_cooldowns[&"mace"] = WeaponCatalog.get_weapon(&"mace").cooldown
-	main.player.ability_cooldown_left = 3.4
+	main.player.spell_cooldowns[&"mend"] = 3.4
 	main.echo.attack_cooldowns[&"mace"] = 0.2
-	main.echo.ability_cooldown_left = 3.4
+	main.echo.spell_cooldowns[&"mend"] = 3.4
 	main._process(0.0)
 	_expect(
 		main.dodge_value.text == "[Space] Dodge — 0.4s"
-		and main.ability_value.text == "[E] Mend — 3.4s"
+		and main.ability_value.text == "[1] Mend — 3.4s"
 		and is_equal_approx(main.weapon_cooldown_bar.value, 0.0)
 		and main.echo_cooldowns_value.text == "Cooldowns: Mace 0.2s · Sling Ready · Mend 3.4s",
-		"HUD shows cooling weapon bar, dodge, ability, and echo cooldown text: %s" % main.echo_cooldowns_value.text
+		"HUD shows cooling weapon bar, dodge, spell, and echo cooldown text: %s" % main.echo_cooldowns_value.text
 	)
 	state = main._mcp_state()
 	_expect(

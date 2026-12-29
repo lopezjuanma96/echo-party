@@ -10,11 +10,16 @@ signal hit_friendly(target: Node, applied: float)
 @export var max_distance := 640.0
 @export var damage := 14.0
 
+## Radius of the dart's collision circle (enemy_shot.tscn).
+const HIT_RADIUS := 6.0
+const SHOT_GROUP := &"enemy_shots"
+
 var travel_direction := Vector2.RIGHT
 var distance_traveled := 0.0
 
 
 func _ready() -> void:
+	add_to_group(SHOT_GROUP)
 	CombatSprite.attach($Body, "dart")
 	body_entered.connect(_on_body_entered)
 
@@ -25,6 +30,23 @@ func _physics_process(delta: float) -> void:
 	distance_traveled += movement.length()
 	if distance_traveled >= max_distance:
 		queue_free()
+
+
+## The rest of this dart's flight as a line threat, for echo tactics.
+func get_threat() -> Dictionary:
+	if is_queued_for_deletion():
+		return {}
+	return {
+		"kind": &"line",
+		"id": get_instance_id(),
+		"origin": global_position,
+		"direction": travel_direction,
+		"length": maxf(max_distance - distance_traveled, 0.0),
+		"speed": move_speed,
+		"delay": 0.0,
+		"radius": HIT_RADIUS,
+		"damage": damage,
+	}
 
 
 func launch(

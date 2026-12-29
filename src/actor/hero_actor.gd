@@ -5,16 +5,19 @@ extends CharacterBody2D
 signal health_changed(current_health: float, maximum_health: float)
 signal defeated
 signal weapon_changed(weapon_id: StringName)
-signal ability_feedback(message: String)
+signal spell_feedback(message: String)
+signal spell_cast(spell_id: StringName, resolution: Dictionary)
 signal charm_fired(item_id: StringName, target: Node2D)
 signal item_used(item_id: StringName)
 signal item_refused(message: String)
 
 const BOLT_SCENE := preload("res://src/combat/bolt.tscn")
 const SLASH_EFFECT := preload("res://src/combat/slash_effect.gd")
-const HEAL_PULSE_EFFECT := preload("res://src/combat/heal_pulse_effect.gd")
 const HEAL_TARGET_EFFECT := preload("res://src/combat/heal_target_effect.gd")
 const TRANSIENT_COMBAT_GROUP := &"transient_combat"
+## After any attack, the other weapon waits this long, so the two buttons cannot
+## stack into one double hit. A weapon repeating itself only answers to its cooldown.
+const ATTACK_LOCKOUT := 0.12
 
 @export var max_health := 100.0
 @export var damage_invulnerability := 0.35
@@ -28,8 +31,15 @@ var job_id := HeroProgression.JOB_NOVICE
 var weapon_loadout: Array[StringName] = [&"knife"]
 var selected_weapon_id := &"knife"
 var attack_cooldowns: Dictionary = {}
-var ability_id := &""
-var ability_cooldown_left := 0.0
+var attack_lockout_left := 0.0
+var _last_attack_weapon := &""
+## Seconds left per spell ID. The cooldown is a spell's only cost.
+var spell_cooldowns: Dictionary = {}
+## The level that opens spell slots; an echo reads its own progression instead.
+var spell_level := 1
+## Guard: the share of damage ignored and the seconds left. The strongest wins.
+var guard_reduction := 0.0
+var guard_time_left := 0.0
 var total_healing_done := 0.0
 var is_defeated := false
 var sprite: CombatSprite
@@ -64,8 +74,13 @@ func _process(_delta: float) -> void:
 
 func tick_combat(delta: float) -> void:
 	invulnerability_time_left = maxf(invulnerability_time_left - delta, 0.0)
-	ability_cooldown_left = maxf(ability_cooldown_left - delta, 0.0)
+	guard_time_left = maxf(guard_time_left - delta, 0.0)
+	if guard_time_left <= 0.0:
+		guard_reduction = 0.0
+	for spell_id: StringName in spell_cooldowns.keys():
+		spell_cooldowns[spell_id] = maxf(float(spell_cooldowns[spell_id]) - delta, 0.0)
 	charm_cooldown_left = maxf(charm_cooldown_left - delta, 0.0)
+	attack_lockout_left = maxf(attack_lockout_left - delta, 0.0)
 	for weapon_id: StringName in attack_cooldowns:
 		attack_cooldowns[weapon_id] = maxf(float(attack_cooldowns[weapon_id]) - delta, 0.0)
 
@@ -86,20 +101,6 @@ func _update_aim_marker() -> void:
 	marker.rotation = aim_direction.angle() + PI / 2.0
 
 
-func select_weapon_slot(slot_index: int) -> bool:
-	if slot_index < 0 or slot_index >= weapon_loadout.size():
-		return false
-	return select_weapon(weapon_loadout[slot_index])
-
-
-func cycle_weapon(direction: int) -> bool:
-	if weapon_loadout.size() < 2 or direction == 0:
-		return false
-	var current_index := weapon_loadout.find(selected_weapon_id)
-	var next_index := posmod(current_index + direction, weapon_loadout.size())
-	return select_weapon(weapon_loadout[next_index])
-
-
 func select_weapon(weapon_id: StringName) -> bool:
 	if not weapon_loadout.has(weapon_id) or selected_weapon_id == weapon_id:
 		return false
@@ -117,8 +118,7 @@ func apply_job_loadout(new_job_id: StringName) -> bool:
 	job_id = new_job_id
 	weapon_loadout = new_loadout
 	selected_weapon_id = weapon_loadout[0]
-	ability_id = JobCatalog.get_ability_id(new_job_id)
-	ability_cooldown_left = 0.0
+	spell_cooldowns.clear()
 	for weapon_id in weapon_loadout:
 		if not attack_cooldowns.has(weapon_id):
 			attack_cooldowns[weapon_id] = 0.0
@@ -143,42 +143,88 @@ func get_weapon_cooldown_fraction(weapon_id: StringName = &"") -> float:
 	return clampf(float(attack_cooldowns.get(id, 0.0)) / weapon.cooldown, 0.0, 1.0)
 
 
-## Remaining ability cooldown as a 0..1 fraction; 0 with no ability.
-func get_ability_cooldown_fraction() -> float:
-	var ability := AbilityCatalog.get_ability(ability_id)
-	if ability == null or ability.cooldown <= 0.0:
+func get_spell_level() -> int:
+	return spell_level
+
+
+## The four slots: the spell ID known there, or empty. Derived from job and level.
+func get_spell_slots() -> Array[StringName]:
+	return JobCatalog.get_spell_ids(job_id, get_spell_level())
+
+
+## The spell in a slot (0 to 3), or null for an empty or locked one.
+func get_spell(slot: int) -> SpellDefinition:
+	var slots := get_spell_slots()
+	return SpellCatalog.get_spell(slots[slot]) if slot >= 0 and slot < slots.size() else null
+
+
+func knows_spell(spell_id: StringName) -> bool:
+	return spell_id != &"" and get_spell_slots().has(spell_id)
+
+
+func get_spell_cooldown_left(spell_id: StringName) -> float:
+	return float(spell_cooldowns.get(spell_id, 0.0))
+
+
+## Remaining cooldown as a 0..1 fraction: 0 when ready, 1 right after the cast.
+func get_spell_cooldown_fraction(spell_id: StringName) -> float:
+	var spell := SpellCatalog.get_spell(spell_id)
+	if spell == null or spell.cooldown <= 0.0:
 		return 0.0
-	return clampf(ability_cooldown_left / ability.cooldown, 0.0, 1.0)
+	return clampf(get_spell_cooldown_left(spell_id) / spell.cooldown, 0.0, 1.0)
 
 
 static func format_cooldown(seconds: float) -> String:
 	return "Ready" if seconds <= 0.0 else "%.1fs" % seconds
 
 
-func can_use_ability() -> bool:
-	return (
-		not is_defeated
-		and ability_cooldown_left <= 0.0
-		and AbilityCatalog.get_ability(ability_id) != null
-	)
+func can_cast_spell(spell_id: StringName) -> bool:
+	return not is_defeated and knows_spell(spell_id) and get_spell_cooldown_left(spell_id) <= 0.0
 
 
-func get_ability_target(max_health_fraction: float = 1.0) -> HeroActor:
-	var ability := AbilityCatalog.get_ability(ability_id)
-	if ability == null or not is_inside_tree():
+## Whether the player is aiming this slot; only the player ever is.
+func is_targeting_slot(_slot: int) -> bool:
+	return false
+
+
+## The four hotbar entries, always four: {id, name, icon, cooldown_fraction,
+## seconds_left, state, unlock_level}. State is ready, cooling, locked (the job has
+## a spell here but the level is too low), empty (nothing here) or targeting.
+func get_hotbar_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var slots := get_spell_slots()
+	for slot in JobCatalog.SPELL_SLOTS:
+		var listed := JobCatalog.get_slot_spell_id(job_id, slot)
+		var entry := {
+			"id": listed, "name": "", "icon": &"", "cooldown_fraction": 0.0,
+			"seconds_left": 0.0, "state": &"empty",
+			"unlock_level": JobCatalog.get_slot_unlock_level(slot),
+		}
+		var spell := SpellCatalog.get_spell(listed)
+		if spell != null:
+			entry["name"] = spell.display_name
+			entry["icon"] = spell.icon
+			entry["state"] = &"locked"
+			if slots[slot] == listed:
+				var left := get_spell_cooldown_left(listed)
+				entry["cooldown_fraction"] = get_spell_cooldown_fraction(listed)
+				entry["seconds_left"] = left
+				entry["state"] = &"cooling" if left > 0.0 else &"ready"
+				if is_targeting_slot(slot):
+					entry["state"] = &"targeting"
+		entries.append(entry)
+	return entries
+
+
+## The most wounded living friend within `in_range`, at or under `max_health_fraction`.
+## Ties go to the active hero, then to node name.
+func get_wounded_friend(max_health_fraction: float = 1.0, in_range: float = INF) -> HeroActor:
+	if not is_inside_tree():
 		return null
 	var best: HeroActor
 	var best_fraction := INF
-	for actor_node in get_tree().get_nodes_in_group(&"friendly_actors"):
-		var actor := actor_node as HeroActor
-		if (
-			actor == null
-			or actor.is_queued_for_deletion()
-			or actor.is_defeated
-			or actor.health >= actor.max_health
-			or actor.max_health <= 0.0
-			or global_position.distance_to(actor.global_position) > ability.radius
-		):
+	for actor in SpellCasting.friends_in_range(self, in_range):
+		if actor.health >= actor.max_health or actor.max_health <= 0.0:
 			continue
 		var health_fraction := actor.health / actor.max_health
 		if health_fraction > max_health_fraction:
@@ -188,7 +234,7 @@ func get_ability_target(max_health_fraction: float = 1.0) -> HeroActor:
 			or health_fraction < best_fraction
 			or (
 				is_equal_approx(health_fraction, best_fraction)
-				and _ability_target_wins_tie(actor, best)
+				and _spell_target_wins_tie(actor, best)
 			)
 		):
 			best = actor
@@ -196,8 +242,8 @@ func get_ability_target(max_health_fraction: float = 1.0) -> HeroActor:
 	return best
 
 
-func _ability_target_wins_tie(candidate: HeroActor, current: HeroActor) -> bool:
-	var active_hero := _ability_active_hero()
+func _spell_target_wins_tie(candidate: HeroActor, current: HeroActor) -> bool:
+	var active_hero := _spell_active_hero()
 	if candidate == active_hero and current != active_hero:
 		return true
 	if current == active_hero:
@@ -205,41 +251,49 @@ func _ability_target_wins_tie(candidate: HeroActor, current: HeroActor) -> bool:
 	return candidate.name.naturalnocasecmp_to(current.name) < 0
 
 
-func _ability_active_hero() -> HeroActor:
+func _spell_active_hero() -> HeroActor:
 	return self
 
 
-func use_ability() -> bool:
-	if not can_use_ability():
+## Looks at a cast without spending anything: {valid, reason, target, point, radius}.
+func preview_spell(spell_id: StringName, aim: Variant = null) -> Dictionary:
+	var spell := SpellCatalog.get_spell(spell_id)
+	if spell == null or not is_inside_tree():
+		return {"valid": false, "reason": "", "target": null, "point": global_position, "radius": 0.0}
+	return SpellCasting.resolve(self, spell, aim)
+
+
+## Casts a known spell that is off cooldown. `aim` is the cursor point, a chosen
+## target node, or null. An invalid cast spends nothing and says why.
+func cast_spell(spell_id: StringName, aim: Variant = null) -> bool:
+	if not can_cast_spell(spell_id) or not is_inside_tree():
 		return false
-	var ability := AbilityCatalog.get_ability(ability_id)
-	var target := get_ability_target()
-	if target == null:
-		ability_feedback.emit("No one needs healing")
+	var spell := SpellCatalog.get_spell(spell_id)
+	var resolution := SpellCasting.resolve(self, spell, aim)
+	if not bool(resolution["valid"]):
+		spell_feedback.emit(String(resolution["reason"]))
 		return false
-	var amount := ability.heal_amount
-	if target == self:
-		amount *= ability.self_heal_fraction
-	var applied := target.heal(amount)
-	total_healing_done += applied
-	ability_cooldown_left = ability.cooldown
+	spell_cooldowns[spell_id] = spell.cooldown
+	SpellCasting.apply(self, spell, resolution)
 	if sprite != null:
-		sprite.strike(&"mend", global_position.direction_to(target.global_position))
-
-	var pulse := HEAL_PULSE_EFFECT.new()
-	var effect_parent := get_tree().current_scene
-	if effect_parent == null:
-		effect_parent = get_tree().root
-	effect_parent.add_child(pulse)
-	pulse.add_to_group(TRANSIENT_COMBAT_GROUP)
-	pulse.global_position = global_position
-	pulse.configure(ability.radius, ability.color)
-
-	var target_effect := HEAL_TARGET_EFFECT.new()
-	effect_parent.add_child(target_effect)
-	target_effect.add_to_group(TRANSIENT_COMBAT_GROUP)
-	target_effect.configure(target, applied, ability.color)
+		var pose := &"staff" if spell_id == &"meteor" else (&"sword" if spell_id == &"shield_bash" else &"mend")
+		var target := resolution["target"] as Node2D
+		var toward := resolution["point"] as Vector2
+		sprite.strike(pose, global_position.direction_to(target.global_position if target != null else toward))
+	spell_cast.emit(spell_id, resolution)
 	return true
+
+
+## Protects against a share of damage for `duration`. Casts never stack: a stronger
+## one replaces a weaker, an equal one lasts the longer, a weaker one is ignored.
+func apply_guard(reduction: float, duration: float) -> void:
+	if is_defeated or reduction <= 0.0 or duration <= 0.0:
+		return
+	if guard_time_left <= 0.0 or reduction > guard_reduction:
+		guard_reduction = reduction
+		guard_time_left = duration
+	elif is_equal_approx(reduction, guard_reduction):
+		guard_time_left = maxf(guard_time_left, duration)
 
 
 func heal(amount: float) -> float:
@@ -252,21 +306,54 @@ func heal(amount: float) -> float:
 
 
 func can_attack() -> bool:
-	return not is_defeated and float(attack_cooldowns.get(selected_weapon_id, 0.0)) <= 0.0
+	return can_attack_with(selected_weapon_id)
 
 
+## Whether this loadout weapon may attack now: alive and its own cooldown spent.
+func can_attack_with(weapon_id: StringName) -> bool:
+	return (
+		not is_defeated
+		and weapon_loadout.has(weapon_id)
+		and float(attack_cooldowns.get(weapon_id, 0.0)) <= 0.0
+	)
+
+
+## An echo picks its weapon by range and need (`select_weapon`), then attacks with it.
+## It has one brain and no buttons, so the shared lockout does not apply to it.
 func attack_selected_weapon() -> bool:
-	if not can_attack():
+	return attack_with(selected_weapon_id)
+
+
+## The player's two buttons: slot 0 is the first loadout weapon (left click), slot 1
+## the second (right click). Both are always live, each with its own cooldown; only
+## the short shared lockout keeps one stroke from landing both.
+func attack_slot(slot_index: int) -> bool:
+	if slot_index < 0 or slot_index >= weapon_loadout.size():
 		return false
-	var weapon := WeaponCatalog.get_weapon(selected_weapon_id)
+	var weapon_id := weapon_loadout[slot_index]
+	if attack_lockout_left > 0.0 and weapon_id != _last_attack_weapon:
+		return false
+	if not attack_with(weapon_id):
+		return false
+	attack_lockout_left = ATTACK_LOCKOUT
+	_last_attack_weapon = weapon_id
+	return true
+
+
+func attack_with(weapon_id: StringName) -> bool:
+	if not can_attack_with(weapon_id):
+		return false
+	var weapon := WeaponCatalog.get_weapon(weapon_id)
 	if weapon == null:
-		push_error("Unknown selected weapon ID: %s" % selected_weapon_id)
+		push_error("Unknown weapon ID: %s" % weapon_id)
 		return false
+	# `selected_weapon_id` is the weapon in hand: the echo's choice, or the player's last swing.
+	select_weapon(weapon_id)
 	if weapon.attack_kind == WeaponDefinition.AttackKind.MELEE:
 		_swing_melee(weapon)
 	else:
 		_fire_projectile(weapon)
-	attack_cooldowns[selected_weapon_id] = weapon.cooldown
+	attack_cooldowns[weapon_id] = weapon.cooldown
 	if sprite != null:
 		sprite.strike(weapon.id, aim_direction)
 	return true
@@ -326,9 +413,22 @@ func apply_progression_stats(new_max_health: float, new_attack_damage: float) ->
 	health_changed.emit(health, max_health)
 
 
+## Stats after a choice was undone. A lower maximum takes the same amount off the
+## current health (never below 1, never above what it was), so picking and undoing
+## Vitality cannot heal. Loadout and cooldowns stay as they are.
+func revert_progression_stats(progression: HeroProgression) -> void:
+	var health_drop := maxf(max_health - progression.get_max_health(), 0.0)
+	var before := health
+	apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
+	if health_drop > 0.0:
+		health = clampf(before - health_drop, minf(1.0, before), max_health)
+		health_changed.emit(health, max_health)
+
+
 func apply_progression(progression: HeroProgression, full_heal: bool = false) -> bool:
 	if progression == null or not apply_job_loadout(progression.get_job_id()):
 		return false
+	spell_level = progression.level
 	apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
 	if full_heal:
 		health = max_health
@@ -339,7 +439,10 @@ func apply_progression(progression: HeroProgression, full_heal: bool = false) ->
 func take_damage(amount: float) -> void:
 	if is_defeated or amount <= 0.0 or invulnerability_time_left > 0.0:
 		return
-	health = maxf(health - amount, 0.0)
+	var taken := amount * (1.0 - JobCatalog.get_damage_reduction(job_id))
+	if guard_time_left > 0.0:
+		taken *= 1.0 - guard_reduction
+	health = maxf(health - taken, 0.0)
 	if sprite != null:
 		sprite.flash()
 		HitEffect.spawn(self, true)
@@ -355,8 +458,11 @@ func reset_actor(spawn_position: Vector2, use_spawn_invulnerability: bool = true
 	velocity = Vector2.ZERO
 	health = max_health
 	is_defeated = false
+	attack_lockout_left = 0.0
 	invulnerability_time_left = spawn_invulnerability if use_spawn_invulnerability else 0.0
-	ability_cooldown_left = 0.0
+	spell_cooldowns.clear()
+	guard_reduction = 0.0
+	guard_time_left = 0.0
 	total_healing_done = 0.0
 	for weapon_id: StringName in attack_cooldowns:
 		attack_cooldowns[weapon_id] = 0.0

@@ -11,6 +11,9 @@ const RECORD_LEVELS := [7, 4, 6, 3]
 @export var grant_pending_levels := true
 ## True turns on "only between fights" with one enemy alive: sheets open, choices wait.
 @export var require_clear := false
+## Spends this many queued choices (the second option each) once the sheets are open,
+## so Undo shows on the sheets that spent one.
+@export var spend_choices := 0
 
 
 func _ready() -> void:
@@ -43,3 +46,5 @@ func _ready() -> void:
 		main.get_node("Enemies").add_child(enemy)
 		main.level_up_requires_clear = true
 	main.open_level_up()
+	for _i in spend_choices:
+		main._apply_pending_choice(1)

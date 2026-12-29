@@ -7,6 +7,8 @@ extends Node2D
 
 signal state_changed(new_state: StringName)
 signal enemy_defeated(experience_reward: int)
+## Where a killed enemy fell.
+signal enemy_killed(at: Vector2)
 ## Emitted once per finished encounter, with a plain-data report dictionary.
 signal report_ready(report: Dictionary)
 
@@ -213,6 +215,7 @@ func _spawn_enemy(enemy_id: StringName, spawn_position: Vector2, grace: float) -
 	enemy.max_health *= _enemy_health_multiplier
 	enemy.set_simulation_seed(random.randi())
 	enemy.defeated.connect(_on_enemy_defeated)
+	enemy.killed.connect(enemy_killed.emit)
 	enemy.dealt_damage.connect(_on_enemy_dealt_damage)
 	if enemy.has_signal(&"cast_resolved"):
 		enemy.connect(&"cast_resolved", _on_cast_resolved)
