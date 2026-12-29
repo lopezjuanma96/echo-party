@@ -149,11 +149,12 @@ func _test_focus_addressing_and_snap_back() -> void:
 		"only the addressed echo's marker follows the target"
 	)
 	_expect(
-		InputMap.action_get_events(&"weapon_previous").is_empty()
-		and InputMap.action_get_events(&"weapon_next").is_empty()
-		and not InputMap.action_get_events(&"weapon_slot_1").is_empty()
-		and not InputMap.action_get_events(&"weapon_slot_2").is_empty(),
-		"the wheel leaves weapon cycling while number-key weapon slots remain bound"
+		not InputMap.has_action(&"weapon_previous")
+		and not InputMap.has_action(&"weapon_next")
+		and not InputMap.has_action(&"weapon_slot_1")
+		and not InputMap.has_action(&"weapon_slot_2")
+		and not InputMap.has_action(&"ability_1"),
+		"the wheel only addresses echoes and the weapon-slot and ability actions are gone"
 	)
 	main.free()
 
@@ -346,6 +347,7 @@ func _test_mcp_state_is_plain() -> void:
 func _test_two_row_hud_layout() -> void:
 	root.size = Vector2i(1280, 720)
 	var main := _two_echo_main(5, &"")
+	main.hud.toggle_detail()
 	current_scene = main
 	await process_frame
 	await process_frame

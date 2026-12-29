@@ -25,7 +25,7 @@ default candidate destination used by `Main.resolve_default()` in tests and
 tooling: first empty party slot, then first empty memorial slot, then party
 slot 1. `RosterCapacity` maps persisted unlock
 IDs to party and memorial capacities and reports newly earned unlocks.
-`JobCatalog` resolves stable job IDs to display names, ability IDs, tactical
+`JobCatalog` resolves stable job IDs to display names, spell IDs, tactical
 postures, and capability tags (`provides`). `PartyNeeds` is the pure coverage
 logic over those tags: given job IDs and need tags it returns the covered needs
 with their covering job and the uncovered ones, and builds the Trial annotation
@@ -168,10 +168,15 @@ They use memory-only storage unless `save_slot` selects
 `user://playtest_saves/<slot>.json`; `reset_save` removes that slot before
 `Main` loads it. They are not part of the shipped game flow.
 
-`AbilityCatalog` resolves stable ability IDs to `AbilityDefinition` resources;
-Mend is the first immediate ability. `HeroActor` is the smallest shared combat
+`SpellCatalog` resolves stable spell IDs to `SpellDefinition` resources (cooldown,
+targeting, range, radius, effect). `SpellCasting` holds the rules: `resolve` is a
+pure look at what a cast would hit, shared by the player's aim preview, the echo's
+check and the real cast, and `apply` does the effect. Known spells derive from job
+and level, so the save holds none. `SpellPreview` and `SpellVisual` only draw. For
+echoes, `EchoSpells` decides when to cast and `EchoTactics` where to stand; both are
+stateless rules over what enemies expose through `get_threat()`. `HeroActor` is the smallest shared combat
 contract for active heroes and echoes: health, progression-derived stats,
-stable weapon loadouts, attack and ability cooldowns, heal targeting, aiming,
+stable weapon loadouts, attack and spell cooldowns, aiming,
 and melee/projectile execution. Player code adds direct input, movement, and
 dodge behavior. Echo code adds the deterministic tactical policy
 (slot-specific follow anchors, leash-bounded target selection with stable

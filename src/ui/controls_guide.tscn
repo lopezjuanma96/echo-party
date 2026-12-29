@@ -15,7 +15,7 @@ offset_bottom = 684.0
 
 [node name="Content" type="VBoxContainer" parent="Panel"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="Heading" type="Label" parent="Panel/Content"]
@@ -29,6 +29,12 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_constants/separation = 56
 alignment = 1
+
+[node name="HudDetail" type="Label" parent="Panel/Content"]
+layout_mode = 2
+theme_type_variation = &"GuideText"
+text = "F10   ·   Compact / Full HUD     ·     HUD size in Pause"
+horizontal_alignment = 1
 
 [node name="Back" type="Button" parent="Panel/Content"]
 custom_minimum_size = Vector2(300, 60)

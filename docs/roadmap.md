@@ -96,10 +96,40 @@ half the XP, and a save migration), the deferred level-up indicator and `C` / `R
 hotkey, and a crowd that grows in the open arena are in. Human playtests of the
 new pace are still open.
 
+Playtest (2026-12-28): a narrated 12-minute session with all three jobs set the
+current work, listed with timestamps in the
+[follow-up plan](plans/m4-playtest-2026-12-28.md). The main findings: echoes died
+in telegraphed attacks they never tried to leave, the HUD showed debugging detail
+all the time, the roster screen had no way out, and there were no spells or
+defence to build around. Answers in this pass: echo tactics and strategies,
+two-button attacks with four spell slots, Vanguard armour, field drops, a compact
+HUD, undo on the character sheets, and reinforcements in the early rooms. All
+their numbers are provisional until the next human playtest.
+
 Order: the visual pass, including the title and pause menus, starts first and
 runs alongside the room sequence. It replaces the placeholder shapes early so
 human playtests start from a game worth playing. It runs on its own branch
 and pauses when its model is out of credits, while gameplay slices continue.
+
+### Next In M4
+
+In rough order, from the same session and from what is still open above:
+
+1. Human playtest of the spell and strategy build, with the questions listed in
+   the follow-up plan.
+2. The boss ([plan](plans/m4-boss.md)). Its open decisions B1, B2, B5 and B11 need
+   a look first: echoes now evade, and Guard and Frost Ring did not exist when it
+   was written.
+3. Skill trees, next to start (user, 2026-12-28): how spells grow and what fills
+   slots 3 and 4. See the [handoff notes](plans/m4-skill-trees.md). There is no
+   healing attribute, by the user's decision.
+4. Onboarding: teach telegraphs, interrupts, spells and echo strategies in play,
+   so the compact HUD can stay quiet.
+5. The audio pass ([proposal](plans/m4-audio-direction.md)).
+6. A central room between runs with an equipment screen, where weapons are
+   changed instead of in combat. Set aside by the user for now, like the boss and
+   audio.
+7. Complete run summary, including what each echo did and what defeated it.
 
 ## Later Exploration
 

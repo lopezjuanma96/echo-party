@@ -1,0 +1,211 @@
+extends SceneTree
+
+const MAIN := preload("res://src/main/main.tscn")
+const CONFIG := "user://test_saves/hud.cfg"
+const JOBS: Array[StringName] = [&"mender", &"arcanist"]
+const NONE: Array[int] = []
+
+var _failures: Array[String] = []
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	root.size = Vector2i(1280, 720)
+	var main := MAIN.instantiate()
+	main.party_slots = 2
+	main.save_path = ""
+	root.add_child(main)
+	current_scene = main
+	await _settings(main)
+	await _party(main)
+	await _trial(main)
+	await _loot(main)
+	main.free()
+	if _failures.is_empty():
+		print("HUD settings, party, hotbar, Trial and pickup layout passed.")
+	else:
+		for failure in _failures:
+			push_error(failure)
+	quit(0 if _failures.is_empty() else 1)
+
+
+func _expect(ok: bool, description: String) -> void:
+	if not ok:
+		_failures.append(description)
+
+
+func _frames() -> void:
+	for i in 4:
+		await process_frame
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	root.push_input(event)
+	event.pressed = false
+	root.push_input(event)
+
+
+func _settings(main: Node) -> void:
+	var hud: RunHud = main.hud
+	await _frames()
+	_expect(not hud.settings.full and hud.settings.size_index == 0 and hud.settings._path.is_empty(),
+		"a headless run defaults to Compact and Auto in memory")
+	_expect(hud.settings.ui_scale(0.736) > 1 and hud.settings.ui_scale(1.5) < 1,
+		"Auto counteracts the real canvas magnification")
+	_expect(hud.actions.spells[0].state == &"empty", "Novice has no spell")
+	DirAccess.make_dir_recursive_absolute("user://test_saves")
+	if FileAccess.file_exists(CONFIG):
+		DirAccess.remove_absolute(CONFIG)
+	hud.settings = HudSettings.new(CONFIG)
+	var zoom: Vector2 = main.player.get_node("Camera2D").zoom
+	_key(KEY_F10)
+	_expect(hud.settings.full and main.experience_value.is_visible_in_tree(), "F10 expands the readout")
+	main._pause_run()
+	main.pause_menu.get_node("Menu/Size").pressed.emit()
+	var restored := HudSettings.new(CONFIG)
+	_expect(restored.full and restored.size_index == 1 and is_equal_approx(hud.ui_scale, 0.82)
+		and main.player.get_node("Camera2D").zoom == zoom, "detail and size persist independently of camera")
+	main.pause_menu.get_node("Menu/Detail").pressed.emit()
+	_expect(not HudSettings.new(CONFIG).full and paused, "menu detail changes persist without resuming")
+	for i in 3:
+		main.pause_menu.get_node("Menu/Size").pressed.emit()
+	main._resume_run()
+	hud.settings = HudSettings.new("")
+	DirAccess.remove_absolute(CONFIG)
+
+
+func _party(main: Node) -> void:
+	main.apply_scenario(&"vanguard", &"", 5, &"", JOBS, NONE, NONE, &"gate_yard")
+	await _frames()
+	var area := 0.0
+	for panel: Control in main._hud_panels:
+		if panel.visible:
+			area += panel.get_global_rect().get_area()
+	print("Compact 2-echo room footprint: %.2f%%" % (100 * area / (1280 * 720)))
+	_expect(area <= 0.09 * 1280 * 720, "the two-echo HUD stays near nine percent")
+	var strip: PartyStrip = main.hud.party
+	var one: EchoStatusOverlay = main.echoes[0].get_node("StatusOverlay")
+	var two: EchoStatusOverlay = main.echoes[1].get_node("StatusOverlay")
+	_expect(strip.recipient == -1 and one.addressed and two.addressed, "All marks both echoes")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	root.push_input(wheel)
+	await _frames()
+	_expect(strip.recipient == 1 and not one.addressed and two.addressed, "wheel marks only Echo 2")
+	_key(KEY_Q)
+	await _frames()
+	_expect(strip.recipient == -1 and strip.acknowledgement == "2 holding · next: All"
+		and strip.strategies == [&"follow", &"hold"] and one.addressed and two.addressed,
+		"the addressed stance survives reset to All")
+	main.hud.refresh(2.0)
+	_expect(strip.acknowledgement.is_empty(), "the acknowledgement expires")
+	main.player.health = 12
+	for actor: EchoActor in main.echoes:
+		actor.position = main.player.position
+	main.hud.refresh(0.0)
+	var bounds := [one.badge_rect, one.track_rect, two.badge_rect, two.track_rect]
+	for i in bounds.size():
+		for j in i:
+			_expect(not bounds[i].intersects(bounds[j]), "stacked world labels and bars separate")
+	_expect(main.player.z_index > main.echo.z_index, "the active hero draws over echoes")
+	var enemy := get_first_node_in_group(&"enemies") as EnemyActor
+	main.echo.invulnerability_time_left = 0
+	enemy._deal_damage(main.echo, 1000)
+	_expect(strip.causes.get(0, "") == String(enemy.enemy_id).capitalize(), "defeated row retains the killing source")
+	main.player.position = Vector2(-810, -470)
+	main.player.get_node("Camera2D").reset_smoothing()
+	await _frames()
+	var hero_at: Vector2 = main.player.get_global_transform_with_canvas().origin
+	var panel: Control = main.get_node("HUD/RunStatus")
+	_expect(not panel.get_global_rect().has_point(hero_at) and panel.modulate.a == 1.0,
+		"the corner panel moves without fading HP")
+
+
+func _trial(main: Node) -> void:
+	main.apply_scenario(&"mender", &"", 5, &"", JOBS, NONE, NONE, &"trial_hall")
+	await _frames()
+	var hud: RunHud = main.hud
+	_expect(not main.trial_panel.visible and main.trial_banner.visible and main.trial_banner_countdown.text.contains("Begins"),
+		"the warning counts down")
+	var spell: Dictionary = hud.actions.spells[0]
+	_expect(spell.id == &"mend" and spell.state == &"ready", "the hero's live Mend fills slot one")
+	_expect(hud.actions.spells[1].state == &"locked" and hud.actions.spells[2].state == &"empty",
+		"Sanctuary shows locked until level 6 and slots 3 and 4 are empty")
+	main.player.spell_cooldowns[&"mend"] = 3.0
+	hud.refresh(0)
+	_expect(hud.actions.spells[0].state == &"cooling" and hud.actions.spells[0].cooldown_fraction > 0,
+		"the spell sweep uses the actor's own cooldown")
+	hud.actions.set_spells([spell, {"state": &"empty"}, {"state": &"locked"},
+		{"id": &"future", "name": "Test", "state": &"targeting", "icon": &"meteor"}])
+	_expect(hud.actions.spells.size() == 4 and hud.actions.spells[3].state == &"targeting",
+		"the fourth spell can target independently")
+	for i in 181:
+		main.encounter_director._physics_process(1.0 / 60.0)
+	main._update_trial_hud()
+	_expect(hud.summary.text.contains("in progress") and not main.trial_banner.visible, "timer replaces warning")
+	main.player.take_loot(&"rally_flask")
+	main.player.health = 10
+	_expect(main.player.use_item(), "Rally consumed")
+	main.debug_clear_encounter()
+	main.room_runner.step()
+	main._update_trial_hud()
+	_expect(not main.trial_report.visible and hud.summary.text.contains("F10"), "compact offers report inspection")
+	_key(KEY_F10)
+	_expect(main.trial_report.visible, "Full exposes the unexpired report")
+	main.player.position = RoomCatalog.EAST_EXIT.get_center()
+	main._on_room_exit_reached()
+	await _frames()
+	_expect(not main.trial_panel.visible and not main.trial_report.visible
+		and hud.actions.item_text == "Rally used", "arena clears Trial UI and keeps spent F")
+	_key(KEY_F)
+	_expect(main._loot_callout.get_child(0).text == "No item held", "empty F gives feedback")
+	_key(KEY_F10)
+	_expect(not main.trial_panel.visible, "toggling cannot resurrect the panel in the arena")
+
+
+func _loot(main: Node) -> void:
+	main.apply_scenario(&"arcanist", &"", 3, &"", JOBS, NONE, NONE, &"gate_yard")
+	main.room_runner.debug_clear_room()
+	main.player.take_loot(&"splinter_bead")
+	main.player.position = Vector2(404, -128)
+	main.player.get_node("Camera2D").reset_smoothing()
+	main._on_trial_report_ready({"display_name": "Bell Court", "outcome": "failed", "time": 17})
+	main.debug_grant_experience(100)
+	for full in [false, true]:
+		if full:
+			_key(KEY_F10)
+		for size_index in HudSettings.SIZES.size():
+			main.hud.settings.size_index = size_index
+			await _frames()
+			var upper: LootPickup = main._loot_pickups[0]
+			var lower: LootPickup = main._loot_pickups[1]
+			_expect(upper.summary.visible and not lower.summary.visible and upper._replaces_label.visible
+				and lower._replaces_label.visible, "only the near card expands, both warn about replacement")
+			var cards: Array[Rect2] = []
+			for pickup: LootPickup in main._loot_pickups:
+				var rect := Rect2(pickup.panel.get_global_transform_with_canvas().origin,
+					pickup.panel.size * pickup.panel.scale)
+				_expect(pickup.panel.visible and root.get_visible_rect().encloses(rect), "pickup card on screen")
+				for other in cards:
+					_expect(not rect.intersects(other), "pickup cards clear each other")
+				for panel: Control in main._hud_panels:
+					if panel.visible:
+						_expect(not panel.get_global_rect().intersects(rect),
+							"pickup %s clears %s in size %d, full=%s" % [rect, panel.name, size_index, full])
+				cards.append(rect)
+	# In the middle of the room both diamonds sit on the report's usual right edge.
+	main.player.position = Vector2.ZERO
+	main.player.get_node("Camera2D").reset_smoothing()
+	await _frames()
+	_expect(main.trial_report.visible, "the previous Trial remains inspectable")
+	for pickup: LootPickup in main._loot_pickups:
+		var marker := pickup.get_global_transform_with_canvas().origin
+		_expect(not main.trial_report.get_global_rect().grow(20).has_point(marker),
+			"previous Trial clears the actual floor marker")

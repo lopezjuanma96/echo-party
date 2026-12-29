@@ -10,9 +10,19 @@ that accepts video and audio (currently `codex` / `gpt-6.3-astra`) reviews
 the recording. The goal is evidence a headless test or an MCP playtest cannot
 give: where a real player hesitates, misreads, or stops enjoying the game.
 
-Status: not yet trialled. The first session should also record how Codex
-receives the video (file path or attachment), what length it accepts, and
-roughly what one review costs. Update this skill with what is learned.
+Status: trialled on 2026-12-28 with a 12:50 session. Codex read a local MP4
+path directly, video and narration, as one 770 s file (1280x720, 20 fps,
+about 120 MB). What made that review useful:
+
+- Transcribe first with Whisper `large-v3` (`faster-whisper` through `uv run
+  --with`, about a minute on the GPU) and hand over the transcript. The reviewer
+  still caught mishearings from the audio, such as "debug screen".
+- Also hand over one frame every 2 s and contact sheets (`fps=1/5,tile=5x4`).
+  The reviewer cut its own 10-20 fps strips around each death, which showed the
+  exact lethal attack.
+- Ask for a per-element HUD verdict and a death reconstruction table. Both could
+  be used as the spec for the follow-up work without rewriting.
+- Keep recordings and derived files under `~/echo-party-footage/<date>/`.
 
 ## Recording
 

@@ -3,6 +3,8 @@ extends CharacterBody2D
 
 
 signal defeated(experience_reward: int)
+## Emitted right after `defeated`, with where the enemy fell. Field drops listen.
+signal killed(at: Vector2)
 signal dealt_damage(enemy_id: StringName, target: Node, applied: float)
 
 
@@ -32,6 +34,10 @@ var is_defeated := false
 var sprite: CombatSprite
 var _base_body_color := Color.WHITE
 var _spawn_grace_elapsed := 0.0
+## Seconds of freeze left. While above zero the enemy neither moves nor attacks nor
+## advances any timer; see `apply_freeze`.
+var _freeze_left := 0.0
+var _frost: FrostShell
 
 
 func _ready() -> void:
@@ -43,10 +49,14 @@ func _ready() -> void:
 		dealt_damage.connect(_show_contact)
 	random.seed = simulation_seed
 	_choose_direction()
+	if _freeze_left > 0.0:
+		_show_frost()
 
 
 func _process(_delta: float) -> void:
-	sprite.modulate.a = body.color.a
+	# Colour states set `body.color`; the frost tint lives in `modulate`, so a thaw
+	# only has to clear it and every state colour is still where it was.
+	sprite.modulate = Color(body.modulate, body.color.a)
 	sprite.animate(velocity, _sprite_direction(), _sprite_pose())
 
 
@@ -85,16 +95,71 @@ func _physics_process(delta: float) -> void:
 	_damage_contact(delta)
 
 
+## The shared gate at the top of every `_physics_process`: true means this step
+## is spent (spawning in, or frozen) and the subclass must do nothing else. Spawn
+## grace is not behaviour, so it keeps running under a freeze.
 func _advance_spawn_grace(delta: float) -> bool:
-	if spawn_grace <= 0.0:
+	var frozen := _advance_freeze(delta)
+	if spawn_grace > 0.0:
+		_spawn_grace_elapsed += delta
+		spawn_grace = maxf(spawn_grace - delta, 0.0)
+		var pulse := 0.5 + 0.5 * sin(_spawn_grace_elapsed * 18.0)
+		body.color = Color(_base_body_color, lerpf(0.35, 1.0, pulse))
+		if spawn_grace <= 0.0:
+			body.color = _base_body_color
+		return true
+	if frozen:
+		velocity = Vector2.ZERO
+		return true
+	return false
+
+
+## Freezes this enemy for `seconds`. A longer freeze replaces a shorter one and a
+## shorter one never cuts a longer one. It still takes damage, an interrupting
+## hit still breaks a cast, and darts already in flight keep flying.
+func apply_freeze(seconds: float) -> void:
+	if is_defeated or seconds <= 0.0:
+		return
+	_freeze_left = maxf(_freeze_left, seconds)
+	if is_node_ready():
+		_show_frost()
+
+
+func is_frozen() -> bool:
+	return _freeze_left > 0.0
+
+
+func get_freeze_left() -> float:
+	return _freeze_left
+
+
+## Returns whether the enemy is frozen for this step. The step that runs the
+## freeze out is still a frozen one.
+func _advance_freeze(delta: float) -> bool:
+	if _freeze_left <= 0.0:
 		return false
-	_spawn_grace_elapsed += delta
-	spawn_grace = maxf(spawn_grace - delta, 0.0)
-	var pulse := 0.5 + 0.5 * sin(_spawn_grace_elapsed * 18.0)
-	body.color = Color(_base_body_color, lerpf(0.35, 1.0, pulse))
-	if spawn_grace <= 0.0:
-		body.color = _base_body_color
+	_freeze_left = maxf(_freeze_left - delta, 0.0)
+	if _frost != null:
+		_frost.set_remaining(_freeze_left)
+	if _freeze_left <= 0.0:
+		_hide_frost()
 	return true
+
+
+func _show_frost() -> void:
+	if _frost == null:
+		_frost = FrostShell.attach(self, body)
+	_frost.set_remaining(_freeze_left)
+	body.modulate = FrostShell.TINT
+	sprite.frozen = true
+
+
+func _hide_frost() -> void:
+	body.modulate = Color.WHITE
+	sprite.frozen = false
+	if _frost != null:
+		_frost.queue_free()
+		_frost = null
 
 
 func _choose_direction() -> void:
@@ -152,6 +217,7 @@ func take_damage(amount: float, interrupts: bool = false) -> void:
 	if health <= 0.0:
 		is_defeated = true
 		defeated.emit(experience_reward)
+		killed.emit(global_position)
 		queue_free()
 		return
 	_on_damaged(amount, interrupts)
@@ -168,6 +234,16 @@ func is_casting() -> bool:
 	return false
 
 
+## What this enemy is about to hit, as plain data for echo tactics; empty when it
+## threatens nothing. Circles: {kind: &"circle", id, center, radius, time_left,
+## damage}. Lines (darts, locked aim): {kind: &"line", id, origin, direction,
+## length, speed, delay, radius, damage}. `time_left` and `delay` count seconds
+## until the hit resolves or the dart starts moving. Geometry matches the real hit
+## test of the subclass, not its drawing.
+func get_threat() -> Dictionary:
+	return {}
+
+
 func _mcp_state() -> Dictionary:
 	return {
 		"enemy_id": String(enemy_id),
@@ -181,4 +257,5 @@ func _mcp_state() -> Dictionary:
 		"contact_damage": contact_damage,
 		"contact_interval": contact_interval,
 		"stable_spawn_order": stable_spawn_order,
+		"is_frozen": is_frozen(),
 	}

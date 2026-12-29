@@ -3,6 +3,8 @@ extends Node2D
 
 
 signal enemy_defeated(experience_reward: int)
+## Where a killed enemy fell. Not emitted when enemies are cleared or trimmed.
+signal enemy_killed(at: Vector2)
 
 const DEFAULT_ENEMY_SCENE := preload("res://src/enemy/enemy.tscn")
 const SKITTER_PACK_SIZE := 4
@@ -157,6 +159,7 @@ func _spawn_enemy_of_type(
 	if grace >= 0.0:
 		enemy.spawn_grace = grace
 	enemy.defeated.connect(_on_enemy_defeated)
+	enemy.killed.connect(enemy_killed.emit)
 	add_child(enemy)
 	return enemy
 

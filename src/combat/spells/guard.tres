@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SpellDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/spell_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"guard"
+display_name = "Guard"
+cooldown = 10.0
+targeting = &"around_self"
+radius = 130.0
+icon = &"guard"
+color = Color(1, 0.89, 0.46, 1)
+effect = &"guard"
+duration = 2.5
+reduction = 0.6

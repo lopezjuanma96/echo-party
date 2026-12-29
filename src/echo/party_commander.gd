@@ -64,8 +64,25 @@ func toggle_hold(echoes: Array[EchoActor]) -> bool:
 	return should_hold and not targets.is_empty()
 
 
+## Cycles the strategy of the addressed echoes follow → press → keep_back → follow.
+## Everyone addressed moves to the same next strategy: the one after the first
+## addressed echo's own, so a mixed party converges. Selecting a strategy ends hold.
+## Returns the strategy set, or &"" when no echo was addressed.
+func cycle_strategy(echoes: Array[EchoActor]) -> StringName:
+	var command_address := address
+	var targets := addressed(echoes)
+	var next := &""
+	if not targets.is_empty():
+		next = targets[0].next_strategy()
+		for echo in targets:
+			echo.set_strategy(next)
+	_record_command(command_address, "strategy", String(next))
+	return next
+
+
 ## Brings living echoes into a new room with the hero: standing at their follow
-## anchors with no focus, hold, or regroup, and the address back on All.
+## anchors with no focus or regroup (their strategy, hold included, carries over
+## with a fresh post), and the address back on All.
 func arrive(echoes: Array[EchoActor], entry: Vector2) -> void:
 	address = ADDRESS_ALL
 	for echo in echoes:
@@ -77,7 +94,7 @@ func arrive(echoes: Array[EchoActor], entry: Vector2) -> void:
 		echo.focused_target = null
 		echo.current_target = null
 		echo.intent_target = null
-		echo.is_holding_position = false
+		echo.reset_hold_post()
 		echo.is_regrouping = false
 		echo.current_intent = &"idle"
 

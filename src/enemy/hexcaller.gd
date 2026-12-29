@@ -70,6 +70,21 @@ func is_casting() -> bool:
 	return state == &"cast"
 
 
+func get_threat() -> Dictionary:
+	if state != &"cast" or spawn_grace > 0.0:
+		return {}
+	return {
+		"kind": &"circle",
+		"id": get_instance_id(),
+		"center": circle_center,
+		"radius": CIRCLE_RADIUS,
+		"time_left": state_time_left + get_freeze_left(),
+		"damage": CIRCLE_DAMAGE,
+		"interruptible": true,
+		"source_position": global_position,
+	}
+
+
 func _tick_kite() -> void:
 	target = EnemyTargeting.nearest_friendly(self)
 	state_time_left = cast_cooldown_left
@@ -207,4 +222,5 @@ func _mcp_state() -> Dictionary:
 		"circle_x": circle_center.x,
 		"circle_y": circle_center.y,
 		"stable_spawn_order": stable_spawn_order,
+		"is_frozen": is_frozen(),
 	}

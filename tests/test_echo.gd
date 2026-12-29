@@ -219,9 +219,10 @@ func _test_echo_commands() -> void:
 	echo.command_regroup()
 	_expect(
 		echo.focused_target == null
-		and not echo.is_holding_position
-		and echo.is_regrouping,
-		"regroup clears focus and hold stance"
+		and echo.is_holding_position
+		and echo.is_regrouping
+		and echo.get_command_status() == &"regroup",
+		"regroup clears focus but keeps the hold strategy"
 	)
 	echo.position = Vector2(300.0, 0.0)
 	echo._physics_process(0.0)
@@ -231,8 +232,12 @@ func _test_echo_commands() -> void:
 	)
 	echo.position = Vector2(10.0, 0.0)
 	echo._physics_process(0.0)
-	_expect(not echo.is_regrouping, "regroup completes after reaching the active hero")
-	echo.toggle_hold_position()
+	_expect(
+		not echo.is_regrouping
+		and echo.is_holding_position
+		and echo.hold_point.is_equal_approx(echo.global_position),
+		"regroup completes after reaching the active hero and the hold post moves there"
+	)
 	echo.position = Vector2(300.0, 0.0)
 	nearest.position = Vector2(2000.0, 0.0)
 	focused.position = Vector2(2000.0, 0.0)
@@ -255,7 +260,7 @@ func _test_new_run_reset() -> void:
 	player.apply_job_loadout(HeroProgression.JOB_VANGUARD)
 	player.attack_cooldowns[&"sword"] = 2.0
 	player.apply_job_loadout(HeroProgression.JOB_MENDER)
-	player.ability_cooldown_left = 3.0
+	player.spell_cooldowns[&"mend"] = 3.0
 	player.dodge_time_left = 0.1
 	player.dodge_cooldown_left = 0.4
 	player.suppress_combat_input = true
@@ -269,9 +274,9 @@ func _test_new_run_reset() -> void:
 		player.get_weapon_loadout() == [&"knife"]
 		and player.get_selected_weapon_id() == &"knife"
 		and float(player.attack_cooldowns[&"knife"]) == 0.0
-		and player.ability_id == &""
-		and player.ability_cooldown_left == 0.0,
-		"new run restores Knife and clears attack and ability cooldowns"
+		and player.get_spell_slots() == [&"", &"", &"", &""]
+		and player.spell_cooldowns.is_empty(),
+		"new run restores Knife and clears attack and spell cooldowns"
 	)
 	_expect(
 		player.dodge_time_left == 0.0
@@ -370,8 +375,8 @@ func _test_third_job_choice() -> void:
 	_expect(
 		main.progression.get_job_id() == HeroProgression.JOB_MENDER
 		and main.player.get_weapon_loadout() == [&"mace", &"sling"]
-		and main.player.ability_id == &"mend",
-		"third choice applies the Mender job and ability"
+		and main.player.get_spell_slots()[0] == &"mend",
+		"third choice applies the Mender job and Mend"
 	)
 	main.free()
 	paused = false
@@ -381,6 +386,7 @@ func _test_hud_panels_do_not_overlap() -> void:
 	root.size = Vector2i(1280, 720)
 	var main := MainScene.instantiate()
 	root.add_child(main)
+	main.hud.toggle_detail()
 	current_scene = main
 	main.apply_scenario(&"mender", &"mender", 5, &"")
 	await process_frame

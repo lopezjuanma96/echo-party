@@ -20,23 +20,26 @@ const DEFAULT_KEY_BINDINGS := {
 	&"move_up": [KEY_W, KEY_UP],
 	&"move_down": [KEY_S, KEY_DOWN],
 	&"dodge": [KEY_SPACE],
-	&"ability_1": [KEY_E],
-	&"weapon_slot_1": [KEY_1],
-	&"weapon_slot_2": [KEY_2],
+	&"spell_1": [KEY_1],
+	&"spell_2": [KEY_2],
+	&"spell_3": [KEY_3],
+	&"spell_4": [KEY_4],
 	&"echo_regroup": [KEY_R],
 	&"echo_hold": [KEY_Q],
+	&"echo_strategy": [KEY_E],
 }
 const DEFAULT_MOUSE_BINDINGS := {
 	&"basic_attack": [MOUSE_BUTTON_LEFT],
-	&"weapon_previous": [],
-	&"weapon_next": [],
+	&"secondary_attack": [MOUSE_BUTTON_RIGHT],
 	&"address_previous": [MOUSE_BUTTON_WHEEL_UP],
 	&"address_next": [MOUSE_BUTTON_WHEEL_DOWN],
-	&"echo_focus": [MOUSE_BUTTON_RIGHT],
+	&"echo_focus": [MOUSE_BUTTON_MIDDLE],
 }
 
+@onready var hud: RunHud = $HUD
 @onready var _hud_panels: Array[Control] = [
-	$HUD/Health, $HUD/RunStatus, $HUD/Weapon, $HUD/Trial, $HUD/TrialReport, $HUD/RunNotice, $HUD/LevelUp,
+	$HUD/Health, $HUD/RunStatus, $HUD/Weapon, $HUD/Trial, $HUD/TrialBanner,
+	$HUD/TrialReport, $HUD/RunNotice, $HUD/LevelUp,
 ]
 @onready var _echo_rows: Array[Control] = [$HUD/RunStatus/Content/Echo, $HUD/RunStatus/Content/Echo2]
 @onready var _echo_icons: Array[CourtIcon] = [%EchoPortrait, %Echo2Portrait]
@@ -106,6 +109,7 @@ var focus_marker: Node2D:
 	get:
 		return focus_markers[0] if not focus_markers.is_empty() else null
 var _defeat_transition_pending := false
+var _last_hero_damage_source: StringName = &""
 var _clear_rewarded_this_run := false
 var _defeated_echo_slots := {}
 var _ability_feedback_time_left := 0.0
@@ -130,11 +134,16 @@ var _loot_pickups: Array[LootPickup] = []
 var _loot_charm_label: Label
 var _loot_item_label: Label
 var _loot_callout: LootCallout
+var field_drops: FieldDrops
 ## Level-ups wait in a queue until the player spends them on the character
 ## sheets, which open any time. True makes spending wait until no enemy is alive
 ## (see `LevelUpPolicy`); the sheets still open for viewing.
 var level_up_requires_clear := LevelUpPolicy.REQUIRE_CLEAR_DEFAULT
 var _level_up_hotkey: LevelUpHotkey
+## Choices made during this visit to the sheets, newest last, by slot (-1 is the
+## hero). Only these can be undone; closing the sheets drops them, which makes
+## the choices final.
+var _choice_undo: Dictionary = {}
 ## Open-arena time this run and the extra enemies `ArenaPressure` has added to the
 ## spawner's population for it.
 var _arena_seconds := 0.0
@@ -157,11 +166,13 @@ func _ready() -> void:
 	_setup_default_bindings()
 	choice_modal.chosen.connect(_apply_pending_choice)
 	choice_modal.close_requested.connect(close_level_up)
+	choice_modal.undo_requested.connect(undo_choice)
+	choice_modal.hidden.connect(func() -> void: _choice_undo.clear())
 	for panel in _hud_panels:
 		panel.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	# Top-level containers grow to fit, but need to shrink again after a
 	# defeat removes echo details or a new Novice loses Mend.
-	for panel: Control in [$HUD/RunStatus, $HUD/Weapon]:
+	for panel: Control in [$HUD/RunStatus, $HUD/Weapon, $HUD/Trial, $HUD/TrialReport, $HUD/RunNotice]:
 		panel.custom_minimum_size.x = panel.size.x
 		panel.minimum_size_changed.connect(panel.reset_size)
 	for slot in _intent_glyphs.size():
@@ -171,6 +182,9 @@ func _ready() -> void:
 	pause_menu.resume_requested.connect(_resume_run)
 	pause_menu.exit_requested.connect(_quit_run)
 	resolution_screen.resolved.connect(_on_resolution_resolved)
+	resolution_screen.roster_changed.connect(_on_resolution_changed)
+	resolution_screen.title_requested.connect(_on_resolution_title_requested)
+	get_tree().node_added.connect(_watch_enemy_damage)
 	_level_up_hotkey = LevelUpHotkey.new()
 	_level_up_hotkey.panel = choice_modal
 	_level_up_hotkey.toggle_requested.connect(toggle_level_up)
@@ -180,6 +194,8 @@ func _ready() -> void:
 	_apply_trial_rotation()
 	_setup_rooms()
 	_setup_loot()
+	_setup_field_drops()
+	hud.setup()
 	player.apply_progression(progression, true)
 	_on_player_health_changed(player.health, player.max_health)
 	_on_player_weapon_changed(player.get_selected_weapon_id())
@@ -221,9 +237,10 @@ func _load_progress() -> void:
 
 func _restore_pending_resolution() -> void:
 	_defeat_transition_pending = true
+	var waiting := roster.candidate.display_name if roster.candidate != null else ""
 	resolution_screen.present(roster, {
-		"title": "ROSTER RESOLUTION RESTORED",
-		"summary": "The saved resolution is unchanged. Place or discard the candidate before starting.",
+		"title": "%s HAS FALLEN" % waiting.to_upper() if not waiting.is_empty() else "ROSTER RESOLUTION",
+		"summary": "Saved where you left off." if waiting.is_empty() else "Saved where you left off · %s still needs a place." % waiting,
 		"anchors": run_anchors,
 		"encounter_id": encounter_director.encounter_id,
 		"unlocks": unlocks,
@@ -270,7 +287,7 @@ func _process(delta: float) -> void:
 	_update_arena_pressure(delta)
 	_update_encounter(delta)
 	_update_run_notice(delta)
-	_update_hud_opacity(delta)
+	hud.refresh(delta)
 	for slot in focus_markers.size():
 		var marker := focus_markers[slot]
 		var current_echo := echoes[slot] if slot < echoes.size() else null
@@ -288,7 +305,7 @@ func _pause_run() -> void:
 	if get_tree().paused or _pause_blocked():
 		return
 	get_tree().paused = true
-	pause_menu.present()
+	pause_menu.present(run_value.text)
 
 
 func _resume_run() -> void:
@@ -313,7 +330,13 @@ func _quit_run(to_title: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"pause"):
+	if event.is_action_pressed(&"hud_detail"):
+		hud.toggle_detail()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"use_item") and player.get_held_item() == null:
+		if not player.suppress_combat_input and player.dodge_time_left <= 0 and not player.is_defeated:
+			_on_item_refused("No item held")
+	elif event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
 		_pause_run()
 	elif event.is_action_pressed(&"address_previous"):
@@ -328,11 +351,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		command_echo_focus_at(player.get_global_mouse_position())
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"echo_regroup"):
-		party_commander.regroup(echoes)
+		var count := party_commander.regroup(echoes)
+		hud.party.acknowledge(party_commander.last_command, "regrouping" if count else "unavailable")
 		_update_run_hud()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"echo_hold"):
-		party_commander.toggle_hold(echoes)
+		var available := not party_commander.addressed(echoes).is_empty()
+		var holding := party_commander.toggle_hold(echoes)
+		var action := "holding" if holding else "following"
+		hud.party.acknowledge(party_commander.last_command, action if available else "unavailable")
+		_update_run_hud()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"echo_strategy"):
+		party_commander.cycle_strategy(echoes)
 		_update_run_hud()
 		get_viewport().set_input_as_handled()
 
@@ -360,28 +391,10 @@ func command_echo_focus_at(world_position: Vector2) -> int:
 			best_distance_squared = distance_squared
 			best_order = order
 	var accepted := party_commander.focus(echoes, best)
+	hud.party.acknowledge(party_commander.last_command,
+		"→ " + String(best.get("enemy_id")).capitalize() if accepted else "no focus")
 	_update_run_hud()
 	return accepted
-
-
-## Keep the arena readable when the camera stops at a wall or an enemy
-## moves under a panel. Canvas transforms include camera smoothing.
-func _update_hud_opacity(delta: float) -> void:
-	var actors := get_tree().get_nodes_in_group(&"enemies")
-	actors.append_array(get_tree().get_nodes_in_group(&"friendly_actors"))
-	var positions := PackedVector2Array()
-	for actor: Node2D in actors:
-		positions.append(actor.get_global_transform_with_canvas().origin)
-	for panel in _hud_panels:
-		if not panel.visible:
-			continue
-		var bounds := panel.get_global_rect().grow(24.0)
-		var alpha := 1.0
-		for point in positions:
-			if bounds.has_point(point):
-				alpha = 0.24
-				break
-		panel.modulate.a = move_toward(panel.modulate.a, alpha, delta * 8.0)
 
 
 func _draw_hud_intent(slot: int) -> void:
@@ -403,23 +416,32 @@ func _update_weapon_cooldown_hud() -> void:
 			_weapon_ready_fill if weapon_ready else _weapon_cooling_fill
 		)
 	%DodgeBar.value = 1.0 - player.dodge_cooldown_left / maxf(player.dodge_cooldown, 0.001)
-	dodge_value.text = "[Space] Dodge — %s" % HeroActor.format_cooldown(player.dodge_cooldown_left)
+	dodge_value.text = "[%s] Dodge — %s" % [ActionBar.DODGE_KEY, HeroActor.format_cooldown(player.dodge_cooldown_left)]
 
 
+## The legacy full-detail row shows the first spell the hero knows. The compact
+## hotbar (ActionBar) draws all four from `get_hotbar_entries`.
 func _update_ability_hud() -> void:
-	var ability := AbilityCatalog.get_ability(player.ability_id) as AbilityDefinition
-	$HUD/Weapon/Content/Ability.visible = ability != null
-	ability_value.visible = ability != null
-	%AbilityBar.value = 1.0 - player.get_ability_cooldown_fraction()
-	if ability == null or _ability_feedback_time_left > 0.0:
+	var slot := 0
+	for index in JobCatalog.SPELL_SLOTS:
+		if player.get_spell(index) != null:
+			slot = index
+			break
+	var spell: SpellDefinition = player.get_spell(slot)
+	$HUD/Weapon/Content/Ability.visible = hud.settings.full and spell != null
+	ability_value.visible = spell != null
+	%AbilityBar.value = 1.0 - (player.get_spell_cooldown_fraction(spell.id) if spell != null else 0.0)
+	if spell == null or _ability_feedback_time_left > 0.0:
 		return
 	var status := "Ready"
-	if player.ability_cooldown_left > 0.0:
-		status = "%.1fs" % player.ability_cooldown_left
-	ability_value.text = "[E] %s — %s" % [ability.display_name, status]
+	if player.get_spell_cooldown_left(spell.id) > 0.0:
+		status = "%.1fs" % player.get_spell_cooldown_left(spell.id)
+	ability_value.text = "[%s] %s — %s" % [ActionBar.SPELL_KEYS[slot], spell.display_name, status]
 
 
-func _on_player_ability_feedback(message: String) -> void:
+func _on_player_spell_feedback(message: String) -> void:
+	if not hud.settings.full:
+		_replace_loot_callout(message, player.global_position)
 	ability_value.text = message
 	_ability_feedback_time_left = 1.5
 
@@ -458,6 +480,7 @@ func _on_player_defeated() -> void:
 	if _defeat_transition_pending:
 		return
 	_defeat_transition_pending = true
+	field_drops.clear()
 	choice_modal.hide()
 	get_tree().paused = false
 	call_deferred(&"_start_next_run")
@@ -478,10 +501,13 @@ func _start_next_run() -> void:
 		progression.chosen_only()
 	))
 	var fallen_summary := _fallen_summary(fallen_number, offered)
+	var reached_note := ResolutionScreen.reached_note(progression.level, progression.chosen_only().level) if offered else ""
+	_last_hero_damage_source = &""
 	_clear_transient_combat()
 	_clear_loot()
 	player.clear_loot()
 	trial_report.hide()
+	_trial_report_time_left = 0.0
 	# Before the party is freed, so a failed court still reports whether it lived.
 	encounter_director.reset_for_new_run()
 	room_runner.reset()
@@ -497,6 +523,7 @@ func _start_next_run() -> void:
 	resolution_screen.present(roster, {
 		"title": "HERO %d HAS FALLEN" % fallen_number,
 		"summary": fallen_summary,
+		"candidate_note": reached_note,
 		"anchors": run_anchors,
 		"encounter_id": encounter_director.encounter_id,
 		"unlocks": unlocks,
@@ -507,16 +534,46 @@ func _start_next_run() -> void:
 
 
 func _fallen_summary(fallen_number: int, offered: bool) -> String:
+	var cause := ResolutionScreen.cause_label(_last_hero_damage_source)
 	if offered:
-		return "Hero %d fell as a %s at Level %d. Place them in the roster." % [
-			fallen_number,
-			_job_display_name(progression.get_job_id()),
-			progression.level,
-		]
-	return "Hero %d fell at Level %d without choosing a job, so they leave no echo." % [
+		return ResolutionScreen.fallen_line(
+			"Hero %d" % fallen_number, _job_display_name(progression.get_job_id()), cause
+		)
+	var line := "Hero %d fell at Level %d without choosing a job, so they leave no echo." % [
 		fallen_number,
 		progression.level,
 	]
+	return line if cause.is_empty() else "%s Killed by %s." % [line, cause]
+
+
+## Remembers which enemy last hurt the hero, for the "Killed by" line.
+func _watch_enemy_damage(node: Node) -> void:
+	var enemy := node as EnemyActor
+	if enemy != null:
+		enemy.dealt_damage.connect(_on_enemy_dealt_damage)
+
+
+func _on_enemy_dealt_damage(enemy_id: StringName, target: Node, applied: float) -> void:
+	if target == player and applied > 0.0:
+		_last_hero_damage_source = enemy_id
+
+
+## Every committed move or discard is saved with the resolution still open, so
+## Continue (or a closed window) never loses it.
+func _on_resolution_changed() -> void:
+	_save_open_resolution()
+
+
+func _save_open_resolution() -> bool:
+	run_anchors = resolution_screen.anchors
+	return _save_progress(true)
+
+
+## "Return to title": keep the pending resolution exactly as it stands now.
+func _on_resolution_title_requested() -> void:
+	_save_open_resolution()
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://src/ui/title_screen.tscn")
 
 
 func _on_resolution_resolved(anchors_left: int) -> void:
@@ -542,11 +599,16 @@ func resolve_default() -> bool:
 
 
 func _begin_run() -> void:
+	if _trial_report_time_left > 0.0:
+		$HUD/TrialReport/Margin/Content/Previous.show()
+		if not hud.settings.full:
+			_show_run_notice("Previous run · %s · F10 report" % trial_report_title.text)
 	# Unspent Anchors do not carry into the next run.
 	run_anchors = 0
 	_clear_rewarded_this_run = false
 	progression = HeroProgression.new()
 	_defeated_echo_slots.clear()
+	hud.reset_party()
 	party_commander.address = PartyCommander.ADDRESS_ALL
 	_clear_loot()
 	player.reset_for_new_run(Vector2.ZERO)
@@ -593,7 +655,19 @@ func _enter_room(room_id: StringName, run_seed: int, index: int) -> void:
 	player.velocity = Vector2.ZERO
 	player.dodge_time_left = 0.0
 	(player.get_node("Camera2D") as Camera2D).reset_smoothing()
+	field_drops.begin_room(run_seed, index)
+	room_runner.echo_count = _entering_echo_count()
 	room_runner.enter(room_id, run_seed, index)
+
+
+## Living echoes, or before the party spawns, the ones about to. Rooms add
+## reinforcements for each.
+func _entering_echo_count() -> int:
+	if echoes.is_empty():
+		return mini(roster.party.size(), party_slots)
+	return echoes.filter(func(current: Variant) -> bool:
+		return is_instance_valid(current) and not current.is_defeated
+	).size()
 
 
 ## Beyond the Trial the crowd grows (see `ArenaPressure`). It only adds to a
@@ -715,6 +789,7 @@ func _on_charm_fired(item_id: StringName, target: Node2D) -> void:
 
 ## The player asked for it, so it takes the place of any charm callout.
 func _on_item_used(item_id: StringName) -> void:
+	hud.actions.spent = "Rally used" if item_id == &"rally_flask" else "Hush used"
 	_replace_loot_callout(ItemCatalog.get_display_name(item_id) + "!", player.global_position)
 	_update_loot_hud()
 
@@ -736,6 +811,31 @@ func _show_loot_callout(text: String, at: Vector2) -> void:
 	_loot_callout.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
 
 
+# --- Field drops ---
+
+
+## Hearts and bells that fallen enemies leave. `FieldDrops` owns the floor and the
+## random stream; this only feeds it kills and shows the result.
+func _setup_field_drops() -> void:
+	field_drops = FieldDrops.new()
+	field_drops.hero = player as HeroActor
+	add_child(field_drops)
+	# Above the floor, below every actor.
+	move_child(field_drops, $Arena.get_index() + 1)
+	(get_node("Enemies") as EnemySpawner).enemy_killed.connect(_on_enemy_killed)
+	encounter_director.enemy_killed.connect(_on_enemy_killed)
+	field_drops.collected.connect(_on_field_drop_collected)
+
+
+func _on_enemy_killed(at: Vector2) -> void:
+	if not _defeat_transition_pending:
+		field_drops.on_kill(at)
+
+
+func _on_field_drop_collected(definition: FieldDropDefinition, at: Vector2, _affected: int) -> void:
+	_replace_loot_callout(definition.callout, at)
+
+
 func _update_loot_hud() -> void:
 	var charm := (player as HeroActor).get_charm()
 	_loot_charm_label.text = "Charm — none" if charm == null else "%s — %s" % [
@@ -743,7 +843,8 @@ func _update_loot_hud() -> void:
 		HeroActor.format_cooldown(player.charm_cooldown_left),
 	]
 	var item := (player as HeroActor).get_held_item()
-	_loot_item_label.text = "Item — none" if item == null else "[F] %s" % item.display_name
+	var item_text := item.display_name if item != null else hud.actions.spent
+	_loot_item_label.text = "[%s] %s" % [ActionBar.ITEM_KEY, item_text if item_text else "Empty"]
 
 
 ## The Trial chip note for an uncovered need the held charm helps with. It
@@ -1023,14 +1124,24 @@ func _update_level_up_indicator() -> void:
 		level_up_indicator.present(0, "", "", false)
 		return
 	var echo_pending := count > progression.get_pending_choice_levels().size()
-	level_up_indicator.present(count, _level_up_key_hint(), reason, echo_pending)
+	var owners: Array[String] = []
+	var mine := progression.get_pending_choice_levels().size()
+	if mine > 0:
+		owners.append("You %d" % mine)
+	for actor in echoes:
+		if is_instance_valid(actor) and not actor.get_pending_extension_levels().is_empty():
+			owners.append("E%d ×%d" % [actor.slot_index + 1, actor.get_pending_extension_levels().size()])
+	level_up_indicator.present(count, _level_up_key_hint(), reason, echo_pending, " · ".join(owners))
+
+
+func place_level_indicator(layout: HudLayout) -> void:
 	var callout := Rect2()
 	if is_instance_valid(_loot_callout) and not _loot_callout.is_queued_for_deletion():
 		var origin := _loot_callout.get_global_transform_with_canvas().origin
 		callout = Rect2(origin - Vector2(LootCallout.WIDTH * 0.5, LootCallout.RISE),
 			Vector2(LootCallout.WIDTH, 24 + LootCallout.RISE)).grow(6)
 	level_up_indicator.place(run_notice.position.y if run_notice.visible else INF,
-		player.get_global_transform_with_canvas().origin, callout)
+		player.get_global_transform_with_canvas().origin, callout, layout)
 
 
 func _level_up_key_hint() -> String:
@@ -1053,13 +1164,15 @@ func _present_sheets() -> void:
 	var needs := PartyNeeds.uncovered(
 		_party_job_ids(), EncounterCatalog.get_needs(encounter_director.encounter_id)
 	)
+	if not choice_modal.visible:
+		_choice_undo.clear()
 	var focus_slot := -1
 	if not subjects.is_empty():
 		focus_slot = subjects[0]["slot"]
 	elif choice_modal.visible and choice_modal.active != null:
 		focus_slot = choice_modal.active.slot
 	choice_modal.present(player, progression, "Hero %d" % run_number, echoes,
-		needs, _pending_choice_count(), focus_slot, can_spend_level_up())
+		needs, _pending_choice_count(), focus_slot, can_spend_level_up(), _undoable_slots())
 
 
 func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) -> void:
@@ -1103,6 +1216,7 @@ func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) ->
 		return
 	player.suppress_combat_input_until_released()
 	if subject["kind"] == &"hero":
+		_remember_undo(-1, {})
 		player.apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
 	_update_progression_hud()
 	_update_run_hud()
@@ -1118,15 +1232,69 @@ func _apply_echo_extension(slot: int, choice_level: int, attribute_id: StringNam
 	if slot < 0 or slot >= echoes.size() or not is_instance_valid(echoes[slot]):
 		return false
 	var current_echo := echoes[slot]
+	var record_before := current_echo.hero_record
 	if not current_echo.apply_extension_choice(choice_level, attribute_id):
 		return false
 	var extended := current_echo.extension_record()
 	if extended != null and roster.replace_record(extended.runtime_id, extended):
 		current_echo.hero_record = extended
+		_remember_undo(slot, {"echo": current_echo, "record": record_before})
+	return true
+
+
+func _remember_undo(slot: int, entry: Dictionary) -> void:
+	if not choice_modal.visible:
+		return
+	if not _choice_undo.has(slot):
+		_choice_undo[slot] = []
+	_choice_undo[slot].append(entry)
+
+
+## Slots whose newest choice from this visit can be taken back.
+func _undoable_slots() -> Array[int]:
+	var slots: Array[int] = []
+	for slot: int in _choice_undo:
+		if slot < 0 or (slot < echoes.size() and is_instance_valid(echoes[slot]) and not echoes[slot].is_defeated):
+			if not _choice_undo[slot].is_empty():
+				slots.append(slot)
+	slots.sort()
+	return slots
+
+
+## Takes back the newest choice this visit made for `slot` (-1 is the hero), while
+## the sheets stay open. The shorter `choices` list is replayed: the level is
+## pending again, stats and loadout follow from it, and an echo's roster record
+## returns to what it was. Nothing is saved here; the save points are unchanged.
+func undo_choice(slot: int) -> bool:
+	if not choice_modal.visible or not _undoable_slots().has(slot):
+		return false
+	var entry: Dictionary = _choice_undo[slot][-1]
+	if slot < 0:
+		var undone := progression.undo_last_choice()
+		if undone.is_empty():
+			return false
+		if undone.has("job_id"):
+			player.apply_job_loadout(progression.get_job_id())
+		player.revert_progression_stats(progression)
+	else:
+		var echo_actor: EchoActor = entry["echo"]
+		var record: HeroRecord = entry["record"]
+		if echo_actor != echoes[slot] or not echo_actor.undo_extension_choice():
+			return false
+		if record != null and roster.replace_record(record.runtime_id, record):
+			echo_actor.hero_record = record
+	_choice_undo[slot].pop_back()
+	player.suppress_combat_input_until_released()
+	_update_progression_hud()
+	_update_run_hud()
+	_update_ability_hud()
+	_present_sheets()
+	_update_level_up_indicator()
 	return true
 
 
 func _update_progression_hud() -> void:
+	player.spell_level = progression.level
 	(get_node("Enemies") as EnemySpawner).threat_level = progression.level
 	%Portrait.present(progression.get_job_id())
 	%ExperienceBar.max_value = progression.get_experience_to_next_level()
@@ -1156,7 +1324,7 @@ func _update_echo_slot(
 	cooldowns_label: Label
 ) -> void:
 	var unlocked := slot < party_slots
-	_echo_rows[slot].visible = unlocked
+	_echo_rows[slot].visible = unlocked and hud.settings.full
 	value_label.visible = unlocked
 	var live := unlocked and slot < echoes.size() and is_instance_valid(echoes[slot])
 	command_label.visible = live
@@ -1191,7 +1359,10 @@ func _update_echo_slot(
 		current_echo.health,
 		current_echo.max_health,
 	]
+	var strategy := PartyStrip.strategy(current_echo)
 	command_label.text = "Command: %s" % String(current_echo.get_command_status()).capitalize()
+	if strategy != current_echo.get_command_status():
+		command_label.text += " · " + String(strategy).to_upper()
 	intent_label.text = "Intent: %s" % current_echo.get_intent_summary()
 	cooldowns_label.text = "Cooldowns: %s" % current_echo.get_cooldown_summary()
 
@@ -1221,10 +1392,7 @@ func _update_encounter(delta: float) -> void:
 			progression.has_pending_choice(),
 			_party_job_ids()
 		)
-	if trial_report.visible:
-		_trial_report_time_left -= delta
-		if _trial_report_time_left <= 0.0:
-			trial_report.hide()
+	_trial_report_time_left = maxf(0.0, _trial_report_time_left - delta)
 	_update_trial_hud()
 
 
@@ -1291,6 +1459,7 @@ func _update_trial_hud() -> void:
 		EncounterCatalog.get_trigger_level(encounter_id),
 	]
 	trial_status.text = _trial_status_text()
+	hud.show_trial(needs, covered)
 	var warning := encounter_director.state == EncounterDirector.STATE_WARNING
 	trial_banner.visible = warning
 	if warning:
@@ -1335,8 +1504,9 @@ func _trial_banner_text() -> String:
 func _on_trial_report_ready(report: Dictionary) -> void:
 	trial_report_title.text = format_trial_report_title(report)
 	trial_report_body.text = format_trial_report_body(report)
-	trial_report.show()
+	$HUD/TrialReport/Margin/Content/Previous.hide()
 	_trial_report_time_left = TRIAL_REPORT_SECONDS
+	trial_report.visible = hud.settings.full
 	if StringName(report.get("outcome", "")) != EncounterDirector.OUTCOME_CLEARED or _clear_rewarded_this_run:
 		return
 	var encounter_id := StringName(report.get("encounter_id", encounter_director.encounter_id))
@@ -1464,9 +1634,19 @@ func apply_scenario(
 	get_tree().paused = false
 	encounter_director.reset_for_new_run()
 	trial_report.hide()
+	_trial_report_time_left = 0.0
 	_clear_party()
 	_clear_loot()
+	field_drops.clear()
 	run_number = document.next_hero_number
+	# Before the room, which adds reinforcements per echo.
+	roster = Roster.new(party_slots, RosterCapacity.BASE_MEMORIAL_SLOTS)
+	for index in echo_progressions.size():
+		roster.party.append(HeroRecord.capture(
+			"scenario-echo-%d" % (index + 1),
+			"Hero %d" % (index + 1),
+			echo_progressions[index]
+		))
 	if room_runner.room_id != room_id:
 		# Before the scenario's progression, so the arena fills at threat 1.
 		(get_node("Enemies") as EnemySpawner).threat_level = 1
@@ -1478,19 +1658,13 @@ func apply_scenario(
 	_clear_rewarded_this_run = false
 	_defeat_transition_pending = false
 	_defeated_echo_slots.clear()
+	hud.reset_party()
 	_ability_feedback_time_left = 0.0
 	party_commander.address = PartyCommander.ADDRESS_ALL
 	party_commander.last_command = {}
 	_party_cache_key = ""
-	roster = Roster.new(party_slots, RosterCapacity.BASE_MEMORIAL_SLOTS)
 	player.reset_for_new_run(RoomCatalog.get_entry(room_id))
 	player.apply_progression(progression, true)
-	for index in echo_progressions.size():
-		roster.party.append(HeroRecord.capture(
-			"scenario-echo-%d" % (index + 1),
-			"Hero %d" % (index + 1),
-			echo_progressions[index]
-		))
 	_spawn_party()
 	for index in echoes.size():
 		if not is_instance_valid(echoes[index]):
@@ -1567,6 +1741,7 @@ func apply_resolution_scenario(
 	resolution_screen.hide()
 	encounter_director.reset_for_new_run()
 	trial_report.hide()
+	_trial_report_time_left = 0.0
 	_clear_party()
 	roster = scenario_roster
 	progression = fallen_progression
@@ -1669,6 +1844,8 @@ func _mcp_state() -> Dictionary:
 		clear_values[String(encounter_id)] = int(trial_clears[encounter_id])
 	return {
 		"run_number": run_number,
+		"hud_detail": "Full" if hud.settings.full else "Compact",
+		"hud_size": HudSettings.SIZES[hud.settings.size_index],
 		"save_path": save_path,
 		"save_status": save_status,
 		"save_read_only": roster_store.read_only,
@@ -1717,6 +1894,7 @@ func _mcp_state() -> Dictionary:
 		"director": encounter_director._mcp_state(),
 		"room": room_runner._mcp_state(),
 		"loot": _loot_state(),
+		"field_drops": field_drops._mcp_state(),
 		"trial_panel_text": _trial_panel_text(),
 		"trial_banner_visible": trial_banner.visible,
 		"trial_banner_text": _trial_banner_text(),

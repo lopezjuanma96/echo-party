@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpellDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/combat/spell_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shield_bash"
+display_name = "Shield Bash"
+cooldown = 7.0
+targeting = &"enemy"
+cast_range = 90.0
+icon = &"shield_bash"
+color = Color(0.2, 0.4, 0.84, 1)
+effect = &"bash"
+damage_multiplier = 1.5
+knockback = 90.0
+interrupts = true

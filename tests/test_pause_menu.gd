@@ -149,8 +149,9 @@ func _test_exclusive_modals() -> void:
 	_key(KEY_ESCAPE)
 	_expect(not main.pause_menu.visible, "pause cannot interrupt the deferred defeat transition")
 	main._start_next_run()
-	_key(KEY_1)
 	var screen: ResolutionScreen = main.resolution_screen
+	screen.end_input_guard()
+	_key(KEY_1)
 	_expect(not screen._mcp_state()["selected"].is_empty(), "roster selection is active")
 	_key(KEY_ESCAPE)
 	_pad(JOY_BUTTON_START)

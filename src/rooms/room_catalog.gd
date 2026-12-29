@@ -33,10 +33,16 @@ const ROOMS := {
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"drifter", "position": Vector2(60.0, -180.0), "count": 1},
 				{"enemy_id": &"drifter", "position": Vector2(60.0, 180.0), "count": 1},
+			], "per_echo": [
+				[{"enemy_id": &"drifter", "position": Vector2(200.0, 0.0), "count": 1}],
+				[{"enemy_id": &"skitter", "position": Vector2(300.0, -60.0), "count": 2}],
 			]},
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"drifter", "position": Vector2(220.0, -60.0), "count": 1},
 				{"enemy_id": &"drifter", "position": Vector2(220.0, 60.0), "count": 1},
+			], "per_echo": [
+				[{"enemy_id": &"drifter", "position": Vector2(320.0, 180.0), "count": 1}],
+				[{"enemy_id": &"skitter", "position": Vector2(320.0, -180.0), "count": 2}],
 			]},
 		],
 	},
@@ -53,9 +59,15 @@ const ROOMS := {
 		"waves": [
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"slinger", "position": Vector2(220.0, -120.0), "count": 1},
+			], "per_echo": [
+				[{"enemy_id": &"skitter", "position": Vector2(240.0, 60.0), "count": 2}],
+				[{"enemy_id": &"slinger", "position": Vector2(260.0, 180.0), "count": 1}],
 			]},
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"skitter", "position": Vector2(180.0, 140.0), "count": 4},
+			], "per_echo": [
+				[{"enemy_id": &"skitter", "position": Vector2(260.0, -120.0), "count": 2}],
+				[{"enemy_id": &"slinger", "position": Vector2(340.0, 20.0), "count": 1}],
 			]},
 		],
 	},
@@ -73,9 +85,15 @@ const ROOMS := {
 		"waves": [
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"skitter", "position": Vector2(220.0, 100.0), "count": 4},
+			], "per_echo": [
+				[{"enemy_id": &"skitter", "position": Vector2(220.0, -100.0), "count": 2}],
+				[{"enemy_id": &"slinger", "position": Vector2(240.0, -220.0), "count": 1}],
 			]},
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"slinger", "position": Vector2(240.0, -80.0), "count": 1},
+			], "per_echo": [
+				[{"enemy_id": &"skitter", "position": Vector2(240.0, 60.0), "count": 2}],
+				[{"enemy_id": &"slinger", "position": Vector2(240.0, 180.0), "count": 1}],
 			]},
 		],
 	},
@@ -94,9 +112,15 @@ const ROOMS := {
 		"waves": [
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"hexcaller", "position": Vector2(140.0, -20.0), "count": 1},
+			], "per_echo": [
+				[{"enemy_id": &"skitter", "position": Vector2(200.0, 50.0), "count": 2}],
+				[{"enemy_id": &"slinger", "position": Vector2(400.0, 0.0), "count": 1}],
 			]},
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"brute", "position": Vector2(140.0, 40.0), "count": 1},
+			], "per_echo": [
+				[{"enemy_id": &"skitter", "position": Vector2(200.0, -60.0), "count": 2}],
+				[{"enemy_id": &"hexcaller", "position": Vector2(400.0, 0.0), "count": 1}],
 			]},
 		],
 	},
@@ -110,9 +134,15 @@ const ROOMS := {
 		"waves": [
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"brute", "position": Vector2(200.0, -160.0), "count": 1},
+			], "per_echo": [
+				[{"enemy_id": &"skitter", "position": Vector2(220.0, 60.0), "count": 2}],
+				[{"enemy_id": &"slinger", "position": Vector2(320.0, 0.0), "count": 1}],
 			]},
 			{"max_alive": 0, "spawns": [
 				{"enemy_id": &"hexcaller", "position": Vector2(220.0, 160.0), "count": 1},
+			], "per_echo": [
+				[{"enemy_id": &"skitter", "position": Vector2(200.0, -100.0), "count": 2}],
+				[{"enemy_id": &"brute", "position": Vector2(280.0, -40.0), "count": 1}],
 			]},
 		],
 	},

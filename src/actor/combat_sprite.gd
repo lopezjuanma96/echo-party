@@ -15,6 +15,8 @@ var _art_id := ""
 var _age := 0.0
 var _moving := false
 var _flash_left := 0.0
+## True holds the current frame: no idle or walk cycle and no action timer.
+var frozen := false
 
 
 static func attach(body: Polygon2D, art_id: String) -> CombatSprite:
@@ -118,10 +120,11 @@ func flash() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	_age += delta
-	_action_left = maxf(0.0, _action_left - delta)
-	if hframes == 2:
-		frame = int(_age * 12.0) % 2
+	if not frozen:
+		_age += delta
+		_action_left = maxf(0.0, _action_left - delta)
+		if hframes == 2:
+			frame = int(_age * 12.0) % 2
 	if _flash_left > 0.0:
 		_flash_left = maxf(0.0, _flash_left - delta)
 		self_modulate = Color.WHITE.lerp(FLASH, _flash_left / 0.12)

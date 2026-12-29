@@ -16,7 +16,7 @@ func _run_tests() -> void:
 	_test_mender_loadout()
 	_test_heal_target_selection_and_self_heal()
 	_test_no_wounded_target_spends_no_cooldown()
-	_test_ability_cooldown_ticks_and_resets()
+	_test_spell_cooldown_ticks_and_resets()
 	_test_mender_damage_multiplier()
 	_test_echo_mender_cast_threshold()
 	_test_apply_scenario()
@@ -62,7 +62,7 @@ func _test_mender_loadout() -> void:
 		"both Mender weapons use the 0.8 damage multiplier"
 	)
 	_expect(
-		JobCatalog.get_ability_id(&"mender") == &"mend"
+		JobCatalog.get_spell_ids(&"mender", 3)[0] == &"mend"
 		and JobCatalog.get_posture(&"mender") == &"support",
 		"the job catalog identifies Mender support and Mend"
 	)
@@ -73,10 +73,11 @@ func _test_heal_target_selection_and_self_heal() -> void:
 	var ally_b := _friendly_actor("AllyB")
 	var ally_a := _friendly_actor("AllyA")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
+	caster.spell_level = 3
 	caster.health = 50.0
 	ally_a.health = 40.0
 	ally_b.health = 50.0
-	_expect(caster.use_ability(), "Mend casts with a wounded ally in range")
+	_expect(caster.cast_spell(&"mend"), "Mend casts with a wounded ally in range")
 	_expect(
 		ally_a.health == 100.0
 		and caster.health == 50.0
@@ -86,19 +87,19 @@ func _test_heal_target_selection_and_self_heal() -> void:
 	)
 
 	ally_a.health = ally_a.max_health
-	caster.ability_cooldown_left = 0.0
-	caster.use_ability()
+	caster.spell_cooldowns[&"mend"] = 0.0
+	caster.cast_spell(&"mend")
 	_expect(caster.health == 80.0, "Mender self-heal is 50 percent")
 
 	ally_a.health = 50.0
 	caster.health = 50.0
-	caster.ability_cooldown_left = 0.0
-	caster.use_ability()
+	caster.spell_cooldowns[&"mend"] = 0.0
+	caster.cast_spell(&"mend")
 	_expect(caster.health == 80.0 and ally_a.health == 50.0, "equal fractions favor the active hero")
 
 	caster.health = caster.max_health
-	caster.ability_cooldown_left = 0.0
-	caster.use_ability()
+	caster.spell_cooldowns[&"mend"] = 0.0
+	caster.cast_spell(&"mend")
 	_expect(ally_a.health == 100.0 and ally_b.health == 50.0, "remaining ties use natural node-name order")
 	caster.free()
 	ally_a.free()
@@ -108,27 +109,29 @@ func _test_heal_target_selection_and_self_heal() -> void:
 func _test_no_wounded_target_spends_no_cooldown() -> void:
 	var caster := _friendly_actor("HealthyMender")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
+	caster.spell_level = 3
 	var messages: Array[String] = []
-	caster.ability_feedback.connect(func(message: String) -> void: messages.append(message))
-	_expect(not caster.use_ability(), "Mend does nothing when nobody is wounded")
+	caster.spell_feedback.connect(func(message: String) -> void: messages.append(message))
+	_expect(not caster.cast_spell(&"mend"), "Mend does nothing when nobody is wounded")
 	_expect(
-		caster.ability_cooldown_left == 0.0 and messages == ["No one needs healing"],
+		caster.get_spell_cooldown_left(&"mend") == 0.0 and messages == ["No one needs healing"],
 		"no-target Mend spends no cooldown and reports why"
 	)
 	caster.free()
 
 
-func _test_ability_cooldown_ticks_and_resets() -> void:
+func _test_spell_cooldown_ticks_and_resets() -> void:
 	var actor := HeroActor.new()
 	actor.apply_job_loadout(HeroProgression.JOB_MENDER)
-	actor.ability_cooldown_left = 6.0
+	actor.spell_level = 3
+	actor.spell_cooldowns[&"mend"] = 6.0
 	actor.tick_combat(2.5)
-	_expect(is_equal_approx(actor.ability_cooldown_left, 3.5), "combat ticks reduce ability cooldown")
+	_expect(is_equal_approx(actor.get_spell_cooldown_left(&"mend"), 3.5), "combat ticks reduce spell cooldown")
 	actor.reset_actor(Vector2.ZERO, false)
-	_expect(actor.ability_cooldown_left == 0.0, "actor reset clears ability cooldown")
-	actor.ability_cooldown_left = 4.0
+	_expect(actor.get_spell_cooldown_left(&"mend") == 0.0, "actor reset clears spell cooldown")
+	actor.spell_cooldowns[&"mend"] = 4.0
 	actor.apply_job_loadout(HeroProgression.JOB_MENDER)
-	_expect(actor.ability_cooldown_left == 0.0, "applying a job resets ability cooldown")
+	_expect(actor.get_spell_cooldown_left(&"mend") == 0.0, "applying a job resets spell cooldown")
 	actor.free()
 
 
@@ -164,16 +167,16 @@ func _test_echo_mender_cast_threshold() -> void:
 		active.health == 100.0
 		and echo.current_intent == &"heal"
 		and echo.intent_target == active
-		and echo.ability_cooldown_left == 6.0,
+		and echo.get_spell_cooldown_left(&"mend") == 6.0,
 		"echo Mender heals the active hero at 50 percent health"
 	)
 	active.health = 80.0
-	echo.ability_cooldown_left = 0.0
+	echo.spell_cooldowns[&"mend"] = 0.0
 	echo._physics_process(0.0)
 	_expect(
 		active.health == 80.0
 		and echo.current_intent != &"heal"
-		and echo.ability_cooldown_left == 0.0,
+		and echo.get_spell_cooldown_left(&"mend") == 0.0,
 		"echo Mender does not cast at 80 percent health"
 	)
 	echo.free()
@@ -190,7 +193,7 @@ func _test_apply_scenario() -> void:
 	_expect(
 		main.progression.level == 5
 		and main.progression.get_job_id() == HeroProgression.JOB_MENDER
-		and main.player.ability_id == &"mend"
+		and main.player.get_spell_slots()[0] == &"mend"
 		and main.player.attack_damage == 35.0
 		and main.player.max_health == 120.0,
 		"scenario player has deterministic level-5 progression and loadout"
@@ -206,7 +209,7 @@ func _test_apply_scenario() -> void:
 	var echo_state: Dictionary = main.echo._mcp_state()
 	var enemy_state: Dictionary = main.get_node("Enemies").get_child(0)._mcp_state()
 	_expect(
-		player_state.has("ability_cooldown_left")
+		player_state.has("spell_cooldowns")
 		and echo_state.get("command_status") == &"follow"
 		and enemy_state.get("enemy_id") == &"drifter",
 		"scenario actors expose live structured state"

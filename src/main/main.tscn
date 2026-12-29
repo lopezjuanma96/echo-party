@@ -11,6 +11,9 @@
 [ext_resource type="Script" path="res://src/main/court_icon.gd" id="8_icon"]
 [ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="10_pause"]
 [ext_resource type="Script" path="res://src/main/level_up_indicator.gd" id="11_level_up"]
+[ext_resource type="Script" path="res://src/ui/party_strip.gd" id="12_party"]
+[ext_resource type="Script" path="res://src/ui/action_bar.gd" id="13_actions"]
+[ext_resource type="Script" path="res://src/ui/run_hud.gd" id="14_hud"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_top"]
 size = Vector2(1824, 24)
@@ -57,6 +60,7 @@ position = Vector2(912, 0)
 shape = SubResource("RectangleShape2D_side")
 
 [node name="Player" type="CharacterBody2D" parent="." groups=["friendly_actors"]]
+z_index = 1
 collision_layer = 2
 collision_mask = 1
 script = ExtResource("3_player")
@@ -93,6 +97,7 @@ script = ExtResource("4_spawner")
 script = ExtResource("5_director")
 
 [node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("14_hud")
 
 [node name="Health" type="PanelContainer" parent="HUD"]
 anchor_left = 0
@@ -200,6 +205,11 @@ theme_type_variation = &"HudPanel"
 layout_mode = 2
 theme_override_constants/separation = 2
 
+[node name="Actions" type="Control" parent="HUD/Weapon/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(256, 99)
+script = ExtResource("13_actions")
+
 [node name="Equipped" type="HBoxContainer" parent="HUD/Weapon/Content"]
 layout_mode = 2
 theme_override_constants/separation = 10
@@ -301,6 +311,11 @@ theme_type_variation = &"HudPanel"
 [node name="Content" type="VBoxContainer" parent="HUD/RunStatus"]
 layout_mode = 2
 theme_override_constants/separation = 3
+
+[node name="PartyStrip" type="Control" parent="HUD/RunStatus/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(256, 99)
+script = ExtResource("12_party")
 
 [node name="RunValue" type="Label" parent="HUD/RunStatus/Content"]
 layout_mode = 2
@@ -445,6 +460,11 @@ grow_horizontal = 2
 theme = ExtResource("7_theme")
 theme_type_variation = &"HudPanel"
 
+[node name="Summary" type="Label" parent="HUD/Trial"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+
 [node name="Content" type="VBoxContainer" parent="HUD/Trial"]
 layout_mode = 2
 theme_override_constants/separation = 4
@@ -535,6 +555,13 @@ theme_override_constants/margin_bottom = 8
 layout_mode = 2
 theme_override_constants/separation = 4
 
+[node name="Previous" type="Label" parent="HUD/TrialReport/Margin/Content"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Previous run"
+horizontal_alignment = 1
+
 [node name="Title" type="Label" parent="HUD/TrialReport/Margin/Content"]
 layout_mode = 2
 theme_type_variation = &"Heading"
@@ -580,9 +607,9 @@ autowrap_mode = 3
 [node name="LevelUp" type="Control" parent="HUD"]
 visible = false
 offset_left = 480.0
-offset_top = 600.0
+offset_top = 654.0
 offset_right = 800.0
-offset_bottom = 656.0
+offset_bottom = 710.0
 theme = ExtResource("7_theme")
 script = ExtResource("11_level_up")
 
@@ -595,7 +622,7 @@ script = ExtResource("11_level_up")
 [connection signal="defeated" from="Player" to="." method="_on_player_defeated"]
 [connection signal="health_changed" from="Player" to="." method="_on_player_health_changed"]
 [connection signal="weapon_changed" from="Player" to="." method="_on_player_weapon_changed"]
-[connection signal="ability_feedback" from="Player" to="." method="_on_player_ability_feedback"]
+[connection signal="spell_feedback" from="Player" to="." method="_on_player_spell_feedback"]
 [connection signal="enemy_defeated" from="Enemies" to="." method="_on_enemy_defeated"]
 [connection signal="enemy_defeated" from="EncounterDirector" to="." method="_on_enemy_defeated"]
 [connection signal="report_ready" from="EncounterDirector" to="." method="_on_trial_report_ready"]

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="FieldDropDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/loot/field_drop_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"frost_bell"
+display_name = "Frost Bell"
+summary = "Freezes every living enemy in the room for 2.5 s."
+callout = "Frost Bell! Frozen 2.5 s"
+chance = 0.02
+freeze_seconds = 2.5

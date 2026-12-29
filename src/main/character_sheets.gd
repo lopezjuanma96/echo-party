@@ -5,6 +5,8 @@ extends Control
 
 signal chosen(option: int, slot: int, level: int)
 signal close_requested
+## The newest choice made on this sheet during this visit, by slot (-1 is the hero).
+signal undo_requested(slot: int)
 
 const PER_PAGE := 2
 const STEP := CharacterSheet.WIDTH + 16
@@ -26,7 +28,8 @@ func _ready() -> void:
 
 func present(
 	player: HeroActor, build: HeroProgression, hero_name: String, echoes: Array[EchoActor],
-	needs: Array[StringName], total: int, next_slot: int, can_choose := true
+	needs: Array[StringName], total: int, next_slot: int, can_choose := true,
+	undoable: Array[int] = []
 ) -> void:
 	var order: Array[int] = []
 	var preferred := next_slot
@@ -53,26 +56,29 @@ func present(
 		sheet.queue_free()
 	sheets.clear()
 	active = null
-	_add_sheet().present(player, build, hero_name, -1, build.get_pending_choice_levels(), needs, can_choose)
+	_add_sheet().present(player, build, hero_name, -1, build.get_pending_choice_levels(), needs,
+		can_choose, undoable.has(-1))
 	for slot in order:
 		var echo := echoes[slot]
 		if is_instance_valid(echo) and not echo.is_defeated:
 			_add_sheet().present(echo, echo.progression, echo.hero_record.display_name,
-				slot, echo.get_pending_extension_levels(), needs, can_choose)
+				slot, echo.get_pending_extension_levels(), needs, can_choose, undoable.has(slot))
 	_page_count = maxi(1, ceili(float(sheets.size() - 1) / PER_PAGE))
 	pages.visible = _page_count > 1
 	var noun := "choice" if total == 1 else "choices"
 	if total == 0:
 		$Summary.text = "Paused   ·   Everyone is up to date"
 	elif can_choose:
-		$Summary.text = "Paused   ·   %d %s left" % [total, noun]
+		$Summary.text = "Paused   ·   %d %s left%s" % [total, noun, _owners()]
 	else:
-		$Summary.text = "Paused   ·   %d %s waiting   ·   Clear the room first" % [total, noun]
+		$Summary.text = "Paused   ·   %d %s waiting%s   ·   Clear the room first" % [total, noun, _owners()]
 	$Hint.text = "Arrows / D-pad   Move      ·      Enter / A   Choose      ·      Esc / B   Close"
 	if total == 0 or not can_choose:
 		$Hint.text = "Arrows / D-pad   Move      ·      Esc / B   Close"
 	if pages.visible:
 		$Hint.text += "      ·      PgUp / PgDn / LB   Echo pages"
+	if not undoable.is_empty():
+		$Hint.text += "      ·      Z / X   Undo"
 	var target := 0
 	for i in sheets.size():
 		if sheets[i].slot == next_slot:
@@ -87,10 +93,20 @@ func present(
 	sheets[target].focus_option(row if sheets[target].slot == preferred else 0)
 
 
+## Who holds the waiting choices, only when more than one character does.
+func _owners() -> String:
+	var owners: Array[String] = []
+	for sheet in sheets:
+		if sheet.level > 0:
+			owners.append("%s ×%d" % [sheet.owner_name, sheet.pending_count])
+	return "   ·   %s" % "   ".join(PackedStringArray(owners)) if owners.size() > 1 else ""
+
+
 func _add_sheet() -> CharacterSheet:
 	var sheet := CharacterSheet.new()
 	$Columns.add_child(sheet)
 	sheet.chosen.connect(chosen.emit)
+	sheet.undo_requested.connect(undo_requested.emit)
 	sheet.selected.connect(_select)
 	sheets.append(sheet)
 	return sheet
@@ -164,6 +180,10 @@ func _input(event: InputEvent) -> void:
 		active.focus_option(posmod(row - 1, active.buttons.size()))
 	elif event.is_action_pressed(&"ui_down") or joy == JOY_BUTTON_DPAD_DOWN:
 		active.focus_option(posmod(row + 1, active.buttons.size()))
+	elif code == KEY_Z or joy == JOY_BUTTON_X:
+		if not active.can_undo:
+			return
+		undo_requested.emit(active.slot)
 	elif joy == JOY_BUTTON_A or (code >= KEY_1 and code <= KEY_9):
 		var option := row if pad else code - KEY_1
 		if active.choosable and option >= 0 and option < active.buttons.size():

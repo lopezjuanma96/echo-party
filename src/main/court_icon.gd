@@ -3,6 +3,10 @@ extends Control
 ## Idle portraits share the actors' first frame. The small equipment and
 ## attribute emblems use a 16px grid and need no imported textures.
 
+const SPELLS := [&"mend", &"sanctuary", &"guard", &"shield_bash", &"frost_ring", &"meteor"]
+const SPELL_SHEET := "res://assets/art/spell_icons.png"
+static var _spells: Texture2D
+
 var _id: StringName
 var _portrait: Texture2D
 
@@ -25,6 +29,9 @@ func _draw() -> void:
 	var origin := ((size - Vector2.ONE * side) * 0.5).floor()
 	if _portrait:
 		draw_texture_rect_region(_portrait, Rect2(origin, Vector2.ONE * side), Rect2(0, 0, 32, 32))
+		return
+	if _id in SPELLS:
+		draw_spell(self, _id, (size * 0.5).floor(), floorf(side / 16.0))
 		return
 	draw_set_transform(origin, 0, Vector2.ONE * floorf(side / 16.0))
 	match _id:
@@ -69,6 +76,23 @@ func _draw() -> void:
 				for i in 6:
 					_box(2 + i, 7 + i, 2, 2, "ffe376")
 			_box(1, 13, 2, 2, "f4aa37")
+
+
+## Shared by controls and directly drawn emblems. One art pixel is two in the world.
+static func draw_spell(canvas: CanvasItem, id: StringName, center: Vector2, pixel := 1.0) -> void:
+	var frame := SPELLS.find(id)
+	if frame < 0:
+		return
+	if _spells == null and ResourceLoader.exists(SPELL_SHEET):
+		_spells = load(SPELL_SHEET)
+	var cell := Vector2(16, 16) * pixel
+	if _spells:
+		var region := Rect2(frame * 16, 0, 16, 16)
+		canvas.draw_texture_rect_region(_spells, Rect2(center - cell * 0.5, cell), region)
+	else:
+		var letter := ["+", "S", "G", "B", "*", "M"][frame] as String
+		canvas.draw_string(ThemeDB.fallback_font, center + Vector2(-8, 5) * pixel,
+			letter, HORIZONTAL_ALIGNMENT_CENTER, cell.x, int(14 * pixel), PixelFX.LIGHT)
 
 
 func _box(x: int, y: int, width: int, height: int, color: String) -> void:

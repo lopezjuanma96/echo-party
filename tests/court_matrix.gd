@@ -12,12 +12,15 @@ extends SceneTree
 ##
 ## `--fixed-fps 60` only makes the run fast (one 1/60 s step per frame, no
 ## real-time wait); without it the table is identical but takes minutes.
-## `--hero-ability` remains available with `--idle` for the old ability-only mode.
+## `--hero-ability` remains available with `--idle` for the old Mend-only mode.
+## `--spells` lets the hero bot also use its slot-1 spell (Guard, Frost Ring), by the
+## same rules an echo uses; Mend is always used, with or without it.
 ## Level-up and echo-extension choices are answered with a fixed rule (always the
 ## first option: Might) so XP from the fight can never stall a row. Pass
 ## `--leave-choices` to leave them unanswered, which reproduces the M2 tables.
 ## `--echo-level=N` replaces every echo's recorded level before scenario setup;
 ## echo HP is listed by party slot and losses include the earliest loss time.
+## `--strategy=<follow|press|keep_back|hold>` sets every echo's strategy.
 ## `--charm=<id>` and `--item=<id>` give the hero run loot in every scenario and
 ## add a column with how often the charm fired or the item was used.
 
@@ -38,8 +41,10 @@ const COLUMN_WIDTHS := [29, 9, 9, 14, 8, 9, 14, 10, 8, 5, 6]
 
 var _idle := false
 var _hero_uses_ability := false
+var _use_spells := false
 var _leave_choices := false
 var _echo_level_override := 0
+var _strategy := &""
 var _charm_id := &""
 var _item_id := &""
 
@@ -54,6 +59,8 @@ class PlayerBot:
 
 	var player: HeroActor
 	var policy: EchoActor
+	## Also cast the slot-1 spell (Mend is always cast, as before).
+	var use_spells := false
 
 
 	func _init(hero: HeroActor, parent: Node) -> void:
@@ -69,9 +76,11 @@ class PlayerBot:
 	func step() -> void:
 		player.velocity = Vector2.ZERO
 		_use_held_item()
-		if player.can_use_ability() and player.get_ability_target(MEND_THRESHOLD) != null:
-			player.use_ability()
+		if player.can_cast_spell(&"mend") and player.get_wounded_friend(MEND_THRESHOLD, 240.0) != null:
+			player.cast_spell(&"mend")
 			return
+		if use_spells:
+			_cast_slot_one_spell()
 
 		policy.global_position = player.global_position
 		var target := choose_target()
@@ -98,6 +107,25 @@ class PlayerBot:
 			player.velocity = to_target.normalized() * move_speed
 		if distance <= weapon.attack_range:
 			player.attack_selected_weapon()
+
+
+	## Borrows the echo's spell rules for the hero: the same job, level, cooldowns and
+	## weapons, with the hero standing as "the hero". Only the slot-1 spell is used.
+	func _cast_slot_one_spell() -> void:
+		var spell_id := player.get_spell_slots()[0]
+		if spell_id == &"" or spell_id == &"mend" or not player.can_cast_spell(spell_id):
+			return
+		policy.job_id = player.job_id
+		policy.global_position = player.global_position
+		policy.aim_direction = player.aim_direction
+		policy.attack_cooldowns = player.attack_cooldowns
+		policy.spell_cooldowns = player.spell_cooldowns
+		var level := player.get_spell_level()
+		if policy.progression.level < level:
+			policy.progression.grant_experience(HeroProgression.xp_to_reach(level) - policy.progression.experience)
+		var choice := EchoSpells.choose(policy, false)
+		if choice.get("spell") == spell_id:
+			player.cast_spell(spell_id, choice["aim"])
 
 
 	## The echo's target, except that a ready Clapper Charm goes for a caster.
@@ -167,6 +195,7 @@ func _run_matrix() -> void:
 	_idle = args.has("--idle")
 	_hero_uses_ability = args.has("--hero-ability")
 	_leave_choices = args.has("--leave-choices")
+	_use_spells = args.has("--spells")
 	for arg in args:
 		if not arg.begins_with("--echo-level="):
 			continue
@@ -176,6 +205,13 @@ func _run_matrix() -> void:
 			quit(2)
 			return
 		_echo_level_override = int(level_text)
+	for arg in args:
+		if arg.begins_with("--strategy="):
+			_strategy = StringName(arg.trim_prefix("--strategy="))
+			if not (_strategy == EchoActor.STRATEGY_HOLD or EchoActor.STRATEGY_CYCLE.has(_strategy)):
+				printerr("--strategy requires follow, press, keep_back, or hold")
+				quit(2)
+				return
 	for arg in args:
 		if arg.begins_with("--charm="):
 			_charm_id = StringName(arg.trim_prefix("--charm="))
@@ -193,8 +229,12 @@ func _run_matrix() -> void:
 		"idle player" + (" pressing its ability key" if _hero_uses_ability else "")
 		if _idle else "deterministic player bot"
 	)
+	if _use_spells:
+		mode += ", hero casts its slot-1 spell"
 	if _echo_level_override > 0:
 		mode += ", echo level %d" % _echo_level_override
+	if _strategy != &"":
+		mode += ", echo strategy %s" % _strategy
 	if not _charm_id.is_empty():
 		mode += ", charm %s" % _charm_id
 	if not _item_id.is_empty():
@@ -259,10 +299,15 @@ func _run_scenario(path: String) -> Array:
 
 	var player := main.get_node("Player") as HeroActor
 	var encounter := main.get_node("EncounterDirector") as EncounterDirector
+	if _strategy != &"":
+		for echo_value: Variant in main.get("echoes"):
+			if is_instance_valid(echo_value):
+				(echo_value as EchoActor).set_strategy(_strategy)
 	var bot: PlayerBot
 	if not _idle:
 		player.set_physics_process(false)
 		bot = PlayerBot.new(player, main)
+		bot.use_spells = _use_spells
 	var loot_events: Array[StringName] = []
 	if _has_loot():
 		if not _charm_id.is_empty():
@@ -292,8 +337,8 @@ func _run_scenario(path: String) -> Array:
 			player.tick_combat(PHYSICS_STEP)
 			bot.step()
 			player.move_and_slide()
-		elif _hero_uses_ability and player.can_use_ability():
-			player.use_ability()
+		elif _hero_uses_ability and player.can_cast_spell(&"mend"):
+			player.cast_spell(&"mend")
 		# Snapshot before reading the outcome: a failed run resets the hero,
 		# echoes, and director in the same frame it reports the failure.
 		var previous_hero := hero_health

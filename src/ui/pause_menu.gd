@@ -1,6 +1,8 @@
 extends "res://src/ui/court_menu.gd"
 ## The menu only requests transitions. Main owns the pause and scene change.
 
+signal detail_requested
+signal size_requested
 signal resume_requested
 signal exit_requested(to_title: bool)
 
@@ -13,6 +15,8 @@ var _to_title := true
 
 func _ready() -> void:
 	super()
+	$Menu/Detail.pressed.connect(detail_requested.emit)
+	$Menu/Size.pressed.connect(size_requested.emit)
 	resume.pressed.connect(resume_requested.emit)
 	$Menu/Title.pressed.connect(_confirm_exit.bind(true))
 	$Menu/Quit.pressed.connect(_confirm_exit.bind(false))
@@ -20,7 +24,13 @@ func _ready() -> void:
 	leave.pressed.connect(_leave)
 
 
-func present() -> void:
+func show_preferences(settings: HudSettings) -> void:
+	$Menu/Detail.text = "HUD detail: %s  [F10]" % ("Full" if settings.full else "Compact")
+	$Menu/Size.text = "HUD size: %s" % HudSettings.SIZES[settings.size_index]
+
+
+func present(run_text := "") -> void:
+	$Menu/Run.text = run_text
 	guide.hide()
 	confirm.hide()
 	menu.show()
@@ -42,7 +52,10 @@ func _leave() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"pause"):
+	if visible and menu.visible and event.is_action_pressed(&"hud_detail"):
+		get_viewport().set_input_as_handled()
+		detail_requested.emit()
+	elif visible and event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
 		_go_back()
 	else:

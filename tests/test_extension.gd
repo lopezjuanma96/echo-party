@@ -70,11 +70,11 @@ func _test_pending_levels_at_and_past_the_record() -> void:
 		and echo.max_health == HeroProgression.BASE_MAX_HEALTH,
 		"stats come only from chosen levels: the pending levels 5 and 6 add nothing yet"
 	)
-	echo.ability_cooldown_left = 4.0
+	echo.spell_cooldowns[&"mend"] = 4.0
 	echo.select_weapon(echo.get_weapon_loadout()[1])
 	echo.grant_shared_experience(HeroProgression.xp_to_reach(7) - 550)
 	_expect(
-		echo.ability_cooldown_left == 4.0 and echo.selected_weapon_id == echo.get_weapon_loadout()[1],
+		is_equal_approx(echo.get_spell_cooldown_left(&"mend"), 4.0) and echo.selected_weapon_id == echo.get_weapon_loadout()[1],
 		"leveling past the record does not reset the Mend cooldown or the selected weapon"
 	)
 	var label := echo.get_node("EchoLabel") as Label

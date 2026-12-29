@@ -32,9 +32,12 @@ const CAPTURE_DIR := "user://playtest_captures"
 ## Whether the bonus XP also opens the level-up panel. Off, a tester sees only
 ## the indicator and has to press the level-up key, as in real play.
 @export var open_level_up_panel := true
+## With the panel open, spends this many queued choices (the second option each, so
+## Undo shows on the sheets of whoever spent one).
+@export var spend_choices := 0
 ## Playtest hook for a mouse-less tester: after debug enemies spawn, address
 ## this slot (-1 = All, 0/1 = echo slot) and focus the first debug enemy through
-## the same PartyCommander path as right-click. -2 does nothing.
+## the same PartyCommander path as the focus button. -2 does nothing.
 @export var debug_focus_address := -2
 ## Opens the roster resolution screen instead of a run: `fallen_job` at
 ## `fallen_level` is the hero who just died; `echo_jobs`/`echo_levels`/
@@ -110,6 +113,8 @@ func _ready() -> void:
 		# A tester lands on the sheets; real play only shows the indicator.
 		if open_level_up_panel:
 			main.open_level_up()
+			for _i in spend_choices:
+				main._apply_pending_choice(1)
 	if court_instant_clear and not start_at_resolution:
 		main.debug_clear_encounter()
 	if clear_room and not start_at_resolution:
