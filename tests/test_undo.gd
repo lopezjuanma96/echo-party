@@ -213,7 +213,7 @@ func _test_cooldowns_and_selection_survive_attribute_undo() -> void:
 		and is_equal_approx(player.get_spell_cooldown_left(&"mend"), 3.0),
 		"weapon and spell cooldowns are exactly as they were, not reset and not refunded"
 	)
-	_expect(player.attack_damage == float(main.progression.get_attack_damage()), "attack follows the shorter list")
+	_expect(player.attack_damage == main.progression.get_stats().might_power, "attack follows the shorter list")
 	_finish(main)
 
 

@@ -31,13 +31,26 @@ func _run_tests() -> void:
 	_test_kit_line()
 	_test_sheet_navigation()
 	_test_sheet_pages()
+	_test_fourth_attribute_key()
 	if _failures.is_empty():
-		print("Deferred level-up tests passed (16 cases).")
+		print("Deferred level-up tests passed (17 cases).")
 		quit(0)
 	else:
 		for failure in _failures:
 			push_error(failure)
 		quit(1)
+
+
+func _test_fourth_attribute_key() -> void:
+	var main := _main()
+	main.debug_grant_experience(HeroProgression.xp_to_reach(2))
+	_expect(main.open_level_up() and main.choice_modal.active.buttons.size() == 4, "the sheet offers all four attributes")
+	_key(KEY_4)
+	_expect(
+		main.progression.get_attribute_points(HeroStats.QUICKNESS) == 1 and main.player.stats.haste > 0.0,
+		"4 takes the fourth attribute and it applies at once"
+	)
+	_finish(main)
 
 
 func _main(hero_level := 1, echo_jobs: Array[StringName] = [], echo_levels: Array[int] = []) -> Node:

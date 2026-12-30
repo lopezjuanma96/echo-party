@@ -65,6 +65,7 @@ func _begin(set_id: StringName) -> void:
 	_hero.equipment.set_weapon_set(set_id)
 	var build := Builds.at_level(Builds.JOB_LEVEL, EquipmentCatalog.WEAPON_SETS[set_id]["job"])
 	_hero.apply_progression(build, true)
+	Builds.cast_at_face_value(_hero)
 	_hero.spawn_invulnerability = 0.0
 	_hero.invulnerability_time_left = 0.0
 	_hero.attack_damage = 20.0

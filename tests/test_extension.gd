@@ -381,7 +381,7 @@ func _test_extended_record_replays_next_run() -> void:
 		and next_echo.get_pending_extension_levels().is_empty()
 		and next_echo.progression.get_choices() == expected.get_choices()
 		and next_echo.max_health == float(expected.get_max_health())
-		and next_echo.attack_damage == float(expected.get_attack_damage())
+		and next_echo.attack_damage == expected.get_stats().might_power
 		and next_echo.max_health == float(HeroProgression.BASE_MAX_HEALTH + HeroProgression.VITALITY_HEALTH_BONUS),
 		"the extended echo replays every recorded choice, including the new Vitality level"
 	)
@@ -415,7 +415,7 @@ func _test_two_echoes_prompt_by_slot() -> void:
 	_expect(
 		main.roster.party[0].replay_progression().get_choices()[-1] == {"level": 5, "attribute_id": "might"}
 		and main.roster.party[1].replay_progression().get_choices()[-1] == {"level": 5, "attribute_id": "vitality"}
-		and main.echoes[0].attack_damage == main.echoes[1].attack_damage + HeroProgression.MIGHT_ATTACK_BONUS
+		and main.echoes[0].stats.might_power == main.echoes[1].stats.might_power + HeroProgression.MIGHT_ATTACK_BONUS
 		and main.echoes[1].max_health == main.echoes[0].max_health + HeroProgression.VITALITY_HEALTH_BONUS,
 		"each slot's record and stats follow its own choice"
 	)

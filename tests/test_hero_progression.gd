@@ -127,7 +127,7 @@ func _test_attribute_stats_and_duplicate_rejection() -> void:
 	_expect(progression.apply_job_choice(3, HeroProgressionScript.JOB_VANGUARD), "Vanguard applies at level 3")
 	progression.grant_experience(100)
 	_expect(progression.apply_attribute_choice(4, HeroProgressionScript.ATTRIBUTE_VITALITY), "attribute choices resume at level 4")
-	_expect(progression.get_attack_damage() == 30, "Might adds 5 attack damage")
+	_expect(progression.get_stats().might_power == 29.0, "Might adds 4 weapon damage")
 	_expect(progression.get_max_health() == 120, "Vitality adds 20 max health")
 
 
@@ -151,7 +151,7 @@ func _test_replay() -> void:
 	var replayed = HeroProgressionScript.from_dict(progression.to_dict())
 	_expect(replayed != null, "valid history replays")
 	_expect(replayed.get_choices() == progression.get_choices(), "replay preserves choice order")
-	_expect(replayed.get_attack_damage() == 30 and replayed.get_max_health() == 120, "replay derives identical stats")
+	_expect(replayed.get_stats().might_power == 29.0 and replayed.get_max_health() == 120, "replay derives identical stats")
 	_expect(replayed.get_job_id() == HeroProgressionScript.JOB_VANGUARD, "replay restores job state")
 
 

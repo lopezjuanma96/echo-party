@@ -239,9 +239,9 @@ func _test_target_heal_feedback() -> void:
 	_expect(
 		target_effects.size() == 1
 		and target_effects[0].target == ally
-		and target_effects[0].amount_text == "+60"
+		and target_effects[0].amount_text == "+50"
 		and target_effects[0].global_position == ally.global_position,
-		"Mend spawns a +60 heal effect on the target as well as the caster pulse"
+		"Mend spawns a +50 heal effect on the target as well as the caster pulse"
 	)
 	_clear_transient_combat()
 	caster.free()
@@ -348,6 +348,7 @@ func _friendly_actor(actor_name: String) -> HeroActor:
 	actor.set_physics_process(false)
 	root.add_child(actor)
 	actor.add_to_group(&"friendly_actors")
+	Builds.cast_at_face_value(actor)
 	return actor
 
 

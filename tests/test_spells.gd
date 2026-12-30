@@ -7,6 +7,7 @@ const MainScene := preload("res://src/main/main.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const HexcallerScene := preload("res://src/enemy/hexcaller.tscn")
 const DT := 1.0 / 60.0
+const Builds := preload("res://tests/support/builds.gd")
 
 var _failures: Array[String] = []
 var _world: Node2D
@@ -70,6 +71,7 @@ func _hero(job: StringName, level: int, at := Vector2.ZERO, label := "Caster") -
 	hero.spell_level = level
 	hero.global_position = at
 	hero.attack_damage = 25.0
+	Builds.cast_at_face_value(hero)
 	return hero
 
 
@@ -122,7 +124,7 @@ func _test_catalog_numbers() -> void:
 	var bash := SpellCatalog.get_spell(&"shield_bash")
 	var frost := SpellCatalog.get_spell(&"frost_ring")
 	var meteor := SpellCatalog.get_spell(&"meteor")
-	_expect(is_equal_approx(sanctuary.amount, 8.0) and is_equal_approx(sanctuary.duration, 5.0), "Sanctuary heals 8 per second for 5 s")
+	_expect(is_equal_approx(sanctuary.amount, 7.0) and is_equal_approx(sanctuary.duration, 5.0), "Sanctuary heals 7 per second for 5 s")
 	_expect(is_equal_approx(guard.duration, 2.5) and is_equal_approx(guard.reduction, 0.6), "Guard is 60% for 2.5 s")
 	_expect(is_equal_approx(bash.damage_multiplier, 1.5) and is_equal_approx(bash.knockback, 90.0) and bash.interrupts, "Shield Bash is 1.5x, knocks back 90 and interrupts")
 	_expect(is_equal_approx(frost.duration, 1.5) and not frost.interrupts, "Frost Ring freezes 1.5 s and interrupts nothing")
@@ -199,12 +201,12 @@ func _test_friend_targeting_and_mend() -> void:
 	var self_aim := SpellCasting.resolve(caster, mend, Vector2(10, 10))
 	_expect(self_aim.valid and self_aim.target == caster, "aiming at yourself works")
 	_expect(caster.cast_spell(&"mend", Vector2(10, 10)), "the self cast goes through")
-	_expect(is_equal_approx(caster.health, 70.0) and is_equal_approx(caster.total_healing_done, 30.0), "Mend heals the caster for half: 30")
+	_expect(is_equal_approx(caster.health, 65.0) and is_equal_approx(caster.total_healing_done, 25.0), "Mend heals the caster for half: 25")
 	_expect(is_equal_approx(caster.get_spell_cooldown_left(&"mend"), 6.0), "and costs only the 6 s cooldown")
 	caster.spell_cooldowns.clear()
 	_expect(caster.cast_spell(&"mend", Vector2(150, 0)), "an aimed Mend casts")
-	_expect(is_equal_approx(near_friend.health, 100.0) and worst_friend.health == 20.0, "it healed the friend under the cursor by 60 (capped at full)")
-	_expect(is_equal_approx(caster.total_healing_done, 30.0 + 30.0), "healing done counts what was actually restored: %s" % caster.total_healing_done)
+	_expect(is_equal_approx(near_friend.health, 100.0) and worst_friend.health == 20.0, "it healed the friend under the cursor by 50 (capped at full)")
+	_expect(is_equal_approx(caster.total_healing_done, 25.0 + 30.0), "healing done counts what was actually restored: %s" % caster.total_healing_done)
 	caster.spell_cooldowns.clear()
 	var chosen := SpellCasting.resolve(caster, mend, worst_friend)
 	_expect(chosen.valid and chosen.target == worst_friend, "an echo can name its target")
@@ -377,12 +379,12 @@ func _test_sanctuary() -> void:
 	var zones := get_nodes_in_group(HeroActor.TRANSIENT_COMBAT_GROUP).filter(func(n: Node) -> bool: return n is SanctuaryZone)
 	_expect(zones.size() == 1 and zones[0].global_position.is_equal_approx(Vector2(300, 0)), "one zone sits where it was aimed")
 	_step(1.0)
-	_expect(is_equal_approx(inside.health, 58.0) and is_equal_approx(edge.health, 58.0), "friendlies inside heal 8 per second (%s)" % inside.health)
+	_expect(is_equal_approx(inside.health, 57.0) and is_equal_approx(edge.health, 57.0), "friendlies inside heal 7 per second (%s)" % inside.health)
 	_expect(outside.health == 50.0 and caster.health == 50.0, "those outside the 100 px circle do not")
 	_step(4.1)
-	_expect(is_equal_approx(inside.health, 90.0), "for the whole 5 s: 8 x 5 = 40 (%s)" % inside.health)
+	_expect(is_equal_approx(inside.health, 85.0), "for the whole 5 s: 7 x 5 = 35 (%s)" % inside.health)
 	_expect(not is_instance_valid(zones[0]) or zones[0].is_queued_for_deletion(), "and then it is gone")
-	_expect(is_equal_approx(caster.total_healing_done, 80.0), "the caster is credited with the healing: %s" % caster.total_healing_done)
+	_expect(is_equal_approx(caster.total_healing_done, 70.0), "the caster is credited with the healing: %s" % caster.total_healing_done)
 	caster.spell_cooldowns.clear()
 	inside.health = 50.0
 	edge.health = edge.max_health
@@ -390,8 +392,8 @@ func _test_sanctuary() -> void:
 	var counted := inside.total_healing_done
 	caster.free()
 	_step(1.0)
-	_expect(is_equal_approx(inside.health, 58.0), "the circle outlives its caster")
-	_expect(is_equal_approx(inside.total_healing_done - counted, 8.0), "and its healing still counts for the party")
+	_expect(is_equal_approx(inside.health, 57.0), "the circle outlives its caster")
+	_expect(is_equal_approx(inside.total_healing_done - counted, 7.0), "and its healing still counts for the party")
 	_end()
 
 
@@ -535,7 +537,8 @@ func _test_player_tap_aim_and_cancel() -> void:
 	Input.action_release(&"spell_1")
 	await physics_frame
 	await physics_frame
-	_expect(player.targeting_slot == -1 and ally.health == 80.0, "releasing casts where the cursor is: the friend under it healed by 60")
+	var mended: float = player.get_spell_definition(&"mend").amount
+	_expect(player.targeting_slot == -1 and ally.health == 20.0 + mended, "releasing casts where the cursor is: the friend under it healed")
 	_expect(player.get_spell_cooldown_left(&"mend") > 5.0, "and the cooldown started")
 	# A quick tap casts at once.
 	player.spell_cooldowns.clear()
@@ -543,7 +546,7 @@ func _test_player_tap_aim_and_cancel() -> void:
 	player.health = 30.0
 	ally.health = 100.0
 	_expect(player.begin_spell_targeting(0) and player.release_spell_targeting(), "a tap (press then release in one go) casts at once")
-	_expect(player.health == 60.0, "with no one under the cursor it healed the most wounded in range: you, by 30")
+	_expect(player.health == 30.0 + mended * 0.5, "with no one under the cursor it healed the most wounded in range: you, by half")
 	# Cancel: nothing spent, nothing cast.
 	player.spell_cooldowns.clear()
 	player.health = 30.0

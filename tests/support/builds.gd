@@ -44,3 +44,11 @@ static func awaiting_job(attributes: Array = []) -> HeroProgression:
 	var build := at_level(JOB_LEVEL - 1, &"", attributes)
 	build.grant_experience(HeroProgression.xp_to_reach(JOB_LEVEL) - build.experience)
 	return build
+
+
+## Makes a hand-built hero's spells heal and last what their definitions say: the
+## factors that four points of Intellect and of Vitality give, without the damage and
+## health those points bring.
+static func cast_at_face_value(hero: HeroActor) -> void:
+	hero.stats.intellect_factor = HeroStats.factor_for(4)
+	hero.stats.vitality_factor = HeroStats.factor_for(4)

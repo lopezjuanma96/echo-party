@@ -240,10 +240,13 @@ func get_skill_rank(skill_id: StringName) -> int:
 	return get_build().get_skill_rank(skill_id) if get_build() != null else 0
 
 
-## Every multiplier on one stat combined: equipment times passive skills. This is
-## the only place they meet, so a new source is added here and nowhere else.
+## Every multiplier on one stat combined: equipment times passive skills, and
+## Quickness on the cooldowns. This is the only place they meet, so a new source is
+## added here and nowhere else.
 func get_stat_multiplier(stat: StringName) -> float:
 	var result := equipment.get_multiplier(stat)
+	if stat == &"attack_cooldown" or stat == &"spell_cooldown":
+		result *= stats.get_cooldown_scale()
 	for skill_id in SkillCatalog.for_job(job_id):
 		if not SkillCatalog.is_spell(skill_id):
 			result *= float(SkillCatalog.get_rank_values(skill_id, get_skill_rank(skill_id)).get(String(stat), 1.0))

@@ -75,6 +75,7 @@ func _begin(set_id: StringName, physics := false) -> void:
 	_echo.position = Vector2.ZERO
 	_echo.invulnerability_time_left = 0.0
 	_echo.attack_damage = 30.0
+	Builds.cast_at_face_value(_echo)
 	_echo.set_aim_direction(Vector2.RIGHT)
 
 

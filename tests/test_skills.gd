@@ -74,6 +74,7 @@ func _hero(build: HeroProgression, at := Vector2.ZERO, label := "Caster") -> Her
 	hero.apply_progression(build, true)
 	hero.global_position = at
 	hero.attack_damage = 20.0
+	Builds.cast_at_face_value(hero)
 	return hero
 
 

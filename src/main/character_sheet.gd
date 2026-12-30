@@ -22,22 +22,24 @@ const JOB_KITS := {
 	&"arcanist": "From afar: hits whole groups",
 	&"mender": "Support: heals and protects",
 }
-const BONUSES := {
-	&"might": "+%d attack damage" % HeroProgression.MIGHT_ATTACK_BONUS,
-	&"vitality": "+%d current and max HP" % HeroProgression.VITALITY_HEALTH_BONUS,
-}
 ## The Build page, top to bottom. Nothing on it is smaller than `TEXT_SIZE`.
 const TEXT_SIZE := 14
 const COVER_TOP := 148
-const WEAPONS_TOP := 178
-const LOOT_TOP := 226
-const VITALS_TOP := 282
-const KIT_TOP := 318
-const ATTRIBUTES_TOP := 344
-const ROW_TOP := 378
-const ROW_STRIDE := 62
-const ROW_HEIGHT := 56
-const JOBS_TOP := 324
+const WEAPONS_TOP := 172
+const LOOT_TOP := 210
+const VITALS_TOP := 252
+const KIT_TOP := 280
+const ATTRIBUTES_TOP := 302
+const ROW_TOP := 330
+const ROW_STRIDE := 47
+const ROW_HEIGHT := 44
+const NOTE_TOP := 516
+## The job choice: what was picked so far, then the three cards.
+const PICKS_TOP := 281
+const JOBS_TOP := 302
+const JOB_STRIDE := 87
+const JOB_HEIGHT := 86
+const WARNING := Color("ff8471")
 ## The two pages of a sheet: its build (weapons, attributes) and its skill tree.
 const TAB_BUILD := 0
 const TAB_SKILLS := 1
@@ -73,7 +75,7 @@ var _level_title := ""
 var _accent: Color
 var _equipment := HeroEquipment.new()
 var _active := false
-var _keys: Array[Label] = []
+var _attribute_buttons: Array[Button] = []
 var _job_texts: Array[String] = []
 var _undo_button: Button
 
@@ -146,30 +148,35 @@ func present(
 		var x := 18 + i * 174
 		var weapon := actor.weapon_loadout[i] if i < actor.weapon_loadout.size() else &""
 		var held := not weapon.is_empty()
-		_icon(weapon, x + 6, WEAPONS_TOP + 4, 32)
-		_label(Rect2(x + 46, WEAPONS_TOP + 2, 116, 36), WeaponCatalog.get_display_name(weapon) if held else "Empty",
+		_icon(weapon, x + 6, WEAPONS_TOP + 1, 32)
+		_label(Rect2(x + 46, WEAPONS_TOP + 2, 116, 30), WeaponCatalog.get_display_name(weapon) if held else "Empty",
 			18, IVORY if held else STEEL)
 	if echo:
 		var record := echo.hero_record.replay_progression()
 		var history := "%s  ·  Lv %d" % [JobCatalog.get_display_name(record.get_job_id()), record.level]
-		_label(Rect2(28, LOOT_TOP + 4, 116, 44), "Recorded", 16, STEEL)
-		_label(Rect2(136, LOOT_TOP + 4, 212, 44), history, 17, GLASS, HORIZONTAL_ALIGNMENT_RIGHT)
+		_label(Rect2(28, LOOT_TOP + 1, 116, 36), "Recorded", 16, STEEL)
+		_label(Rect2(136, LOOT_TOP + 1, 212, 36), history, 17, GLASS, HORIZONTAL_ALIGNMENT_RIGHT)
 	else:
 		_loot(18, "Charm", actor.run_loadout.charm_id)
 		_loot(192, "Item", actor.run_loadout.item_id)
 
-	_icon(&"vitality", 20, VITALS_TOP + 2, 32)
-	_label(Rect2(60, VITALS_TOP, 132, 36), "%d/%d HP" % [ceili(actor.health), actor.max_health], 17)
-	_icon(&"might", 194, VITALS_TOP + 2, 32)
-	_label(Rect2(234, VITALS_TOP, 126, 36), "%d base ATK" % build.get_attack_damage(), 17)
+	# Health, then the damage each school of weapons and spells starts from.
+	var stats := build.get_stats()
+	_icon(&"vitality", 22, VITALS_TOP + 5, 16)
+	_label(Rect2(42, VITALS_TOP, 100, 26), "%d/%d HP" % [ceili(actor.health), actor.max_health], 16)
+	_icon(&"might", 146, VITALS_TOP + 5, 16)
+	_label(Rect2(166, VITALS_TOP, 86, 26), "%d weapon" % roundi(stats.might_power), 16)
+	_icon(&"intellect", 256, VITALS_TOP + 5, 16)
+	_label(Rect2(276, VITALS_TOP, 82, 26), "%d magic" % roundi(stats.magic_power), 16)
 	if advancing:
-		_jobs(needs)
+		_label(Rect2(20, PICKS_TOP, 336, 20), "Picked: %s" % AttributeInfo.picks_summary(build), 15, _accent)
+		_jobs(build, needs)
 	else:
 		_label(Rect2(20, KIT_TOP, 336, 20), get_kit_line(build.get_job_id(), build.level), 15, _accent)
-		_label(Rect2(20, ATTRIBUTES_TOP + 2, 200, 28), "Attributes", 19, _accent)
+		_label(Rect2(20, ATTRIBUTES_TOP, 200, 26), "Attributes", 19, _accent)
 		if level > 0:
 			var verb := "Extend" if echo else "Choose"
-			_label(Rect2(211, ATTRIBUTES_TOP + 3, 145, 26), "%s Lv %d" % [verb, level], 16, STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
+			_label(Rect2(211, ATTRIBUTES_TOP, 145, 26), "%s Lv %d" % [verb, level], 16, STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
 		_attributes(build)
 	_page = self
 	_build_buttons = buttons
@@ -227,8 +234,7 @@ func set_tab(value: int, announce := true) -> void:
 		buttons = _build_buttons if tab == TAB_BUILD else _skill_buttons()
 		for i in _tab_buttons.size():
 			_tab_buttons[i].set_pressed_no_signal(i == tab)
-	for label in _keys:
-		label.visible = _active and choosable and tab == TAB_BUILD
+	_write_keys()
 	_retitle()
 	queue_redraw()
 	if announce:
@@ -295,27 +301,63 @@ func _skill_buttons() -> Array[Button]:
 
 
 func _loot(x: int, kind: String, id: StringName) -> void:
-	_label(Rect2(x + 10, LOOT_TOP + 3, 146, 20), kind, TEXT_SIZE, STEEL)
-	_label(Rect2(x + 10, LOOT_TOP + 22, 146, 24), "Empty" if id.is_empty() else ItemCatalog.get_display_name(id),
-		16, STEEL if id.is_empty() else IVORY)
+	_label(Rect2(x + 10, LOOT_TOP, 146, 19), kind, TEXT_SIZE, STEEL)
+	_label(Rect2(x + 10, LOOT_TOP + 18, 146, 20), "Empty" if id.is_empty() else ItemCatalog.get_display_name(id),
+		15, STEEL if id.is_empty() else IVORY)
 
 
+## One row per attribute: what it is, who has a use for it, what a point gives, and
+## after the class whether that class is one of them.
 func _attributes(build: HeroProgression) -> void:
 	var ids := HeroProgression.ATTRIBUTE_IDS
+	var job := build.get_job_id()
 	for i in ids.size():
 		var id := ids[i]
 		var y := ROW_TOP + i * ROW_STRIDE
-		var attribute := String(id).capitalize()
-		_label(Rect2(28, y + 2, 150, 28), attribute, 19)
-		_label(Rect2(28, y + 29, 228, 24), BONUSES.get(id, ""), 16, STEEL)
-		_label(Rect2(184, y + 2, 60, 28), str(build.get_attribute_points(id)), 20, _accent, HORIZONTAL_ALIGNMENT_RIGHT)
-		_keys.append(_label(Rect2(256, y + 1, 32, ROW_HEIGHT - 2), "[%d]" % (i + 1), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
-		var plus := _option(Rect2(294, y + 6, 60, ROW_HEIGHT - 12), "+", 26)
+		var attribute := AttributeInfo.get_display_name(id)
+		var wasted := job != HeroProgression.JOB_NOVICE and not AttributeInfo.is_used_by(job, id)
+		_icon(id, 24, y + 4, 16)
+		_label(Rect2(18, y + 22, 28, 20), str(build.get_attribute_points(id)), 16, _accent, HORIZONTAL_ALIGNMENT_CENTER)
+		var heading := _label(Rect2(48, y + 2, 90, 20), attribute, 16, STEEL if wasted else IVORY)
+		var name_width := ceili(heading.get_theme_font(&"font").get_string_size(attribute, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
+		heading.size.x = name_width
+		var users := 54 + name_width
+		_label(Rect2(users, y + 2, 298 - users, 20), AttributeInfo.used_by_line(id), TEXT_SIZE, STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
+		var line := AttributeInfo.not_used_line(job) if wasted else AttributeInfo.card_line(id)
+		_label(Rect2(48, y + 22, 250, 20), line, TEXT_SIZE, WARNING if wasted else STEEL)
+		var plus := _option(Rect2(302, y + 4, 52, ROW_HEIGHT - 8), "+", TEXT_SIZE)
+		_slim(plus)
+		_attribute_buttons.append(plus)
 		plus.focus_entered.connect(refresh_prompts)
 		plus.focus_exited.connect(refresh_prompts)
 		plus.accessibility_name = "Increase %s for %s" % [attribute, _who]
-		plus.tooltip_text = BONUSES.get(id, "")
-	_build_note = _label(Rect2(16, ROW_TOP + ids.size() * ROW_STRIDE + 1, 344, 24), _build_note_text(), 16, STEEL, HORIZONTAL_ALIGNMENT_CENTER)
+		plus.tooltip_text = "%s. %s." % [line, AttributeInfo.used_by_line(id)]
+	_build_note = _label(Rect2(16, NOTE_TOP, 344, 20), _build_note_text(), 15, STEEL, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The theme's buttons keep a wide margin, which a key and a plus in one narrow
+## button cannot spare.
+func _slim(button: Button) -> void:
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
+		var style := button.get_theme_stylebox(state).duplicate() as StyleBox
+		style.content_margin_left = 3.0
+		style.content_margin_right = 3.0
+		style.content_margin_top = 2.0
+		style.content_margin_bottom = 3.0
+		button.add_theme_stylebox_override(state, style)
+
+
+## The key on each attribute button: a number on a keyboard, A on the focused one
+## with a pad, and nothing on a sheet that is not the one in use.
+func _write_keys() -> void:
+	var pad := InputPrompt.device == InputPrompt.Device.GAMEPAD
+	var keyed := _active and choosable and tab == TAB_BUILD
+	for i in _attribute_buttons.size():
+		var button := _attribute_buttons[i]
+		if pad:
+			button.text = "(A) +" if keyed and button.has_focus() else "+"
+		else:
+			button.text = "[%d] +" % (i + 1) if keyed else "+"
 
 
 ## The line under the attribute rows: what a choice here does, or what is left to do.
@@ -333,20 +375,25 @@ func _build_note_text() -> String:
 	return "Replays recorded choices." if slot >= 0 else status_line()
 
 
-func _jobs(needs: Array[StringName]) -> void:
+## The class cards. Each says how many of the picks made so far the class would use,
+## so nobody takes a class without seeing what it wastes.
+func _jobs(build: HeroProgression, needs: Array[StringName]) -> void:
 	for i in HeroProgression.JOB_IDS.size():
 		var job := HeroProgression.JOB_IDS[i]
 		var text := "%s\n%s" % [JobCatalog.get_display_name(job).to_upper(), JOB_KITS[job]]
+		var picks := AttributeInfo.picks_line(build, job)
+		if not picks.is_empty():
+			text += "\n" + picks
 		var annotation := PartyNeeds.fill_annotation(job, needs, _equipment)
 		if not annotation.is_empty():
 			text += "\n" + annotation
 		_job_texts.append(text)
-		var y := JOBS_TOP + i * 78
-		var button := _option(Rect2(14, y, 348, 74), text)
+		var y := JOBS_TOP + i * JOB_STRIDE
+		var button := _option(Rect2(14, y, 348, JOB_HEIGHT), text, TEXT_SIZE)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.focus_entered.connect(refresh_prompts)
 		button.focus_exited.connect(refresh_prompts)
-		_icon(job, 20, y + 4, 64)
+		_icon(job, 20, y + 8, 64)
 
 
 ## The job's spells, with the level of any not opened yet, and its armour.
@@ -385,8 +432,7 @@ func _option(rect: Rect2, text: String, pixels := 0) -> Button:
 ## Number keys on a keyboard; on a pad, A on the row that has focus.
 func refresh_prompts() -> void:
 	var pad := InputPrompt.device == InputPrompt.Device.GAMEPAD
-	for i in _keys.size():
-		_keys[i].text = ("(A)" if _build_buttons[i].has_focus() else "") if pad else "[%d]" % (i + 1)
+	_write_keys()
 	for i in _job_texts.size():
 		_build_buttons[i].text = _job_texts[i] if pad else "[%d] %s" % [i + 1, _job_texts[i]]
 	if _undo_button != null:
@@ -398,8 +444,7 @@ func refresh_prompts() -> void:
 
 func set_active(active: bool) -> void:
 	_active = active
-	for label in _keys:
-		label.visible = active and choosable and tab == TAB_BUILD
+	_write_keys()
 	queue_redraw()
 
 
@@ -511,11 +556,11 @@ func _draw() -> void:
 	draw_rect(Rect2(18, 54, 92, 90), INK)
 	if tab == TAB_BUILD:
 		for x in [18, 192]:
-			draw_rect(Rect2(x, WEAPONS_TOP, 166, 40), Color("242547"))
+			draw_rect(Rect2(x, WEAPONS_TOP, 166, 34), Color("242547"))
 			if slot < 0:
-				draw_rect(Rect2(x, LOOT_TOP, 166, 50), INK)
+				draw_rect(Rect2(x, LOOT_TOP, 166, 38), INK)
 		if slot >= 0:
-			draw_rect(Rect2(18, LOOT_TOP, 340, 50), INK)
+			draw_rect(Rect2(18, LOOT_TOP, 340, 38), INK)
 		if not advancing:
 			draw_rect(Rect2(18, ATTRIBUTES_TOP - 2, 340, 2), Color("505879"))
 			for i in HeroProgression.ATTRIBUTE_IDS.size():

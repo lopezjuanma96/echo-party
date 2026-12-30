@@ -15,5 +15,5 @@ color = Color(0.3, 0.89, 0.86, 1)
 effect = &"heal_zone"
 scaling = &"intellect"
 factor_property = &"amount"
-amount = 8.0
+amount = 7.0
 duration = 5.0

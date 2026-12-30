@@ -46,7 +46,7 @@ func _refresh_hint() -> void:
 	var pad := InputPrompt.device == InputPrompt.Device.GAMEPAD
 	var parts: Array[String] = ["D-pad   Move" if pad else "Arrows   Move"]
 	if _hint_choose:
-		parts.append("(A)   Choose" if pad else "1 / 2 / 3 / Enter   Choose")
+		parts.append("(A)   Choose" if pad else "1-4 / Enter   Choose")
 	parts.append("(B)   Close" if pad else "Esc   Close")
 	if _hint_tabs:
 		parts.append("(Y)   Build or Skills" if pad else "Tab   Build or Skills")

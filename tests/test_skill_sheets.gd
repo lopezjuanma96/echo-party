@@ -193,7 +193,7 @@ func _test_sheet_tree_and_description() -> void:
 	_expect(by_id[&"guard"].state == SkillNode.State.CAN_BUY and by_id[&"challenge"].state == SkillNode.State.LOCKED, "a node says can buy or locked")
 	_expect(by_id[&"challenge"].reason == "Needs Guard 2", "and why")
 	by_id[&"challenge"].grab_focus()
-	_expect(view._title.text.begins_with("Challenge") and view._body.text.contains("must target you for 3 s") and view._body.text.contains("Needs Guard 2"), "focus reads it: %s | %s" % [view._title.text, view._body.text])
+	_expect(view._title.text.begins_with("Challenge") and view._body.text.contains("must target you for %s s" % SkillText._number(3.0 * main.progression.get_stats().vitality_factor)) and view._body.text.contains("Needs Guard 2"), "focus reads it: %s | %s" % [view._title.text, view._body.text])
 	by_id[&"guard"].grab_focus()
 	_expect(view._body.text.contains("reach 4 → 4.5 steps"), "the next rank shows its numbers in steps: %s" % view._body.text)
 	_expect(by_id[&"iron_hide"].state == SkillNode.State.CAN_BUY, "a passive can be bought from the start")

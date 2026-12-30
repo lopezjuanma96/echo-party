@@ -81,7 +81,7 @@ const SKILLS := {
 	&"mend": {
 		"job": &"mender", "name": "Mend", "kind": KIND_SPELL, "slot": 0,
 		"innate_level": 3, "cell": Vector2i(0, 0), "requires": {},
-		"ranks": [{}, {"amount": 72.0, "cast_range": 265.0}, {"amount": 85.0, "cast_range": 290.0, "cooldown": 5.5}],
+		"ranks": [{}, {"amount": 60.0, "cast_range": 265.0}, {"amount": 70.0, "cast_range": 290.0, "cooldown": 5.5}],
 	},
 	&"sanctuary": {
 		"job": &"mender", "name": "Sanctuary", "kind": KIND_SPELL, "slot": 1,

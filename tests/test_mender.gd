@@ -80,23 +80,23 @@ func _test_heal_target_selection_and_self_heal() -> void:
 	ally_b.health = 50.0
 	_expect(caster.cast_spell(&"mend"), "Mend casts with a wounded ally in range")
 	_expect(
-		ally_a.health == 100.0
+		ally_a.health == 90.0
 		and caster.health == 50.0
-		and caster.total_healing_done == 60.0
+		and caster.total_healing_done == 50.0
 		and ally_a.total_healing_done == 0.0,
-		"lowest health fraction receives 60 healing and the caster tracks healing done"
+		"lowest health fraction receives 50 healing and the caster tracks healing done"
 	)
 
 	ally_a.health = ally_a.max_health
 	caster.spell_cooldowns[&"mend"] = 0.0
 	caster.cast_spell(&"mend")
-	_expect(caster.health == 80.0, "Mender self-heal is 50 percent")
+	_expect(caster.health == 75.0, "Mender self-heal is 50 percent")
 
 	ally_a.health = 50.0
 	caster.health = 50.0
 	caster.spell_cooldowns[&"mend"] = 0.0
 	caster.cast_spell(&"mend")
-	_expect(caster.health == 80.0 and ally_a.health == 50.0, "equal fractions favor the active hero")
+	_expect(caster.health == 75.0 and ally_a.health == 50.0, "equal fractions favor the active hero")
 
 	caster.health = caster.max_health
 	caster.spell_cooldowns[&"mend"] = 0.0
@@ -161,6 +161,7 @@ func _test_echo_mender_cast_threshold() -> void:
 	root.add_child(echo)
 	echo.configure(HeroRecord.capture("hero-mender", "Hero Mender", _mender_progression()), active)
 	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
+	Builds.cast_at_face_value(echo)
 	echo.position = Vector2(50.0, 0.0)
 	active.health = 50.0
 	echo._physics_process(0.0)
@@ -195,7 +196,7 @@ func _test_apply_scenario() -> void:
 		main.progression.level == 5
 		and main.progression.get_job_id() == HeroProgression.JOB_MENDER
 		and main.player.get_spell_slots()[0] == &"mend"
-		and main.player.attack_damage == 35.0
+		and main.player.attack_damage == 33.0
 		and main.player.max_health == 120.0,
 		"scenario player has deterministic level-5 progression and loadout"
 	)
@@ -223,6 +224,7 @@ func _friendly_actor(actor_name: String) -> HeroActor:
 	actor.name = actor_name
 	root.add_child(actor)
 	actor.add_to_group(&"friendly_actors")
+	Builds.cast_at_face_value(actor)
 	return actor
 
 

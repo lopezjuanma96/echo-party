@@ -124,7 +124,7 @@ func _test_multi_level_replay_and_incomplete_history() -> void:
 	_expect(
 		echo.grant_shared_experience(past) == Builds.JOB_LEVEL - 1
 		and echo.progression.experience == past
-		and echo.attack_damage == float(progression.get_attack_damage())
+		and echo.attack_damage == progression.get_stats().might_power
 		and echo.job_id == HeroProgression.JOB_VANGUARD
 		and echo.get_weapon_loadout() == [&"sword", &"lance"],
 		"one large grant replays Might and Vanguard and stops at the recorded level"

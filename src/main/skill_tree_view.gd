@@ -28,6 +28,8 @@ const DIM_TEXT := Color("8ea3bd")
 var nodes: Array[SkillNode] = []
 var points := 0
 var _plan: HeroProgression
+## The attributes the words are told with: those of the build that casts now.
+var _stats: HeroStats
 var _can_buy := false
 var _accent := GLASS
 var _heading: Label
@@ -46,6 +48,7 @@ func _init() -> void:
 ## same for a hero, behind the record for an echo below its recorded level).
 func present(plan: HeroProgression, live: HeroProgression, can_buy: bool, accent: Color, note: String) -> void:
 	_plan = plan
+	_stats = live.get_stats()
 	_can_buy = can_buy
 	_accent = accent
 	points = SkillPoints.spendable(plan)
@@ -90,7 +93,7 @@ func _label(rect: Rect2, text: String, pixels: int, color: Color, align := HORIZ
 
 
 func _describe(node: SkillNode) -> void:
-	var lines := SkillText.describe(node.skill_id, node.rank + node.queued, node.reason if not node.reason.is_empty() else ("" if _can_buy else "Clear the room first"))
+	var lines := SkillText.describe(node.skill_id, node.rank + node.queued, node.reason if not node.reason.is_empty() else ("" if _can_buy else "Clear the room first"), _stats)
 	if node.queued > 0:
 		lines["now"] = "%s (recorded; %d more live at its level)" % [lines["now"], node.queued]
 	_title.text = lines["title"]

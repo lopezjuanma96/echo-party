@@ -15,8 +15,9 @@ const STEP_NOTE := "1 step = half a floor tile"
 const DISTANCES := ["radius", "cast_range", "knockback"]
 
 
-## The shared spell with a rank's numbers laid over it. Rank 0 reads as rank 1.
-static func spell_at(skill_id: StringName, rank: int) -> SpellDefinition:
+## The shared spell with a rank's numbers laid over it, and the reader's attributes
+## when `stats` is given. Rank 0 reads as rank 1.
+static func spell_at(skill_id: StringName, rank: int, stats: HeroStats = null) -> SpellDefinition:
 	var base := SpellCatalog.get_spell(skill_id)
 	if base == null:
 		return null
@@ -24,23 +25,27 @@ static func spell_at(skill_id: StringName, rank: int) -> SpellDefinition:
 	var values := SkillCatalog.get_rank_values(skill_id, maxi(rank, 1))
 	for property: String in values:
 		spell.set(property, values[property])
+	if stats != null:
+		if not spell.factor_property.is_empty():
+			spell.set(spell.factor_property, float(spell.get(spell.factor_property)) * stats.get_effect_factor(spell.scaling))
+		spell.cooldown *= stats.get_cooldown_scale()
 	return spell
 
 
 ## {title, now, next}: three short lines for the focused node. `reason` is why the next
 ## rank cannot be bought now, or empty.
-static func describe(skill_id: StringName, rank: int, reason: String) -> Dictionary:
+static func describe(skill_id: StringName, rank: int, reason: String, stats: HeroStats = null) -> Dictionary:
 	var max_rank := SkillCatalog.get_max_rank(skill_id)
 	var name := SkillCatalog.get_display_name(skill_id)
 	var title := "%s  ·  rank %d / %d" % [name, rank, max_rank]
 	var now := ""
 	var next := ""
 	if SkillCatalog.is_spell(skill_id):
-		var spell := spell_at(skill_id, rank)
+		var spell := spell_at(skill_id, rank, stats)
 		title += "  ·  %s s cooldown" % _number(spell.cooldown)
 		now = _spell_effect(spell) if rank > 0 else "Not learned. Rank 1: %s" % _spell_effect(spell)
 		if rank > 0 and rank < max_rank:
-			next = _spell_change(skill_id, rank)
+			next = _spell_change(skill_id, rank, stats)
 	else:
 		now = _passive_effect(skill_id, rank) if rank > 0 else "Not learned. Rank 1: %s" % _passive_effect(skill_id, 1)
 		if rank > 0 and rank < max_rank:
@@ -82,11 +87,11 @@ static func _spell_effect(spell: SpellDefinition) -> String:
 		&"guard":
 			return "Friends within %s take %s less damage for %s s." % [radius, _percent(spell.reduction), _number(spell.duration)]
 		&"shield_bash":
-			return "%s× attack to one enemy, pushed %s, and its cast breaks." % [damage, steps(spell.knockback)]
+			return "%s× weapon damage to one enemy, pushed %s, and its cast breaks." % [damage, steps(spell.knockback)]
 		&"frost_ring":
 			return "Freezes every enemy within %s for %s s." % [radius, _number(spell.duration)]
 		&"meteor":
-			return "After a short warning, %s× attack to every enemy within %s." % [damage, radius]
+			return "After a short warning, %s× magic damage to every enemy within %s." % [damage, radius]
 		&"mend":
 			return "Heals one friend for %d, %d on yourself. Range %s." % [
 				roundi(spell.amount), roundi(spell.amount * spell.self_amount_fraction), steps(spell.cast_range)]
@@ -95,13 +100,13 @@ static func _spell_effect(spell: SpellDefinition) -> String:
 		&"challenge":
 			return "Enemies within %s must target you for %s s." % [radius, _number(spell.duration)]
 		&"bell_breaker":
-			return "%s× attack and a push of %s to every enemy within %s. It does not break casts." % [
+			return "%s× weapon damage and a push of %s to all enemies within %s. No cast break." % [
 				damage, steps(spell.knockback), radius]
 		&"ember_wall":
-			return "Burns %s for %s s: %s× attack on enemies in it, %s times a second. Friends are safe." % [
+			return "Burns %s for %s s: %s× magic damage on enemies in it, %s times a second. Friends are safe." % [
 				radius, _number(spell.duration), damage, _number(1.0 / maxf(spell.tick_interval, 0.05))]
 		&"chain_spark":
-			return "%s× attack on one enemy, then up to %d leaps, each hit %s of the last." % [
+			return "%s× magic damage to one enemy, then up to %d leaps, each hit %s of the last." % [
 				damage, spell.jumps, _percent(spell.jump_falloff)]
 		&"blessing":
 			return "One friend deals %s more damage and moves %s faster for %s s. No healing." % [
@@ -112,9 +117,9 @@ static func _spell_effect(spell: SpellDefinition) -> String:
 
 
 ## What the next rank changes: only the numbers that move, before → after.
-static func _spell_change(skill_id: StringName, rank: int) -> String:
-	var before := spell_at(skill_id, rank)
-	var after := spell_at(skill_id, rank + 1)
+static func _spell_change(skill_id: StringName, rank: int, stats: HeroStats) -> String:
+	var before := spell_at(skill_id, rank, stats)
+	var after := spell_at(skill_id, rank + 1, stats)
 	var parts: Array[String] = []
 	for property: String in SkillCatalog.get_rank_values(skill_id, rank + 1):
 		var was: float = float(before.get(property))
