@@ -431,10 +431,10 @@ func _test_echoes_and_records() -> void:
 	for with_loot: bool in [false, true]:
 		var main := _make_main(&"gate_yard")
 		var jobs: Array[StringName] = [&"mender"]
-		var levels: Array[int] = [3]
+		var levels: Array[int] = [5]
 		var none: Array[int] = []
 		_expect(
-			main.apply_scenario(&"arcanist", &"", 3, &"", jobs, levels, none, &"gate_yard"),
+			main.apply_scenario(&"arcanist", &"", 5, &"", jobs, levels, none, &"gate_yard"),
 			"setup: an Arcanist and a Mender echo"
 		)
 		if with_loot:
@@ -625,7 +625,7 @@ func _test_trial_panel_assist() -> void:
 	var main := _make_main(&"gate_yard")
 	var none: Array[int] = []
 	var jobs: Array[StringName] = []
-	main.apply_scenario(&"arcanist", &"", 3, &"", jobs, none, none, &"gate_yard")
+	main.apply_scenario(&"arcanist", &"", 5, &"", jobs, none, none, &"gate_yard")
 	var bare: String = main._trial_panel_text()
 	var choices := PartyNeeds.uncovered(
 		main._party_job_ids(), EncounterCatalog.get_needs(main.encounter_director.encounter_id)
@@ -946,9 +946,9 @@ func _echo_party(hero_job: StringName, echo_jobs: Array[StringName]) -> Node:
 	var none: Array[int] = []
 	var levels: Array[int] = []
 	levels.resize(echo_jobs.size())
-	levels.fill(3)
+	levels.fill(5)
 	_expect(
-		main.apply_scenario(hero_job, &"", 3, &"", echo_jobs, levels, none, &"gate_yard"),
+		main.apply_scenario(hero_job, &"", 5, &"", echo_jobs, levels, none, &"gate_yard"),
 		"setup: a party with echoes"
 	)
 	(main.get_node("Enemies") as EnemySpawner).clear_enemies()

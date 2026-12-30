@@ -103,9 +103,9 @@ func _test_wave_gating_and_door() -> void:
 			_kill(enemy)
 	_expect(main.progression.experience == 200, "Gate Yard is worth 200 XP")
 	_expect(
-		not paused and not main.choice_modal.visible and main._pending_choice_count() == 2
+		not paused and not main.choice_modal.visible and main._pending_choice_count() == 3
 		and main.level_up_indicator.visible,
-		"the last kill queues two level-ups and opens nothing, only the indicator"
+		"the last kill queues three level-ups and opens nothing, only the indicator"
 	)
 	runner.step()
 	_expect(
@@ -120,7 +120,7 @@ func _test_wave_gating_and_door() -> void:
 	main._on_room_exit_reached()
 	_expect(runner.room_id == &"gate_yard", "the door does not work behind the open panel")
 	main.close_level_up()
-	_expect(not paused and main._pending_choice_count() == 2, "closing the panel leaves both choices pending")
+	_expect(not paused and main._pending_choice_count() == 3, "closing the panel leaves every choice pending")
 	main._defeat_transition_pending = true
 	main._on_room_exit_reached()
 	_expect(runner.room_id == &"gate_yard", "nor during a defeat transition")
@@ -241,7 +241,7 @@ func _test_death_returns_to_first_room() -> void:
 	)
 
 	# A job-holding death waits on the roster screen with no room loaded.
-	main.progression = main._build_scenario_progression(&"vanguard", 3)
+	main.progression = main._build_scenario_progression(&"vanguard", 5)
 	main._start_next_run()
 	_expect(
 		main.resolution_screen.visible and runner.room_id.is_empty() and spawner.get_alive_enemy_count() == 0,
@@ -460,7 +460,7 @@ func _test_full_sequence(run_number: int, encounter_id: StringName) -> void:
 	main.hud.toggle_detail()
 	for job: StringName in [&"vanguard", &"mender"]:
 		main.roster.party.append(HeroRecord.capture(
-			"test-%s" % job, String(job).capitalize(), main._build_scenario_progression(job, 3)
+			"test-%s" % job, String(job).capitalize(), main._build_scenario_progression(job, 5)
 		))
 	if run_number == 1:
 		main._begin_run()
@@ -514,7 +514,7 @@ func _test_full_sequence(run_number: int, encounter_id: StringName) -> void:
 	paused = false
 	main._update_encounter(0.0)
 	_expect(
-		main.progression.level == 5
+		main.progression.level == 6
 		and director.state == EncounterDirector.STATE_WARNING
 		and is_equal_approx(director.state_time_left, 3.0),
 		"%s: the Trial's warning starts on entry" % label

@@ -373,7 +373,7 @@ func _test_killed_by_line() -> void:
 	_expect(ResolutionScreen.cause_label(&"brute") == "Brute slam", "Brute reads as a slam")
 	_expect(ResolutionScreen.cause_label(&"mystery") == "Mystery", "unknown enemies fall back to their id")
 	_expect(ResolutionScreen.cause_label(&"") == "", "no source, no label")
-	main.progression = main._build_scenario_progression(&"mender", 3)
+	main.progression = main._build_scenario_progression(&"mender", 5)
 	main._start_next_run()
 	_expect(
 		main.resolution_screen.summary_label.text.ends_with("Killed by Hexcaller field.")

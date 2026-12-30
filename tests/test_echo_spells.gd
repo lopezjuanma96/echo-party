@@ -123,22 +123,22 @@ func _winding_brute(at: Vector2, time_left := 0.9) -> EnemyActor:
 
 
 func _test_levels_gate_spells() -> void:
-	_begin(&"arcanist", 5)
+	_begin(&"arcanist", 6)
 	for index in 3:
 		_enemy(Vector2(300 + index * 20, 0))
-	_expect(_echo.get_spell_slots() == [&"frost_ring", &"", &"", &""], "a level-5 Arcanist echo knows only Frost Ring")
+	_expect(_echo.get_spell_slots() == [&"frost_ring", &"", &"", &""], "a level-6 Arcanist echo knows only Frost Ring")
 	_expect(_choice().is_empty(), "so it does not Meteor a cluster it cannot cast on")
-	_echo.grant_shared_experience(HeroProgression.xp_to_reach(6) - HeroProgression.xp_to_reach(5))
-	_expect(_echo.get_spell_level() == 6 and _echo.get_spell_slots()[1] == &"meteor", "reaching level 6 teaches Meteor from the echo's live level")
+	_echo.grant_shared_experience(HeroProgression.xp_to_reach(7) - HeroProgression.xp_to_reach(6))
+	_expect(_echo.get_spell_level() == 7 and _echo.get_spell_slots()[1] == &"meteor", "reaching level 7 teaches Meteor from the echo's live level")
 	_expect(_choice().get("spell") == &"meteor", "and the policy then uses it")
 	_end()
-	_begin(&"vanguard", 2)
-	_expect(_echo.get_spell_slots() == [&"", &"", &"", &""], "an echo below level 3 casts nothing")
+	_begin(&"vanguard", 4)
+	_expect(_echo.get_spell_slots() == [&"", &"", &"", &""], "an echo below level 5 casts nothing")
 	_end()
 
 
 func _test_sanctuary_policy() -> void:
-	_begin(&"mender", 6)
+	_begin(&"mender", 7)
 	_hero.health = 70.0
 	var close := _friend("Close", &"vanguard", Vector2(60, 40), 0.7)
 	var far := _friend("Far", &"vanguard", Vector2(-300, 0), 0.7)
@@ -168,7 +168,7 @@ func _test_sanctuary_policy() -> void:
 
 
 func _test_guard_policy() -> void:
-	_begin(&"vanguard", 3)
+	_begin(&"vanguard", 5)
 	var brute := _winding_brute(Vector2(40, 0), 0.4)
 	_expect(_choice().get("spell") == &"guard", "a slam about to land on a friendly in reach: Guard")
 	brute.state_time_left = 1.5
@@ -210,7 +210,7 @@ func _test_guard_policy() -> void:
 
 
 func _test_shield_bash_policy() -> void:
-	_begin(&"vanguard", 6)
+	_begin(&"vanguard", 7)
 	var caster := _casting_hexcaller(Vector2(60, 0))
 	_echo.set_aim_direction(Vector2.RIGHT)
 	_expect(_echo.can_attack_with(&"lance"), "setup: the Lance is ready and pointed at it")
@@ -239,7 +239,7 @@ func _test_shield_bash_policy() -> void:
 
 
 func _test_frost_ring_policy() -> void:
-	_begin(&"arcanist", 3)
+	_begin(&"arcanist", 5)
 	_enemy(Vector2(100, 0))
 	_expect(_choice().is_empty(), "one ordinary enemy close by is not enough")
 	var second := _enemy(Vector2(0, 120))
@@ -263,7 +263,7 @@ func _test_frost_ring_policy() -> void:
 
 
 func _test_meteor_policy() -> void:
-	_begin(&"arcanist", 6)
+	_begin(&"arcanist", 7)
 	_echo.spell_cooldowns[&"frost_ring"] = 12.0
 	_enemy(Vector2(300, 0))
 	_enemy(Vector2(340, 40))
@@ -277,7 +277,7 @@ func _test_meteor_policy() -> void:
 	_expect(_choice().is_empty(), "a third enemy outside the 110 px circle breaks the cluster")
 	_end()
 
-	_begin(&"arcanist", 6)
+	_begin(&"arcanist", 7)
 	_echo.spell_cooldowns[&"frost_ring"] = 12.0
 	var caster := _casting_hexcaller(Vector2(400, 0))
 	var choice2 := _choice()
@@ -288,7 +288,7 @@ func _test_meteor_policy() -> void:
 
 
 func _test_no_cast_while_evading() -> void:
-	_begin(&"vanguard", 3)
+	_begin(&"vanguard", 5)
 	var brute := _winding_brute(Vector2(0, 0), 0.9)
 	_expect(EchoSpells.choose(_echo, false).is_empty(), "setup: a slam 0.9 s away is not imminent")
 	brute.state_time_left = 0.4
@@ -310,7 +310,7 @@ func _test_no_cast_while_evading() -> void:
 
 
 func _test_stale_and_invalid_targets() -> void:
-	_begin(&"vanguard", 6)
+	_begin(&"vanguard", 7)
 	var caster := _casting_hexcaller(Vector2(60, 0))
 	_echo.attack_cooldowns[&"lance"] = 1.0
 	_echo.spell_cooldowns[&"guard"] = 10.0
@@ -323,14 +323,14 @@ func _test_stale_and_invalid_targets() -> void:
 	_expect(_choice().is_empty(), "a freed target is never chosen")
 	var arcanist_failures := 0
 	_end()
-	_begin(&"arcanist", 6)
+	_begin(&"arcanist", 7)
 	_expect(not _echo.cast_spell(&"frost_ring") and _echo.spell_cooldowns.is_empty(), "Frost Ring with nobody near spends nothing")
 	arcanist_failures += 1
 	_end()
 
 
 func _test_intent_feedback() -> void:
-	_begin(&"arcanist", 3)
+	_begin(&"arcanist", 5)
 	_enemy(Vector2(100, 0))
 	_enemy(Vector2(0, 100))
 	_echo._physics_process(DT)
@@ -345,7 +345,7 @@ func _test_intent_feedback() -> void:
 
 
 func _scripted() -> Array:
-	_begin(&"vanguard", 6)
+	_begin(&"vanguard", 7)
 	_echo.attack_damage = 30.0
 	var log: Array = []
 	_casting_hexcaller(Vector2(70, 0))

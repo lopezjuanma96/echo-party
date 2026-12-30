@@ -58,7 +58,7 @@ func _expect(condition: bool, message: String) -> void:
 # --- Setup and events ---
 
 
-## A level-6 Mender (Mend on the friend, Sanctuary on the ground) with a tough dummy
+## A level-7 Mender (Mend on the friend, Sanctuary on the ground) with a tough dummy
 ## beside them and a wounded ally in reach. Nothing else moves.
 func _setup(job := &"mender", click := true) -> Node:
 	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
@@ -66,7 +66,7 @@ func _setup(job := &"mender", click := true) -> Node:
 	var main := MainScene.instantiate()
 	root.add_child(main)
 	current_scene = main
-	main.apply_scenario(job, &"vanguard", 6, &"")
+	main.apply_scenario(job, &"vanguard", 7, &"")
 	main.player.click_casting = click
 	main.player.rumble_enabled = true
 	for enemy in main.get_node("Enemies").get_children():

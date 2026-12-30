@@ -18,10 +18,11 @@ const BAND_LEFT := 470.0
 const MSG_NONE := &""
 const MSG_STATION := &"station"
 const MSG_SUMMARY := &"summary"
+const MSG_NOTICE := &"notice"
 const MSG_NEXT_STEP := &"next_step"
 const MSG_TIP := &"tip"
 ## Levels the pedestal lends, one per spell slot that opens.
-const LEND_LEVELS: Array[int] = [3, 6, 9, 12]
+const LEND_LEVELS: Array[int] = [5, 7, 9, 11]
 
 
 ## A save with no hero in it yet: the first visit, or a first hero who left no echo.
@@ -36,13 +37,15 @@ static func is_first_fall(roster: Roster) -> bool:
 
 
 ## Which single message the hub shows. The first true input wins: a station the hero
-## stands at, then the run summary, then the next step, then a tip. Nothing else in
-## the hub decides this.
-static func message(station: bool, summary: bool, next_step: bool, tip: bool) -> StringName:
+## stands at, then the run summary, then a notice about the save, then the next step,
+## then a tip. Nothing else in the hub decides this.
+static func message(station: bool, summary: bool, notice: bool, next_step: bool, tip: bool) -> StringName:
 	if station:
 		return MSG_STATION
 	if summary:
 		return MSG_SUMMARY
+	if notice:
+		return MSG_NOTICE
 	if next_step:
 		return MSG_NEXT_STEP
 	if tip:

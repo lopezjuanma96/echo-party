@@ -56,7 +56,7 @@ func present(plan: HeroProgression, live: HeroProgression, can_buy: bool, accent
 	_ids = SkillCatalog.for_job(job)
 	_heading = _label(Rect2(20, 0, 220, 26), "%s tree" % JobCatalog.get_display_name(job) if not _ids.is_empty() else "No tree yet", 19, accent)
 	_points_label = _label(Rect2(226, 0, 132, 26), "Points  %d" % points, 19, GOLD if points > 0 else STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
-	_note = _label(Rect2(20, 25, 336, 20), note if not _ids.is_empty() else "Choose a job at level 3 to open its tree.", TEXT_SIZE, STEEL)
+	_note = _label(Rect2(20, 25, 336, 20), note if not _ids.is_empty() else "Choose a job at level %d to open its tree." % HeroProgression.ADVANCEMENT_LEVEL, TEXT_SIZE, STEEL)
 	for id in _ids:
 		var node := SkillNode.new()
 		node.position = ORIGIN + Vector2(SkillCatalog.get_skill(id)["cell"]) * CELL_STRIDE

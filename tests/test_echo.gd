@@ -43,8 +43,8 @@ func _test_hero_record_round_trip_and_independence() -> void:
 	var parsed: Variant = JSON.parse_string(JSON.stringify(original))
 	var replayed := HeroRecord.from_dict(parsed)
 	_expect(replayed != null and replayed.to_dict() == original, "HeroRecord JSON round-trip is lossless")
-	progression.grant_experience(100)
-	progression.apply_attribute_choice(4, HeroProgression.ATTRIBUTE_MIGHT)
+	progression.grant_experience(HeroProgression.xp_to_next(Builds.JOB_LEVEL))
+	progression.apply_attribute_choice(Builds.JOB_LEVEL + 1, HeroProgression.ATTRIBUTE_MIGHT)
 	_expect(record.to_dict() == original, "HeroRecord is independent from later progression mutation")
 
 
@@ -86,26 +86,26 @@ func _test_echo_replays_history_by_level() -> void:
 		and echo.max_health == HeroProgression.BASE_MAX_HEALTH,
 		"echo restarts as a level-1 Novice"
 	)
-	echo.grant_shared_experience(100)
+	echo.grant_shared_experience(HeroProgression.xp_to_next(1))
 	_expect(
 		echo.progression.level == 2
 		and echo.job_id == HeroProgression.JOB_NOVICE
-		and echo.max_health == progression.get_max_health(),
+		and echo.max_health == float(HeroProgression.BASE_MAX_HEALTH + HeroProgression.VITALITY_HEALTH_BONUS),
 		"echo replays its recorded level-2 Vitality choice"
 	)
-	echo.grant_shared_experience(100)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL) - HeroProgression.xp_to_reach(2))
 	_expect(
-		echo.progression.level == 3
+		echo.progression.level == Builds.JOB_LEVEL
 		and echo.job_id == HeroProgression.JOB_ARCANIST
 		and echo.get_weapon_loadout() == [&"wand", &"staff"],
-		"echo replays its recorded level-3 job choice"
+		"echo replays its recorded level-5 job choice"
 	)
 	_expect(
-		echo.grant_shared_experience(100) == 1
-		and echo.progression.level == 4
-		and echo.progression.experience == 300
-		and echo.get_pending_extension_levels() == [4]
-		and echo.get_record_level() == 3,
+		echo.grant_shared_experience(HeroProgression.xp_to_next(Builds.JOB_LEVEL)) == 1
+		and echo.progression.level == Builds.JOB_LEVEL + 1
+		and echo.progression.experience == HeroProgression.xp_to_reach(Builds.JOB_LEVEL + 1)
+		and echo.get_pending_extension_levels() == [Builds.JOB_LEVEL + 1]
+		and echo.get_record_level() == Builds.JOB_LEVEL,
 		"XP past the recorded level is kept and leaves an extension choice pending"
 	)
 	echo.free()
@@ -130,7 +130,7 @@ func _test_multi_level_replay_and_incomplete_history() -> void:
 		"one large grant replays Might and Vanguard and stops at the recorded level"
 	)
 	var incomplete_progression := HeroProgression.new()
-	incomplete_progression.grant_experience(100)
+	incomplete_progression.grant_experience(HeroProgression.xp_to_next(1))
 	var incomplete_echo := EchoScene.instantiate() as EchoActor
 	root.add_child(incomplete_echo)
 	incomplete_echo.configure(
@@ -139,7 +139,7 @@ func _test_multi_level_replay_and_incomplete_history() -> void:
 	)
 	_expect(
 		incomplete_echo.get_replay_level_limit() == 1
-		and incomplete_echo.grant_shared_experience(100) == 1
+		and incomplete_echo.grant_shared_experience(HeroProgression.xp_to_next(1)) == 1
 		and incomplete_echo.progression.level == 2
 		and incomplete_echo.get_pending_extension_levels() == [2],
 		"incomplete history replays nothing and leaves its unresolved level to the player"
@@ -294,7 +294,7 @@ func _test_run_transition_clears_stale_choice() -> void:
 	main.choice_modal.show()
 	paused = true
 	main._on_enemy_defeated(50)
-	_expect(main.progression.experience == 200, "old-run rewards are ignored during defeat transition")
+	_expect(main.progression.experience == HeroProgression.xp_to_reach(Builds.JOB_LEVEL), "old-run rewards are ignored during defeat transition")
 	main._start_next_run()
 	_expect(
 		paused and not main.choice_modal.visible and main.resolution_screen.visible,
@@ -310,7 +310,7 @@ func _test_run_transition_clears_stale_choice() -> void:
 	)
 	_expect(
 		main.latest_echo_record != null
-		and main.latest_echo_record.replay_progression().experience == 200
+		and main.latest_echo_record.replay_progression().experience == HeroProgression.xp_to_reach(Builds.JOB_LEVEL)
 		and is_instance_valid(main.echo),
 		"defeat transition records the old build and spawns its echo"
 	)
@@ -339,8 +339,8 @@ func _test_run_transition_clears_stale_choice() -> void:
 		"regroup command is visible in the HUD"
 	)
 	main._defeat_transition_pending = false
-	main.debug_grant_experience(50)
-	main.debug_grant_experience(50)
+	main.debug_grant_experience(20)
+	main.debug_grant_experience(20)
 	_expect(
 		main.progression.level == 2
 		and main.echo.progression.level == 2

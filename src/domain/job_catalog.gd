@@ -8,7 +8,7 @@ const VANGUARD_DAMAGE_REDUCTION := 0.2
 ## the spell for a slot; the level only decides whether it is known yet. Slots past
 ## a job's list stay empty.
 const SPELL_SLOTS := 4
-const SPELL_UNLOCK_LEVELS: Array[int] = [3, 6, 9, 12]
+const SPELL_UNLOCK_LEVELS: Array[int] = [5, 7, 9, 11]
 
 const JOBS := {
 	&"novice": {

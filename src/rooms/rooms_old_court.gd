@@ -1,8 +1,8 @@
 class_name OldCourtRooms
 extends RefCounted
 ## The Old Court: today's rooms, plus one room of each objective that a first run
-## can meet. Slot XP: 200, 90, 150, 70, so level 3 comes with the Gate Yard and
-## level 5 by the end of the third room, as before.
+## can meet. Slot XP: 200, 90, 150, 70, so level 4 comes with the Gate Yard, the job
+## early in the second room and level 6 by the end of the third.
 
 const PILLAR := Vector2(64.0, 64.0)
 const BLOCK := Vector2(96.0, 96.0)

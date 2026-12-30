@@ -120,7 +120,7 @@ func _test_indicator_text() -> void:
 
 func _test_indicator_placement() -> void:
 	var main := _main()
-	main.debug_grant_experience(100)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(2))
 	var cue: LevelUpIndicator = main.level_up_indicator
 	cue.place(INF, Vector2.ZERO, Rect2())
 	var center := cue.get_rect().get_center()
@@ -141,7 +141,7 @@ func _test_indicator_placement() -> void:
 
 func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
 	var main := _main()
-	main.debug_grant_experience(200)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(3))
 	_expect(main.progression.level == 3, "XP still raises the level at once")
 	_expect(
 		not paused and not main.choice_modal.visible and not main.resolution_screen.visible,
@@ -164,7 +164,7 @@ func _test_xp_opens_nothing_and_shows_the_indicator() -> void:
 
 func _test_open_close_and_queue_order() -> void:
 	var main := _main()
-	main.debug_grant_experience(200)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(HeroProgression.ADVANCEMENT_LEVEL))
 	_expect(main.can_open_level_up() and main.open_level_up(), "the panel opens on request")
 	_expect(
 		paused and main.choice_modal.visible and main.choice_modal.title.text == "LEVEL 2 — CHOOSE AN ATTRIBUTE"
@@ -173,17 +173,20 @@ func _test_open_close_and_queue_order() -> void:
 	)
 	main.close_level_up()
 	_expect(
-		not paused and not main.choice_modal.visible and main._pending_choice_count() == 2
+		not paused and not main.choice_modal.visible and main._pending_choice_count() == 4
 		and main.level_up_indicator.visible,
-		"closing keeps both choices pending and brings the indicator back"
+		"closing keeps every choice pending and brings the indicator back"
 	)
 	main.toggle_level_up()
 	_expect(paused and main.choice_modal.visible, "toggle opens it again")
 	main._apply_pending_choice(1)
+	_expect(main.choice_modal.visible and main.choice_modal.title.text == "LEVEL 3 — CHOOSE AN ATTRIBUTE", "an answer shows the next level")
+	main._apply_pending_choice(0)
+	main._apply_pending_choice(0)
 	_expect(
-		main.choice_modal.visible and main.choice_modal.title.text == "LEVEL 3 — CHOOSE A JOB"
+		main.choice_modal.visible and main.choice_modal.title.text == "LEVEL 5 — CHOOSE A JOB"
 		and main.choice_modal.active.advancing and paused,
-		"an answer shows the next level, and level 3 is the job"
+		"and level 5 is the job"
 	)
 	var sheet: CharacterSheet = main.choice_modal.active
 	for i in sheet.buttons.size():
@@ -199,13 +202,13 @@ func _test_open_close_and_queue_order() -> void:
 	)
 	_expect(
 		main.choice_modal.active.slot == -1 and main.choice_modal.active.has_focus()
-		and main.choice_modal.title.text.ends_with("No choices pending"),
+		and main.choice_modal.title.text.contains("1 skill point"),
 		"focus stays on the player's column: %s" % main.choice_modal.title.text
 	)
 	main.close_level_up()
 	_expect(not paused and not main.choice_modal.visible, "closing them resumes play")
 	# Choices made with the panel closed (the matrices do this) leave it closed.
-	main.debug_grant_experience(HeroProgression.xp_to_next(3))
+	main.debug_grant_experience(HeroProgression.xp_to_next(HeroProgression.ADVANCEMENT_LEVEL))
 	main._apply_pending_choice(0)
 	_expect(not paused and not main.choice_modal.visible and main._pending_choice_count() == 0, "answering without the panel does not open it")
 	_finish(main)
@@ -213,7 +216,7 @@ func _test_open_close_and_queue_order() -> void:
 
 func _test_hotkey_and_cancel_keys() -> void:
 	var main := _main()
-	main.debug_grant_experience(100)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(2))
 	_key(KEY_C)
 	_expect(paused and main.choice_modal.visible, "C opens the panel")
 	_key(KEY_C)
@@ -244,13 +247,13 @@ func _test_hotkey_and_cancel_keys() -> void:
 
 
 func _test_echo_choices_share_the_queue() -> void:
-	var main := _main(4, [&"mender", &"arcanist"] as Array[StringName], [4, 4] as Array[int])
-	main.debug_grant_experience(100)
+	var main := _main(6, [&"mender", &"arcanist"] as Array[StringName], [6, 6] as Array[int])
+	main.debug_grant_experience(HeroProgression.xp_to_next(6))
 	_expect(not paused and not main.choice_modal.visible, "echo extension levels do not open anything either")
 	_expect(main._pending_choice_count() == 3, "the hero and both echoes are counted: %d" % main._pending_choice_count())
 	_expect(
-		main.level_up_indicator.has_echo and main.level_up_indicator.count == 6
-		and main.level_up_indicator.accessibility_name == "LEVEL UP ×6 · [C] · Echo choice pending · You 2 · E1 ×2 · E2 ×2",
+		main.level_up_indicator.has_echo and main.level_up_indicator.count == 9
+		and main.level_up_indicator.accessibility_name == "LEVEL UP ×9 · [C] · Echo choice pending · You 3 · E1 ×3 · E2 ×3",
 		"the indicator counts the echoes' levels and every skill point too"
 	)
 	var titles: Array[String] = []
@@ -262,14 +265,14 @@ func _test_echo_choices_share_the_queue() -> void:
 		guard += 1
 	_expect(
 		titles == [
-			"LEVEL 5 — CHOOSE AN ATTRIBUTE",
-			"ECHO 1 · Hero 1 (Mender) · LEVEL 5 — CHOOSE AN ATTRIBUTE",
-			"ECHO 2 · Hero 2 (Arcanist) · LEVEL 5 — CHOOSE AN ATTRIBUTE",
+			"LEVEL 7 — CHOOSE AN ATTRIBUTE",
+			"ECHO 1 · Hero 1 (Mender) · LEVEL 7 — CHOOSE AN ATTRIBUTE",
+			"ECHO 2 · Hero 2 (Arcanist) · LEVEL 7 — CHOOSE AN ATTRIBUTE",
 		],
 		"one panel drains the hero, then each echo in slot order: %s" % [titles]
 	)
 	# An echo that falls drops its pending levels from the count.
-	main.debug_grant_experience(HeroProgression.xp_to_next(5))
+	main.debug_grant_experience(HeroProgression.xp_to_next(7))
 	_expect(main._pending_choice_count() == 3, "a second round queues three more")
 	main.echoes[0].invulnerability_time_left = 0.0
 	main.echoes[0].take_damage(100000.0)
@@ -279,10 +282,11 @@ func _test_echo_choices_share_the_queue() -> void:
 
 func _test_job_choice_waits_and_a_death_keeps_what_was_chosen() -> void:
 	var main := _main(1)
-	main.debug_grant_experience(200)
-	main._apply_pending_choice(0)
-	# Level 3's job is left unchosen: the hero dies with it pending.
-	_expect(main._pending_choice_count() == 1, "the level-3 job is still waiting")
+	main.debug_grant_experience(HeroProgression.xp_to_reach(HeroProgression.ADVANCEMENT_LEVEL))
+	for _level in HeroProgression.ADVANCEMENT_LEVEL - 2:
+		main._apply_pending_choice(0)
+	# Level 5's job is left unchosen: the hero dies with it pending.
+	_expect(main._pending_choice_count() == 1, "the level-5 job is still waiting")
 	main._on_player_defeated()
 	main._start_next_run()
 	_expect(
@@ -297,7 +301,7 @@ func _test_pending_survives_the_door_and_still_gates_the_trial() -> void:
 	var main := _main(1)
 	main.start_room_id = &""
 	main.apply_scenario(&"", &"", 1, &"", [] as Array[StringName], [] as Array[int], [] as Array[int], &"gate_yard")
-	main.debug_grant_experience(200)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(3))
 	main.room_runner.debug_clear_room()
 	main.room_runner.step()
 	main.player.position = (main.room_runner.doors[0]["rect"] as Rect2).get_center()
@@ -314,7 +318,7 @@ func _test_pending_survives_the_door_and_still_gates_the_trial() -> void:
 
 func _test_require_clear_rule() -> void:
 	var main := _main()
-	main.debug_grant_experience(100)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(2))
 	main.level_up_requires_clear = true
 	var spawner := main.get_node("Enemies") as EnemySpawner
 	spawner.set_population(0)
@@ -375,7 +379,7 @@ func _test_sheets_open_with_nothing_pending() -> void:
 
 func _test_rule_on_opens_for_viewing_but_not_choosing() -> void:
 	var main := _main(1, [&"mender"] as Array[StringName])
-	main.debug_grant_experience(100)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(2))
 	main.level_up_requires_clear = true
 	var spawner := main.get_node("Enemies") as EnemySpawner
 	var enemy := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor
@@ -407,7 +411,7 @@ func _test_rule_on_opens_for_viewing_but_not_choosing() -> void:
 
 func _test_pause_menu_and_panel_do_not_overlap() -> void:
 	var main := _main()
-	main.debug_grant_experience(100)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(2))
 	main._pause_run()
 	_expect(main.pause_menu.visible and not main.open_level_up(), "the panel cannot open behind the pause menu")
 	main.pause_menu.hide()
@@ -426,7 +430,7 @@ func _test_mcp_state_fields() -> void:
 		and not idle["level_up_indicator_visible"] and not idle["level_up_requires_clear"],
 		"the state reports an empty queue"
 	)
-	main.debug_grant_experience(100)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(2))
 	var state: Dictionary = main._mcp_state()
 	_expect(
 		state["level_up_pending"] == 1 and state["sheets_openable"] and state["level_up_spendable"]
@@ -439,9 +443,9 @@ func _test_mcp_state_fields() -> void:
 
 func _test_kit_line() -> void:
 	_expect(CharacterSheet.get_kit_line(&"novice", 2).is_empty(), "a Novice has no spells to list")
-	_expect(CharacterSheet.get_kit_line(&"mender", 3) == "Mend  ·  Sanctuary at Lv 6", "a locked spell shows its level")
+	_expect(CharacterSheet.get_kit_line(&"mender", 5) == "Mend  ·  Sanctuary at Lv 7", "a locked spell shows its level")
 	_expect(
-		CharacterSheet.get_kit_line(&"vanguard", 6) == "Guard  ·  Shield Bash  ·  20% armour",
+		CharacterSheet.get_kit_line(&"vanguard", 7) == "Guard  ·  Shield Bash  ·  20% armour",
 		"the Vanguard line lists both spells and the armour"
 	)
 
@@ -451,8 +455,8 @@ func _test_sheet_navigation() -> void:
 		var jobs: Array[StringName] = []
 		jobs.resize(count)
 		jobs.fill(&"mender")
-		var main := _main(4, jobs)
-		main.debug_grant_experience(100)
+		var main := _main(6, jobs)
+		main.debug_grant_experience(HeroProgression.xp_to_next(6))
 		_key(KEY_C)
 		var panel: CharacterSheets = main.choice_modal
 		_expect(panel.sheets.size() == count + 1 and not panel.pages.visible, "small parties fit on one page")
@@ -464,7 +468,7 @@ func _test_sheet_navigation() -> void:
 			_expect(panel.active.slot == 0 and panel.active.buttons[1].has_focus(), "D-pad focuses Echo 1 Vitality")
 			_pad(JOY_BUTTON_A)
 			_expect(
-				main.roster.party[0] != old and main.echo.max_health == 120
+				main.roster.party[0] != old and main.echo.max_health == 140
 				and main.progression.has_pending_choice() and panel.sheets[1].buttons[0].disabled,
 				"pad extends the selected echo first and disables the spent sheet"
 			)
@@ -474,7 +478,7 @@ func _test_sheet_navigation() -> void:
 			_key(KEY_LEFT)
 		_key(KEY_DOWN)
 		_key(KEY_ENTER)
-		_expect(main.player.max_health == 120 and not main.progression.has_pending_choice(), "Enter takes the focused option")
+		_expect(main.player.max_health == 140 and not main.progression.has_pending_choice(), "Enter takes the focused option")
 		if count == 2:
 			_expect(panel.active.slot == 1 and panel.sheets[0].buttons[0].disabled, "focus moves to the remaining echo")
 			_key(KEY_1)
@@ -508,10 +512,10 @@ func _test_sheet_pages() -> void:
 	_pad(JOY_BUTTON_DPAD_RIGHT)
 	_key(KEY_2)
 	_expect(
-		panel.active.slot == 3 and panel.active.level == 5 and main.echoes[3].max_health == 120
+		panel.active.slot == 3 and panel.active.level == 7 and main.echoes[3].max_health == 140
 		and main._pending_choice_count() == 3, "a numbered choice extends the correct record in level order"
 	)
-	panel.chosen.emit(0, 3, 4)
+	panel.chosen.emit(0, 3, 6)
 	_expect(main._pending_choice_count() == 3, "a stale request cannot spend the next level")
 	_pad(JOY_BUTTON_DPAD_RIGHT)
 	_expect(panel.page == 1, "D-pad crosses the page boundary")
@@ -525,7 +529,7 @@ func _test_sheet_pages() -> void:
 	root.push_input(click)
 	click.pressed = false
 	root.push_input(click)
-	_expect(main.echoes[1].get_record_level() == 5, "a click reaches the correct plus button")
+	_expect(main.echoes[1].get_record_level() == 7, "a click reaches the correct plus button")
 	_pad(JOY_BUTTON_BACK)
 	_expect(not paused and not panel.visible and main._pending_choice_count() == 2, "Back closes even with pages")
 	_finish(fixture)

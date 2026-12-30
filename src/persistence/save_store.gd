@@ -31,17 +31,24 @@ func load_document() -> Dictionary:
 	if document == null:
 		return _corrupt_result()
 	read_only = false
+	var released := false
 	if migration["status"] == &"migrated":
-		_keep_pre_migration_copy(int(migration["from_version"]))
-	return {"document": document, "status": migration["status"]}
+		var from_version := int(migration["from_version"])
+		released = from_version < SaveMigrations.LEVELLING_VERSION and SaveMigrations.has_heroes(json.data)
+		# An upgrade replaces the old file at once, so it is written only beside a
+		# copy of what the player had.
+		if _keep_pre_migration_copy(from_version):
+			save_document(document)
+		else:
+			read_only = true
+	return {"document": document, "status": migration["status"], "released": released}
 
 
-## The first write after an upgrade replaces the old file, so keep what the
-## player had, once, next to it.
-func _keep_pre_migration_copy(from_version: int) -> void:
+## Keeps the file as it was before an upgrade, once, next to it. False when there
+## is no such copy.
+func _keep_pre_migration_copy(from_version: int) -> bool:
 	var backup_path := "%s.v%d" % [path, from_version]
-	if not FileAccess.file_exists(backup_path):
-		DirAccess.copy_absolute(path, backup_path)
+	return FileAccess.file_exists(backup_path) or DirAccess.copy_absolute(path, backup_path) == OK
 
 
 func save_document(document: SaveDocument) -> bool:

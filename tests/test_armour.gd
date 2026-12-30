@@ -41,7 +41,7 @@ func _test_catalog() -> void:
 func _test_vanguard_armour_for_hero_and_echo() -> void:
 	var hero := HeroActor.new()
 	root.add_child(hero)
-	hero.apply_progression(_build(3, &"vanguard", [&"might"]), true)
+	hero.apply_progression(_build(Builds.JOB_LEVEL, &"vanguard", [&"might"]), true)
 	hero.invulnerability_time_left = 0.0
 	hero.take_damage(50.0)
 	_expect(is_equal_approx(hero.health, 100.0 - 40.0), "a Vanguard hero takes 20% less: 50 becomes 40")
@@ -60,7 +60,7 @@ func _test_vanguard_armour_for_hero_and_echo() -> void:
 		var other := HeroActor.new()
 		root.add_child(other)
 		if job != &"novice":
-			other.apply_progression(_build(3, job, [&"might"]), true)
+			other.apply_progression(_build(Builds.JOB_LEVEL, job, [&"might"]), true)
 		other.invulnerability_time_left = 0.0
 		other.take_damage(50.0)
 		_expect(is_equal_approx(other.health, 50.0), "%s takes full damage" % job)
@@ -70,8 +70,8 @@ func _test_vanguard_armour_for_hero_and_echo() -> void:
 	root.add_child(active)
 	var echo := EchoScene.instantiate() as EchoActor
 	root.add_child(echo)
-	echo.configure(HeroRecord.capture("hero-7", "Hero 7", _build(4, &"vanguard", [&"might", &"vitality"])), active)
-	echo.grant_shared_experience(HeroProgression.xp_to_reach(4))
+	echo.configure(HeroRecord.capture("hero-7", "Hero 7", _build(Builds.JOB_LEVEL + 1, &"vanguard", [&"might", &"vitality"])), active)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL + 1))
 	_expect(echo.job_id == &"vanguard", "the echo replayed its Vanguard job")
 	echo.invulnerability_time_left = 0.0
 	echo.take_damage(50.0)
@@ -88,7 +88,7 @@ func _test_enemy_reports_the_reduced_hit() -> void:
 	root.add_child(enemy)
 	var hero := HeroActor.new()
 	root.add_child(hero)
-	hero.apply_progression(_build(3, &"vanguard", [&"might"]), true)
+	hero.apply_progression(_build(Builds.JOB_LEVEL, &"vanguard", [&"might"]), true)
 	hero.invulnerability_time_left = 0.0
 	var reports: Array[float] = []
 	enemy.dealt_damage.connect(func(_id: StringName, _target: Node, applied: float) -> void: reports.append(applied))

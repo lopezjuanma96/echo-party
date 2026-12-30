@@ -63,7 +63,7 @@ func _test_death_resolve_relaunch_and_hero_counter() -> void:
 	var path := TEST_ROOT + "flow_cycle.json"
 	_cleanup(path)
 	var main := _main(path)
-	main.progression = main._build_scenario_progression(&"vanguard", 4)
+	main.progression = main._build_scenario_progression(&"vanguard", 6)
 	main.run_anchors = 1
 	main._start_next_run()
 	_expect(
@@ -113,7 +113,7 @@ func _test_death_resolve_relaunch_and_hero_counter() -> void:
 		and main.trial_title.text == "TRIAL · Slinger Gallery · Lv 5",
 		"relaunch restores the roster, counter, and active party"
 	)
-	main.progression = main._build_scenario_progression(&"mender", 3)
+	main.progression = main._build_scenario_progression(&"mender", 5)
 	main._start_next_run()
 	_expect(
 		main.roster.candidate != null
@@ -142,7 +142,7 @@ func _test_pending_recovery_and_anchor_discard() -> void:
 	var path := TEST_ROOT + "flow_pending.json"
 	_cleanup(path)
 	var main := _main(path)
-	main.progression = main._build_scenario_progression(&"arcanist", 4)
+	main.progression = main._build_scenario_progression(&"arcanist", 6)
 	main.run_anchors = 1
 	main._start_next_run()
 	var expected_candidate: Dictionary = main.roster.candidate.to_dict()
@@ -241,7 +241,7 @@ func _test_clear_rewards_and_capacity() -> void:
 		and main.run_notice_text.text.contains("Unlocked: Memorial slot 2"),
 		"the third total clear unlocks memorial slot two"
 	)
-	main.progression = main._build_scenario_progression(&"vanguard", 3)
+	main.progression = main._build_scenario_progression(&"vanguard", 5)
 	main._start_next_run()
 	_expect(
 		main.resolution_screen.visible
@@ -281,7 +281,7 @@ func _test_corrupt_and_read_only_sessions() -> void:
 		and main.run_notice_text.text.contains("newer version"),
 		"a newer save opens a read-only default session with a notice"
 	)
-	main.progression = main._build_scenario_progression(&"mender", 3)
+	main.progression = main._build_scenario_progression(&"mender", 5)
 	main._start_next_run()
 	_expect(
 		main.resolution_screen.visible
@@ -325,7 +325,7 @@ func _test_scenario_slots() -> void:
 	var main := scene.get_node("Main")
 	_expect(
 		main.save_path == pw1
-		and main.progression.level == 3
+		and main.progression.level == 5
 		and main.progression.get_job_id() == HeroProgression.JOB_VANGUARD
 		and not FileAccess.file_exists(pw1),
 		"persist_new_slot uses its isolated slot without writing at launch"
@@ -379,7 +379,7 @@ func _test_mcp_persistence_state() -> void:
 		and _is_plain(state),
 		"Main exposes every persistence field with plain MCP serialization types"
 	)
-	main.progression = main._build_scenario_progression(&"mender", 3)
+	main.progression = main._build_scenario_progression(&"mender", 5)
 	main._start_next_run()
 	state = main._mcp_state()
 	_expect(

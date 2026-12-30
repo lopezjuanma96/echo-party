@@ -5,7 +5,7 @@
 [node name="PersistNewSlot" type="Node"]
 script = ExtResource("1_launcher")
 player_job = &"vanguard"
-level = 3
+level = 5
 enemy_population = 0
 player_health_fraction = 0.05
 debug_enemies = Array[StringName]([&"brute"])

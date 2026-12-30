@@ -63,7 +63,7 @@ func _test_mender_loadout() -> void:
 		"Mace hits at the full base, Sling at 0.9 of it"
 	)
 	_expect(
-		JobCatalog.get_spell_ids(&"mender", 3)[0] == &"mend"
+		JobCatalog.get_spell_ids(&"mender", 5)[0] == &"mend"
 		and JobCatalog.get_posture(&"mender") == &"support",
 		"the job catalog identifies Mender support and Mend"
 	)
@@ -74,7 +74,7 @@ func _test_heal_target_selection_and_self_heal() -> void:
 	var ally_b := _friendly_actor("AllyB")
 	var ally_a := _friendly_actor("AllyA")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
-	caster.spell_level = 3
+	caster.spell_level = 5
 	caster.health = 50.0
 	ally_a.health = 40.0
 	ally_b.health = 50.0
@@ -110,7 +110,7 @@ func _test_heal_target_selection_and_self_heal() -> void:
 func _test_no_wounded_target_spends_no_cooldown() -> void:
 	var caster := _friendly_actor("HealthyMender")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
-	caster.spell_level = 3
+	caster.spell_level = 5
 	var messages: Array[String] = []
 	caster.spell_feedback.connect(func(message: String) -> void: messages.append(message))
 	_expect(not caster.cast_spell(&"mend"), "Mend does nothing when nobody is wounded")
@@ -124,7 +124,7 @@ func _test_no_wounded_target_spends_no_cooldown() -> void:
 func _test_spell_cooldown_ticks_and_resets() -> void:
 	var actor := HeroActor.new()
 	actor.apply_job_loadout(HeroProgression.JOB_MENDER)
-	actor.spell_level = 3
+	actor.spell_level = 5
 	actor.spell_cooldowns[&"mend"] = 6.0
 	actor.tick_combat(2.5)
 	_expect(is_equal_approx(actor.get_spell_cooldown_left(&"mend"), 3.5), "combat ticks reduce spell cooldown")

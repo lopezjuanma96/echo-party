@@ -214,13 +214,13 @@ func _trial(main: Node) -> void:
 
 
 func _loot(main: Node) -> void:
-	main.apply_scenario(&"arcanist", &"", 3, &"", JOBS, NONE, NONE, &"gate_yard")
+	main.apply_scenario(&"arcanist", &"", 5, &"", JOBS, NONE, NONE, &"gate_yard")
 	main.room_runner.debug_clear_room()
 	main.player.take_loot(&"splinter_bead")
 	main.player.position = Vector2(404, -128)
 	main.player.get_node("Camera2D").reset_smoothing()
 	main._on_trial_report_ready({"display_name": "Bell Court", "outcome": "failed", "time": 17})
-	main.debug_grant_experience(100)
+	main.debug_grant_experience(HeroProgression.xp_to_next(5))
 	for full in [false, true]:
 		if full:
 			_key(KEY_F10)
@@ -314,7 +314,7 @@ func _matrix(main: Node) -> void:
 	main.encounter_director.set_physics_process(false)
 	main.player.take_loot(&"clapper_charm")
 	main.player.take_loot(&"hush_powder")
-	main.debug_grant_experience(150)
+	main.debug_grant_experience(HeroProgression.xp_to_next(5))
 	for echo: EchoActor in main.echoes:
 		echo.health = echo.max_health * 0.5
 	# The longest strings the strip can be asked to hold.

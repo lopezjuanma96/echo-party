@@ -14,23 +14,27 @@ const JOB_NOVICE := &"novice"
 const JOB_VANGUARD := &"vanguard"
 const JOB_ARCANIST := &"arcanist"
 const JOB_MENDER := &"mender"
-const ADVANCEMENT_LEVEL := 3
+## The level the job is taken at. Every level before it is an attribute pick.
+const ADVANCEMENT_LEVEL := 5
 const JOB_IDS: Array[StringName] = [JOB_VANGUARD, JOB_ARCANIST, JOB_MENDER]
 const BASE_MAX_HEALTH := HeroStats.BASE_MAX_HEALTH
 const BASE_ATTACK_DAMAGE := HeroStats.BASE_ATTACK_DAMAGE
 const MIGHT_ATTACK_BONUS := HeroStats.MIGHT_ATTACK_BONUS
 const INTELLECT_ATTACK_BONUS := HeroStats.INTELLECT_ATTACK_BONUS
 const VITALITY_HEALTH_BONUS := HeroStats.VITALITY_HEALTH_BONUS
-## Levels 1 to FLAT_LEVELS cost FLAT_LEVEL_COST each, so the rooms' XP totals and
-## the level-5 Trial gate do not move. After that, the cost of going from level
-## L to L + 1 is FLAT_LEVEL_COST + CURVE_STEP * (L - FLAT_LEVELS) squared.
-const FLAT_LEVELS := 4
-const FLAT_LEVEL_COST := 100
+## The cost of the first levels, from 1 to 2 onward. They are cheap, so the job
+## comes early in the second room, and they add up to the same total at level 8 as
+## the curve that follows, so later levels and the Trial gates do not move.
+const EARLY_LEVEL_COSTS: Array[int] = [40, 45, 60, 65, 190, 250, 400]
+## From there, the cost of going from level L to L + 1 is
+## CURVE_BASE + CURVE_STEP * (L - CURVE_ORIGIN) squared.
+const CURVE_BASE := 100
 const CURVE_STEP := 25
-## Every level from this one gives a skill point beside its attribute. The point
-## arrives when that level's attribute is chosen, so a record that keeps only its
+const CURVE_ORIGIN := 4
+## Every level from this one gives a skill point beside its choice. The point
+## arrives when that level's choice is made, so a record that keeps only its
 ## chosen levels never holds more skills than it earned.
-const FIRST_SKILL_POINT_LEVEL := 4
+const FIRST_SKILL_POINT_LEVEL := ADVANCEMENT_LEVEL
 
 var _experience := 0
 var _choices: Array[Dictionary] = []
@@ -64,10 +68,10 @@ func get_experience_to_next_level() -> int:
 
 ## XP needed to go from `from_level` to the next level.
 static func xp_to_next(from_level: int) -> int:
-	if from_level <= FLAT_LEVELS:
-		return FLAT_LEVEL_COST
-	var past := from_level - FLAT_LEVELS
-	return FLAT_LEVEL_COST + CURVE_STEP * past * past
+	if from_level <= EARLY_LEVEL_COSTS.size():
+		return EARLY_LEVEL_COSTS[maxi(from_level, 1) - 1]
+	var past := from_level - CURVE_ORIGIN
+	return CURVE_BASE + CURVE_STEP * past * past
 
 
 ## Total XP at which a hero reaches `target_level` (0 for level 1).

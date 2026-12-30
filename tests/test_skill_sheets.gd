@@ -75,8 +75,8 @@ func _key(code: Key) -> void:
 
 
 func _test_hero_buys_and_undoes() -> void:
-	var main := _main(&"vanguard", 6)
-	_expect(main.progression.get_skill_points() == 3, "a level-6 hero holds three points")
+	var main := _main(&"vanguard", 7)
+	_expect(main.progression.get_skill_points() == 3, "a level-7 hero holds three points")
 	_expect(not main.learn_skill_for(-1, &"guard"), "buying needs the sheets open")
 	main.open_level_up()
 	_expect(main.learn_skill_for(-1, &"guard") and main.player.get_skill_rank(&"guard") == 2, "Guard rank two is bought and live")
@@ -94,9 +94,9 @@ func _test_hero_buys_and_undoes() -> void:
 
 
 func _test_undo_across_attributes_and_skills() -> void:
-	var main := _main(&"vanguard", 5)
-	main.debug_grant_experience(HeroProgression.xp_to_reach(6) - HeroProgression.xp_to_reach(5))
-	_expect(main.progression.get_pending_choice_levels() == [6], "level 6 waits for its attribute")
+	var main := _main(&"vanguard", 6)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(7) - HeroProgression.xp_to_reach(6))
+	_expect(main.progression.get_pending_choice_levels() == [7], "level 7 waits for its attribute")
 	main.open_level_up()
 	main.learn_skill_for(-1, &"guard")
 	main._apply_pending_choice(0)
@@ -106,13 +106,13 @@ func _test_undo_across_attributes_and_skills() -> void:
 	var order: Array[String] = []
 	while main.undo_choice(-1):
 		order.append("%d:%d" % [main.progression.get_skills().size(), main.progression.get_chosen_level()])
-	_expect(order == ["2:6", "1:6", "1:5", "0:5"] or order == ["2:6", "1:6", "1:5"], "undo goes newest first through skills and the attribute: %s" % [order])
-	_expect(main.progression.get_chosen_level() == 5 and main.progression.get_skills() == [&"guard"] or main.progression.get_skills().is_empty(), "what is left is consistent")
+	_expect(order == ["2:7", "1:7", "1:6", "0:6"] or order == ["2:7", "1:7", "1:6"], "undo goes newest first through skills and the attribute: %s" % [order])
+	_expect(main.progression.get_chosen_level() == 6 and main.progression.get_skills() == [&"guard"] or main.progression.get_skills().is_empty(), "what is left is consistent")
 	_finish(main)
 
 
 func _test_unlearned_spell_forgets_its_cooldown() -> void:
-	var main := _main(&"arcanist", 7)
+	var main := _main(&"arcanist", 8)
 	main.open_level_up()
 	main.learn_skill_for(-1, &"frost_ring")
 	main.learn_skill_for(-1, &"ember_wall")
@@ -126,9 +126,9 @@ func _test_unlearned_spell_forgets_its_cooldown() -> void:
 
 
 func _test_echo_spends_its_record() -> void:
-	var main := _main(&"mender", 5, [&"vanguard"] as Array[StringName], [8] as Array[int])
+	var main := _main(&"mender", 5, [&"vanguard"] as Array[StringName], [9] as Array[int])
 	var echo: EchoActor = main.echoes[0]
-	_expect(echo.get_skill_plan().get_skill_points() == 5 and echo.get_recorded_skills().is_empty(), "the recorded level-8 echo holds five unspent points")
+	_expect(echo.get_skill_plan().get_skill_points() == 5 and echo.get_recorded_skills().is_empty(), "the recorded level-9 echo holds five unspent points")
 	main.open_level_up()
 	var before: HeroRecord = echo.hero_record
 	_expect(main.learn_skill_for(0, &"guard"), "the player spends one on the echo's sheet")
@@ -142,41 +142,41 @@ func _test_echo_spends_its_record() -> void:
 
 
 func _test_echo_below_its_recorded_level() -> void:
-	var main := _main(&"mender", 5, [&"vanguard"] as Array[StringName], [8] as Array[int], [3] as Array[int])
+	var main := _main(&"mender", 5, [&"vanguard"] as Array[StringName], [9] as Array[int], [5] as Array[int])
 	var echo: EchoActor = main.echoes[0]
-	_expect(echo.progression.level == 3 and echo.get_record_level() == 8, "an echo at level 3 of a level-8 record")
+	_expect(echo.progression.level == 5 and echo.get_record_level() == 9, "an echo at level 5 of a level-9 record")
 	main.open_level_up()
 	_expect(main.learn_skill_for(0, &"guard") and main.learn_skill_for(0, &"guard"), "the record's points are spent on it")
-	_expect(echo.progression.get_skill_rank(&"guard") == 1, "it has none of it yet")
+	_expect(echo.progression.get_skill_rank(&"guard") == 2, "it has only what its own level pays for")
 	var sheet: CharacterSheet = main.choice_modal.sheets[1]
-	_expect(sheet.skill_view.nodes[0].queued == 2 and sheet.skill_view.nodes[0].rank == 1, "the sheet shows two recorded ranks still to come")
-	echo.grant_shared_experience(HeroProgression.xp_to_reach(5) - echo.progression.experience)
-	_expect(echo.progression.get_chosen_level() == 5 and echo.progression.get_skill_rank(&"guard") == 3, "as its levels arrive it replays them in order")
+	_expect(sheet.skill_view.nodes[0].queued == 1 and sheet.skill_view.nodes[0].rank == 2, "the sheet shows the recorded rank still to come")
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(6) - echo.progression.experience)
+	_expect(echo.progression.get_chosen_level() == 6 and echo.progression.get_skill_rank(&"guard") == 3, "as its levels arrive it replays them in order")
 	_finish(main)
 
 
 func _test_echo_past_its_record() -> void:
-	var main := _main(&"mender", 5, [&"arcanist"] as Array[StringName], [5] as Array[int])
+	var main := _main(&"mender", 5, [&"arcanist"] as Array[StringName], [6] as Array[int])
 	var echo: EchoActor = main.echoes[0]
 	main.open_level_up()
 	main.learn_skill_for(0, &"frost_ring")
 	main.close_level_up()
-	var extra := HeroProgression.xp_to_reach(6) - echo.progression.experience
+	var extra := HeroProgression.xp_to_reach(7) - echo.progression.experience
 	echo.grant_shared_experience(extra)
-	_expect(echo.get_pending_extension_levels() == [6], "level 6 is past the record")
+	_expect(echo.get_pending_extension_levels() == [7], "level 7 is past the record")
 	main.open_level_up()
-	main._apply_pending_choice(0, 0, 6)
+	main._apply_pending_choice(0, 0, 7)
 	_expect(echo.get_skill_plan().get_skill_points() == 2 and echo.progression.get_skill_points() == 2, "the extension's point is there to spend")
 	_expect(main.learn_skill_for(0, &"ember_wall") and echo.knows_spell(&"ember_wall"), "it buys a new spell")
 	var saved: HeroRecord = main.roster.party[0]
-	_expect(saved.replay_progression().get_skills() == [&"frost_ring", &"ember_wall"] and saved.replay_progression().level == 6, "the record keeps the extension and the skill")
-	_expect(main.undo_choice(0) and not echo.knows_spell(&"ember_wall") and main.roster.party[0].replay_progression().level == 6, "undo takes only the skill back")
-	_expect(main.undo_choice(0) and main.roster.party[0].replay_progression().level == 5, "then the extension")
+	_expect(saved.replay_progression().get_skills() == [&"frost_ring", &"ember_wall"] and saved.replay_progression().level == 7, "the record keeps the extension and the skill")
+	_expect(main.undo_choice(0) and not echo.knows_spell(&"ember_wall") and main.roster.party[0].replay_progression().level == 7, "undo takes only the skill back")
+	_expect(main.undo_choice(0) and main.roster.party[0].replay_progression().level == 6, "then the extension")
 	_finish(main)
 
 
 func _test_sheet_tree_and_description() -> void:
-	var main := _main(&"vanguard", 6)
+	var main := _main(&"vanguard", 7)
 	main.open_level_up()
 	var sheet: CharacterSheet = main.choice_modal.sheets[0]
 	# Changed on purpose (issue #15): with points and no attribute to choose it opens on Skills.
@@ -201,7 +201,7 @@ func _test_sheet_tree_and_description() -> void:
 
 
 func _test_sheet_buying_by_mouse_key_and_focus() -> void:
-	var main := _main(&"vanguard", 7)
+	var main := _main(&"vanguard", 8)
 	main.open_level_up()
 	var modal: CharacterSheets = main.choice_modal
 	modal.sheets[0].set_tab(CharacterSheet.TAB_SKILLS)
@@ -239,7 +239,7 @@ func _test_sheet_buying_by_mouse_key_and_focus() -> void:
 
 
 func _test_points_count_but_never_block() -> void:
-	var main := _main(&"vanguard", 5, [&"mender"] as Array[StringName], [6] as Array[int])
+	var main := _main(&"vanguard", 6, [&"mender"] as Array[StringName], [7] as Array[int])
 	main._update_level_up_indicator()
 	_expect(main._skill_point_count() == 2 + 3, "the hero's and the echo's recorded points are counted")
 	_expect(main.level_up_indicator.visible and main.level_up_indicator.count == 5, "the cue shows them")
@@ -257,7 +257,7 @@ func _test_points_count_but_never_block() -> void:
 
 
 func _test_footer_counts_points() -> void:
-	var main := _main(&"vanguard", 6)
+	var main := _main(&"vanguard", 7)
 	main.open_level_up()
 	var modal: CharacterSheets = main.choice_modal
 	var sheet: CharacterSheet = modal.sheets[0]
@@ -293,7 +293,8 @@ func _test_footer_counts_points() -> void:
 	_expect(main.choice_modal.title.text.ends_with("1 skill point to spend"), "and the point is back in the footer: %s" % main.choice_modal.title.text)
 	_finish(main)
 	# Nothing waiting at all.
-	main = _main(&"vanguard", 3)
+	main = _main(&"vanguard", 5)
+	main.progression.learn_skill(&"guard")
 	main.open_level_up()
 	_expect(main.choice_modal.sheets[0].tab == CharacterSheet.TAB_BUILD, "no points: the sheet opens on Build")
 	_expect(main.choice_modal.title.text.ends_with("No choices pending"), "and says so: %s" % main.choice_modal.title.text)
@@ -302,23 +303,23 @@ func _test_footer_counts_points() -> void:
 
 
 func _test_attributes_come_first_and_tabs_are_kept() -> void:
-	var main := _main(&"vanguard", 5)
-	main.debug_grant_experience(HeroProgression.xp_to_reach(6) - HeroProgression.xp_to_reach(5))
+	var main := _main(&"vanguard", 6)
+	main.debug_grant_experience(HeroProgression.xp_to_reach(7) - HeroProgression.xp_to_reach(6))
 	main.open_level_up()
 	var modal: CharacterSheets = main.choice_modal
 	var sheet: CharacterSheet = modal.sheets[0]
-	_expect(sheet.level == 6 and sheet.skill_points == 2, "an attribute is waiting, and two points")
+	_expect(sheet.level == 7 and sheet.skill_points == 2, "an attribute is waiting, and two points")
 	_expect(sheet.tab == CharacterSheet.TAB_BUILD, "an attribute choice opens on Build")
-	_expect(modal.title.text == "LEVEL 6 — CHOOSE AN ATTRIBUTE", "the footer talks about the attribute first: %s" % modal.title.text)
+	_expect(modal.title.text == "LEVEL 7 — CHOOSE AN ATTRIBUTE", "the footer talks about the attribute first: %s" % modal.title.text)
 	_expect(modal.get_node("Summary").text.contains("1 choice left") and modal.get_node("Summary").text.contains("2 skill points"), "the heading counts both: %s" % modal.get_node("Summary").text)
 	sheet.set_tab(CharacterSheet.TAB_SKILLS)
-	_expect(modal.title.text == "LEVEL 6 — CHOOSE AN ATTRIBUTE  ·  Tab opens Build", "from Skills it points back to the attribute: %s" % modal.title.text)
+	_expect(modal.title.text == "LEVEL 7 — CHOOSE AN ATTRIBUTE  ·  Tab opens Build", "from Skills it points back to the attribute: %s" % modal.title.text)
 	# The player picked Skills; choosing the attribute does not flip the page under them.
 	main._apply_pending_choice(0)
 	_expect(main.choice_modal.sheets[0].tab == CharacterSheet.TAB_SKILLS, "a picked tab stays after the choice")
 	_expect(main.choice_modal.title.text.ends_with("3 skill points to spend"), "the point from that level counts: %s" % main.choice_modal.title.text)
 	main.undo_choice(-1)
-	_expect(main.choice_modal.sheets[0].tab == CharacterSheet.TAB_SKILLS and main.choice_modal.sheets[0].level == 6, "and so does undo")
+	_expect(main.choice_modal.sheets[0].tab == CharacterSheet.TAB_SKILLS and main.choice_modal.sheets[0].level == 7, "and so does undo")
 	# Closing ends the visit: the next one opens on what the sheet needs.
 	main.close_level_up()
 	main.open_level_up()
@@ -341,7 +342,7 @@ func _test_attributes_come_first_and_tabs_are_kept() -> void:
 
 
 func _test_points_wait_for_a_clear_room() -> void:
-	var main := _main(&"vanguard", 6)
+	var main := _main(&"vanguard", 7)
 	main.level_up_requires_clear = true
 	var enemy := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor
 	enemy.position = Vector2(900.0, 0.0)
@@ -365,7 +366,7 @@ func _test_points_wait_for_a_clear_room() -> void:
 
 
 func _test_echo_sheets_count_their_own_points() -> void:
-	var main := _main(&"vanguard", 3, [&"mender", &"arcanist"] as Array[StringName], [8, 6] as Array[int])
+	var main := _main(&"vanguard", 4, [&"mender", &"arcanist"] as Array[StringName], [9, 7] as Array[int])
 	main.open_level_up()
 	var modal: CharacterSheets = main.choice_modal
 	_expect(modal.sheets.size() == 3, "the hero and two echoes")
@@ -383,7 +384,7 @@ func _test_echo_sheets_count_their_own_points() -> void:
 
 
 func _test_coverage_chips() -> void:
-	var main := _main(&"vanguard", 6)
+	var main := _main(&"vanguard", 7)
 	main.open_level_up()
 	var sheet: CharacterSheet = main.choice_modal.sheets[0]
 	var words: Array[String] = []
@@ -443,7 +444,7 @@ func _test_distances_in_steps() -> void:
 					var ends := change.trim_suffix(" steps").trim_suffix(" step").split(" → ")
 					_expect(ends[0] != ends[1], "%s rank %d → %d %s reads as no change: %s" % [id, rank, rank + 1, property, change])
 	_expect(seen > 10, "the check saw the distances (%d)" % seen)
-	var main := _main(&"vanguard", 6)
+	var main := _main(&"vanguard", 7)
 	main.open_level_up()
 	var found := false
 	for label in main.choice_modal.sheets[0].skill_view.find_children("*", "Label", true, false):
@@ -473,8 +474,8 @@ func _check_text(sheet: CharacterSheet, label: String) -> void:
 
 
 func _test_nothing_is_smaller_than_14_px() -> void:
-	var main := _main(&"vanguard", 5, [&"mender", &"arcanist"] as Array[StringName], [8, 9] as Array[int])
-	main.debug_grant_experience(HeroProgression.xp_to_reach(6) - HeroProgression.xp_to_reach(5))
+	var main := _main(&"vanguard", 6, [&"mender", &"arcanist"] as Array[StringName], [9, 10] as Array[int])
+	main.debug_grant_experience(HeroProgression.xp_to_reach(7) - HeroProgression.xp_to_reach(6))
 	main.open_level_up()
 	for sheet in main.choice_modal.sheets:
 		for tab in [CharacterSheet.TAB_BUILD, CharacterSheet.TAB_SKILLS]:
@@ -504,17 +505,17 @@ func _test_nothing_is_smaller_than_14_px() -> void:
 				_expect(rows <= SkillTreeView.BODY_LINES, "%s rank %d [%s]: %d lines of description, room for %d" % [id, rank, reason, rows, SkillTreeView.BODY_LINES])
 	_finish(main)
 	_expect(_checked > 150, "the text check looked at %d controls" % _checked)
-	# A job choice at level 3 has no tree and its own layout.
-	main = _main(&"vanguard", 2)
-	main.debug_grant_experience(HeroProgression.xp_to_next(2))
+	# A job choice at level 5 has no tree and its own layout.
+	main = _main(&"vanguard", 4)
+	main.debug_grant_experience(HeroProgression.xp_to_next(4))
 	main.open_level_up()
-	_expect(main.choice_modal.sheets[0].advancing, "the level-3 job choice")
+	_expect(main.choice_modal.sheets[0].advancing, "the level-5 job choice")
 	_check_text(main.choice_modal.sheets[0], "job choice")
 	_finish(main)
 
 
 func _test_focus_starts_on_something_to_buy() -> void:
-	var main := _main(&"vanguard", 9)
+	var main := _main(&"vanguard", 10)
 	main.progression.learn_skill(&"guard")
 	main.progression.learn_skill(&"guard")
 	main.open_level_up()

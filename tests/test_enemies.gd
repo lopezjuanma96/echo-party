@@ -231,7 +231,7 @@ func _test_set_population_trims_pending_respawns() -> void:
 
 
 func _test_debug_scenario_routes_experience() -> void:
-	var scene := load("res://tests/scenarios/vanguard_vanguard_4_brute.tscn") as PackedScene
+	var scene := load("res://tests/scenarios/vanguard_vanguard_6_brute.tscn") as PackedScene
 	var scenario := scene.instantiate()
 	root.add_child(scenario)
 	current_scene = scenario
@@ -245,7 +245,7 @@ func _test_debug_scenario_routes_experience() -> void:
 	)
 	var brute := spawner.get_child(spawner.get_child_count() - 1) as EnemyActor
 	brute.take_damage(brute.max_health)
-	_expect(main.progression.experience == 370, "Debug enemy XP uses the normal Main reward handler")
+	_expect(main.progression.experience == HeroProgression.xp_to_reach(6) + 70, "Debug enemy XP uses the normal Main reward handler")
 	current_scene = null
 	scenario.free()
 

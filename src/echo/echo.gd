@@ -211,7 +211,7 @@ func undo_skills_to(count: int) -> bool:
 
 
 ## Levels past the recorded history that still need an attribute choice, in order.
-## A level-3 gap (a record with no job) is not extendable: records that become
+## A job-level gap (a record with no job) is not extendable: records that become
 ## echoes always chose a job, so it is reported as nothing pending.
 func get_pending_extension_levels() -> Array[int]:
 	var pending: Array[int] = []

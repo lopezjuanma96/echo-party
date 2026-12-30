@@ -1,0 +1,143 @@
+{
+	"hero_equipment": {
+		"body": "",
+		"feet": "",
+		"head": "",
+		"weapons": {}
+	},
+	"memorial": [
+		{
+			"display_name": "Hero 2",
+			"equipment": {
+				"body": "",
+				"feet": "",
+				"head": "",
+				"weapons": {}
+			},
+			"progression": {
+				"choices": [
+					{
+						"attribute_id": "might",
+						"level": 2
+					},
+					{
+						"attribute_id": "might",
+						"level": 3
+					},
+					{
+						"attribute_id": "might",
+						"level": 4
+					},
+					{
+						"job_id": "mender",
+						"level": 5
+					}
+				],
+				"experience": 210,
+				"level": 5,
+				"skills": []
+			},
+			"runtime_id": "hero-2"
+		}
+	],
+	"next_hero_number": 5,
+	"owned_equipment": [
+		"iron_helm",
+		"traveler_coat",
+		"swift_boots",
+		"sword_lance",
+		"wand_staff",
+		"mace_sling"
+	],
+	"pending": {
+		"anchors": 1,
+		"candidate": {
+			"display_name": "Hero 4",
+			"equipment": {
+				"body": "",
+				"feet": "",
+				"head": "",
+				"weapons": {}
+			},
+			"progression": {
+				"choices": [
+					{
+						"attribute_id": "might",
+						"level": 2
+					},
+					{
+						"attribute_id": "might",
+						"level": 3
+					},
+					{
+						"attribute_id": "might",
+						"level": 4
+					},
+					{
+						"job_id": "arcanist",
+						"level": 5
+					},
+					{
+						"attribute_id": "might",
+						"level": 6
+					},
+					{
+						"attribute_id": "might",
+						"level": 7
+					}
+				],
+				"experience": 650,
+				"level": 7,
+				"skills": []
+			},
+			"runtime_id": "hero-4"
+		}
+	},
+	"roster": [
+		{
+			"display_name": "Hero 3",
+			"equipment": {
+				"body": "",
+				"feet": "",
+				"head": "",
+				"weapons": {}
+			},
+			"progression": {
+				"choices": [
+					{
+						"attribute_id": "might",
+						"level": 2
+					},
+					{
+						"attribute_id": "might",
+						"level": 3
+					},
+					{
+						"attribute_id": "might",
+						"level": 4
+					},
+					{
+						"job_id": "vanguard",
+						"level": 5
+					},
+					{
+						"attribute_id": "might",
+						"level": 6
+					}
+				],
+				"experience": 400,
+				"level": 6,
+				"skills": []
+			},
+			"runtime_id": "hero-3"
+		}
+	],
+	"trial_clears": {
+		"bell_court": 2
+	},
+	"unlocks": [
+		"party_slot_2"
+	],
+	"version": 4,
+	"zone_clears": {}
+}

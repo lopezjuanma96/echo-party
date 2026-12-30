@@ -392,8 +392,8 @@ func _test_gallery_main_flow() -> void:
 	main.document.next_hero_number = 2
 	main.run_number = 2
 	main._apply_trial_rotation()
-	main.apply_scenario(&"vanguard", &"vanguard", 3, &"")
-	main.progression = _level_three_progression()
+	main.apply_scenario(&"vanguard", &"vanguard", 5, &"")
+	main.progression = _awaiting_job_progression()
 	main.open_level_up()
 	main._update_trial_hud()
 	_expect(
@@ -402,7 +402,7 @@ func _test_gallery_main_flow() -> void:
 		and main.choice_modal.active.buttons[1].text.ends_with("Fills Trial need: RANGE ★")
 		and not main.choice_modal.active.buttons[0].text.contains("★")
 		and not main.choice_modal.active.buttons[2].text.contains("★"),
-		"hero 2's panel, coverage and level-3 annotations use Gallery needs"
+		"hero 2's panel, coverage and job card annotations use Gallery needs"
 	)
 	main.apply_scenario(&"vanguard", &"arcanist", 4, &"")
 	main.encounter_director.reset_for_new_run()
@@ -870,8 +870,8 @@ func _test_reset_and_failure_report() -> void:
 func _test_modal_annotations() -> void:
 	var main := MainScene.instantiate()
 	root.add_child(main)
-	main.apply_scenario(&"vanguard", &"mender", 3, &"")
-	main.progression = _level_three_progression()
+	main.apply_scenario(&"vanguard", &"mender", 5, &"")
+	main.progression = _awaiting_job_progression()
 	main.open_level_up()
 	_expect(
 		main.choice_modal.visible
@@ -884,8 +884,8 @@ func _test_modal_annotations() -> void:
 			main.choice_modal.active.buttons[2].text.replace("\n", " / "),
 		]
 	)
-	main.apply_scenario(&"vanguard", &"vanguard", 3, &"")
-	main.progression = _level_three_progression()
+	main.apply_scenario(&"vanguard", &"vanguard", 5, &"")
+	main.progression = _awaiting_job_progression()
 	main.open_level_up()
 	_expect(
 		not main.choice_modal.active.buttons[0].text.contains("★")
@@ -893,8 +893,8 @@ func _test_modal_annotations() -> void:
 		and main.choice_modal.active.buttons[2].text.ends_with("\nFills Trial need: SUSTAIN ★"),
 		"Vanguard echo: only Mender is starred"
 	)
-	main.apply_scenario(&"vanguard", &"", 3, &"")
-	main.progression = _level_three_progression()
+	main.apply_scenario(&"vanguard", &"", 5, &"")
+	main.progression = _awaiting_job_progression()
 	main.open_level_up()
 	_expect(
 		main.choice_modal.active.buttons[0].text.contains("INTERRUPT · AREA ★")
@@ -1197,7 +1197,7 @@ func _begin_cast(hexcaller: EnemyActor) -> void:
 	hexcaller._physics_process(PHYSICS_STEP)
 
 
-func _level_three_progression() -> HeroProgression:
+func _awaiting_job_progression() -> HeroProgression:
 	return Builds.awaiting_job()
 
 

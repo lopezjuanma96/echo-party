@@ -81,8 +81,8 @@ tester without a mouse can read the result from `_mcp_state`. The
 `resolution_*` scenes open the roster screen directly: `resolution_room` (a
 free memorial slot), `resolution_full_anchor` (everything full, one Anchor),
 `resolution_swap_only` (no candidate), and `resolution_two_slots` (all five rows
-and an Anchor). `vanguard_mender_4_extend` grants 100 XP at start so the
-hero and Mender sheets each show one choice. `vanguard_mender_arcanist_4_extend2`
+and an Anchor). `vanguard_mender_6_extend` grants one level of XP at start so the
+hero and Mender sheets each show one choice. `vanguard_mender_arcanist_6_extend2`
 starts both echoes at level 4 (records at levels 4 and 6) and grants 225 XP.
 The hero and Echo 1 have two choices each, while Echo 2 is read-only.
 `character_sheets.tscn` opens a four-echo UI fixture with Echoes 2 and 4

@@ -11,6 +11,8 @@ const DummyScene := preload("res://src/hub/training_dummy.tscn")
 const FADE_SECONDS := 0.5
 const MOVE_DISMISS_SPEED := 20.0
 const INTERACT_ACTION := &"interact"
+## The hub messages said on the short line at the foot of the screen.
+const LINE_MESSAGES: Array[StringName] = [HubRules.MSG_NOTICE, HubRules.MSG_NEXT_STEP]
 
 var main: Node2D
 var active := false
@@ -167,6 +169,7 @@ func leave() -> void:
 		return
 	_end_lend_state()
 	active = false
+	main.hub_notice = ""
 	main.in_hub = false
 	near = null
 	main.player.interact_in_reach = false
@@ -355,7 +358,7 @@ func _update_near() -> void:
 	near = best
 	main.player.interact_in_reach = near != null and near.interactive
 	var shown := current_message()
-	_hint.show_line(shown == HubRules.MSG_NEXT_STEP)
+	_hint.show_line(shown in LINE_MESSAGES)
 	if near == null or shown != HubRules.MSG_STATION:
 		prompt.clear()
 		return
@@ -433,7 +436,7 @@ func _worn_names(equipment: HeroEquipment, job_id: StringName) -> String:
 ## summary, then the next step, and a tip only when none of them has the floor. Every
 ## other piece of the hub asks here instead of deciding for itself.
 func current_message() -> StringName:
-	return HubRules.message(near != null and not _reading_board, summary_panel.visible, _next_step_shows(), true)
+	return HubRules.message(near != null and not _reading_board, summary_panel.visible, not main.hub_notice.is_empty(), _next_step_shows(), true)
 
 
 ## Whether a tip may show: tips ask for their turn through this.
@@ -457,8 +460,8 @@ func next_step_line() -> String:
 
 func _update_banners() -> void:
 	_hint_revision = InputPrompt.revision
-	_hint.text = next_step_line()
-	_hint.show_line(active and not screen_open() and current_message() == HubRules.MSG_NEXT_STEP)
+	_hint.text = main.hub_notice if not main.hub_notice.is_empty() else next_step_line()
+	_hint.show_line(active and not screen_open() and current_message() in LINE_MESSAGES)
 	_lent_label.visible = not lent.is_empty()
 	if not lent.is_empty():
 		_lent_label.text = "Lent: %s, level %d · until you walk out of the hub" % [JobCatalog.get_display_name(lent["job_id"]), int(lent["level"])]

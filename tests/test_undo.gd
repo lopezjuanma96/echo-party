@@ -95,17 +95,18 @@ func _undo_button(sheet: CharacterSheet) -> Button:
 func _test_progression_undo() -> void:
 	var build := HeroProgression.new()
 	_expect(build.undo_last_choice().is_empty(), "nothing to undo on a fresh build")
-	build.grant_experience(xp(4))
-	build.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	build.apply_job_choice(3, HeroProgression.JOB_MENDER)
-	build.apply_attribute_choice(4, HeroProgression.ATTRIBUTE_VITALITY)
+	build.grant_experience(xp(6))
+	for level in [2, 3, 4]:
+		build.apply_attribute_choice(level, HeroProgression.ATTRIBUTE_MIGHT)
+	build.apply_job_choice(5, HeroProgression.JOB_MENDER)
+	build.apply_attribute_choice(6, HeroProgression.ATTRIBUTE_VITALITY)
 	_expect(build.get_max_health() == 120 and build.get_job_id() == HeroProgression.JOB_MENDER, "built up")
 	var undone := build.undo_last_choice()
 	_expect(undone.get("attribute_id") == "vitality" and build.get_max_health() == 100, "the newest choice leaves first and its stats go with it")
-	_expect(build.get_pending_choice_levels() == [4], "its level is pending again")
+	_expect(build.get_pending_choice_levels() == [6], "its level is pending again")
 	build.undo_last_choice()
-	_expect(build.get_job_id() == HeroProgression.JOB_NOVICE and build.get_pending_choice_levels() == [3, 4], "undoing the job returns the Novice")
-	_expect(build.level == 4 and build.experience == xp(4), "XP and level never move")
+	_expect(build.get_job_id() == HeroProgression.JOB_NOVICE and build.get_pending_choice_levels() == [5, 6], "undoing the job returns the Novice")
+	_expect(build.level == 6 and build.experience == xp(6), "XP and level never move")
 	_expect(HeroProgression.from_dict(build.to_dict()) != null, "the shorter list is still a valid history")
 
 
@@ -115,23 +116,26 @@ func xp(target_level: int) -> int:
 
 func _test_hero_attribute_undo_and_order() -> void:
 	var main := _main()
-	main.debug_grant_experience(xp(4))
+	main.debug_grant_experience(xp(6))
 	main.open_level_up()
 	var start_attack: float = main.player.attack_damage
 	_expect(main.choice_modal.sheets[0].can_undo == false and _undo_button(main.choice_modal.sheets[0]) == null, "no Undo control with nothing to undo")
 	_expect(not main.undo_choice(-1), "an undo with nothing chosen does nothing")
-	main._apply_pending_choice(MIGHT)
+	for _level in 3:
+		main._apply_pending_choice(MIGHT)
 	main._apply_pending_choice(0)
 	main._apply_pending_choice(VITALITY)
 	var hero: CharacterSheet = main.choice_modal.sheets[0]
-	_expect(main.progression.get_choices().size() == 3 and main.progression.get_job_id() == &"vanguard", "three picks made")
+	_expect(main.progression.get_choices().size() == 5 and main.progression.get_job_id() == &"vanguard", "five picks made")
 	_expect(hero.can_undo and _undo_button(hero) != null, "the sheet offers Undo")
-	_expect(main.undo_choice(-1) and main.progression.get_pending_choice_levels() == [4], "the last pick is taken back first")
-	_expect(main.player.max_health == 100.0 and main.player.job_id == &"vanguard", "level 4 reverts, the job stays")
+	_expect(main.undo_choice(-1) and main.progression.get_pending_choice_levels() == [6], "the last pick is taken back first")
+	_expect(main.player.max_health == 100.0 and main.player.job_id == &"vanguard", "level 6 reverts, the job stays")
 	_expect(main.undo_choice(-1) and main.progression.get_job_id() == HeroProgression.JOB_NOVICE, "then the job")
 	_expect(main.player.job_id == HeroProgression.JOB_NOVICE and main.player.weapon_loadout == [&"knife"], "loadout recomputed to the Novice's")
 	_expect(main.player.get_spell_slots() == [&"", &"", &"", &""] and main.player.spell_cooldowns.is_empty(), "no spells")
-	_expect(main.progression.get_pending_choice_levels() == [3, 4] and main.choice_modal.sheets[0].choosable, "levels 3 and 4 wait again and the sheet is live")
+	_expect(main.progression.get_pending_choice_levels() == [5, 6] and main.choice_modal.sheets[0].choosable, "levels 5 and 6 wait again and the sheet is live")
+	main.undo_choice(-1)
+	main.undo_choice(-1)
 	_expect(main.undo_choice(-1) and main.player.attack_damage == start_attack, "the last undo restores the first pick's stats")
 	_expect(main.progression.get_choices().is_empty() and not main.undo_choice(-1), "nothing left to undo")
 	_expect(not main.choice_modal.sheets[0].can_undo and _undo_button(main.choice_modal.sheets[0]) == null, "the control is gone")
@@ -176,9 +180,10 @@ func _test_vitality_cannot_be_farmed() -> void:
 
 func _test_job_undo_restores_the_novice_loadout() -> void:
 	var main := _main()
-	main.debug_grant_experience(xp(3))
+	main.debug_grant_experience(xp(5))
 	main.open_level_up()
-	main._apply_pending_choice(MIGHT)
+	for _level in 3:
+		main._apply_pending_choice(MIGHT)
 	var player: HeroActor = main.player
 	player.attack_cooldowns[&"knife"] = 0.3
 	main._apply_pending_choice(HeroProgression.JOB_IDS.find(HeroProgression.JOB_MENDER))
@@ -195,8 +200,8 @@ func _test_job_undo_restores_the_novice_loadout() -> void:
 
 
 func _test_cooldowns_and_selection_survive_attribute_undo() -> void:
-	var main := _main(3)
-	main.debug_grant_experience(xp(4) - main.progression.experience)
+	var main := _main(5)
+	main.debug_grant_experience(xp(6) - main.progression.experience)
 	main.open_level_up()
 	var player: HeroActor = main.player
 	var second := player.weapon_loadout[1]
@@ -236,9 +241,9 @@ func _test_closing_makes_choices_final() -> void:
 
 
 func _echo_main() -> Node:
-	# Record level 4, so the echo's levels 5 and 6 are authored here.
-	var main := _main(4, [&"mender"] as Array[StringName], [4] as Array[int])
-	main.debug_grant_experience(xp(6) - main.echoes[0].progression.experience)
+	# Record level 6, so the echo's levels 7 and 8 are authored here.
+	var main := _main(6, [&"mender"] as Array[StringName], [6] as Array[int])
+	main.debug_grant_experience(xp(8) - main.echoes[0].progression.experience)
 	return main
 
 
@@ -247,24 +252,24 @@ func _test_echo_undo_restores_the_roster_record() -> void:
 	var echo: EchoActor = main.echoes[0]
 	var original: HeroRecord = main.roster.party[0]
 	var original_data := original.to_dict()
-	_expect(echo.get_pending_extension_levels() == [5, 6], "the echo has two extension levels")
+	_expect(echo.get_pending_extension_levels() == [7, 8], "the echo has two extension levels")
 	main.open_level_up()
 	var sheet: CharacterSheet = main.choice_modal.sheets[1]
 	_expect(sheet.slot == 0 and not sheet.can_undo, "nothing to undo on the echo yet")
 	main.choice_modal.sheets[1].focus_option(0)
-	main._apply_pending_choice(MIGHT, 0, 5)
+	main._apply_pending_choice(MIGHT, 0, 7)
 	var first_record: HeroRecord = main.roster.party[0]
 	var first_data := first_record.to_dict()
-	main._apply_pending_choice(MIGHT, 0, 6)
+	main._apply_pending_choice(MIGHT, 0, 8)
 	_expect(first_record != main.roster.party[0] and echo.hero_record == main.roster.party[0], "each pick replaced the roster record")
 	_expect(main.choice_modal.sheets[1].can_undo, "the echo's sheet offers Undo")
 	_expect(main.undo_choice(0), "the newest extension is undone")
 	_expect(main.roster.party[0].to_dict() == first_data and echo.hero_record == main.roster.party[0], "the roster holds the record from after the first pick")
-	_expect(echo.get_pending_extension_levels() == [6] and echo.progression.get_choices().size() == 4, "level 6 is pending again")
+	_expect(echo.get_pending_extension_levels() == [8] and echo.progression.get_choices().size() == 6, "level 8 is pending again")
 	_expect(main.undo_choice(0), "then the first")
 	_expect(main.roster.party[0].to_dict() == original_data and main.roster.party[0] == original, "the roster record is exactly the original")
-	_expect(echo.get_pending_extension_levels() == [5, 6] and echo.hero_record == original, "both levels wait again")
-	_expect(not main.undo_choice(0) and echo.progression.get_choices().size() == 3, "recorded choices are never undone")
+	_expect(echo.get_pending_extension_levels() == [7, 8] and echo.hero_record == original, "both levels wait again")
+	_expect(not main.undo_choice(0) and echo.progression.get_choices().size() == 5, "recorded choices are never undone")
 	_expect(not main.choice_modal.sheets[1].can_undo, "the control is gone")
 	_finish(main)
 
@@ -276,18 +281,18 @@ func _test_echo_vitality_and_recorded_levels() -> void:
 	var start := echo.health
 	var max_start := echo.max_health
 	for _i in 8:
-		main._apply_pending_choice(VITALITY, 0, 5)
+		main._apply_pending_choice(VITALITY, 0, 7)
 		_expect(echo.max_health == max_start + 20.0, "the echo's Vitality raised its max")
 		main.undo_choice(0)
 	_expect(echo.health <= start and echo.max_health == max_start, "echo pick/undo cannot add health: %s of %s" % [echo.health, echo.max_health])
 	echo.health = 30.0
-	main._apply_pending_choice(VITALITY, 0, 5)
+	main._apply_pending_choice(VITALITY, 0, 7)
 	echo.health = 10.0
 	main.undo_choice(0)
 	_expect(echo.health == 1.0, "an echo is not taken below 1 either")
 	var cooldown: float = 2.0
 	echo.spell_cooldowns[&"mend"] = cooldown
-	main._apply_pending_choice(MIGHT, 0, 5)
+	main._apply_pending_choice(MIGHT, 0, 7)
 	main.undo_choice(0)
 	_expect(is_equal_approx(echo.get_spell_cooldown_left(&"mend"), cooldown), "an echo's Mend cooldown is untouched")
 	_finish(main)
@@ -300,25 +305,25 @@ func _test_keys_and_buttons_act_on_the_active_character() -> void:
 	var panel: CharacterSheets = main.choice_modal
 	panel.sheets[0].focus_option(0)
 	_expect(panel.active.slot == -1, "the hero sheet is active")
-	main._apply_pending_choice(MIGHT, -1, 5)
-	main._apply_pending_choice(MIGHT, 0, 5)
+	main._apply_pending_choice(MIGHT, -1, 7)
+	main._apply_pending_choice(MIGHT, 0, 7)
 	_expect(panel.sheets[0].can_undo and panel.sheets[1].can_undo, "both characters can undo")
 	var hero_choices: int = main.progression.get_choices().size()
 	panel.sheets[0].focus_option(0)
 	_key(KEY_Z)
-	_expect(main.progression.get_choices().size() == hero_choices - 1 and echo.progression.get_choices().size() == 4, "Z undid only the hero's pick")
+	_expect(main.progression.get_choices().size() == hero_choices - 1 and echo.progression.get_choices().size() == 6, "Z undid only the hero's pick")
 	_expect(not panel.sheets[0].can_undo and panel.sheets[1].can_undo, "the hero's control left, the echo's stays")
 	_key(KEY_Z)
-	_expect(main.progression.get_choices().size() == hero_choices - 1 and echo.progression.get_choices().size() == 4, "Z on a sheet with nothing to undo changes nothing")
+	_expect(main.progression.get_choices().size() == hero_choices - 1 and echo.progression.get_choices().size() == 6, "Z on a sheet with nothing to undo changes nothing")
 	panel.sheets[1].focus_option(0)
 	_pad(JOY_BUTTON_X)
-	_expect(echo.progression.get_choices().size() == 3, "controller X undoes the active echo's pick")
+	_expect(echo.progression.get_choices().size() == 5, "controller X undoes the active echo's pick")
 	_expect(panel.visible and panel.active.slot == 0, "the sheets stay open and focus stays on the echo")
-	main._apply_pending_choice(VITALITY, 0, 5)
+	main._apply_pending_choice(VITALITY, 0, 7)
 	var button := _undo_button(panel.sheets[1])
 	_expect(button != null, "a button is shown")
 	button.pressed.emit()
-	_expect(echo.progression.get_choices().size() == 3, "the Undo button works too")
+	_expect(echo.progression.get_choices().size() == 5, "the Undo button works too")
 	_finish(main)
 
 
@@ -359,8 +364,8 @@ func _test_undo_writes_nothing() -> void:
 	main.roster_store = store
 	var roster_before: Dictionary = main.roster.to_dict()
 	main.open_level_up()
-	main._apply_pending_choice(MIGHT, -1, 5)
-	main._apply_pending_choice(VITALITY, 0, 5)
+	main._apply_pending_choice(MIGHT, -1, 7)
+	main._apply_pending_choice(VITALITY, 0, 7)
 	main.undo_choice(0)
 	main.undo_choice(-1)
 	main.close_level_up()

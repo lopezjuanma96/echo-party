@@ -2,8 +2,10 @@
 
 [ext_resource type="Script" path="res://tests/scenarios/scenario_launcher.gd" id="1_launcher"]
 
-[node name="ArcanistVanguard4" type="Node"]
+[node name="VanguardVanguard6Brute" type="Node"]
 script = ExtResource("1_launcher")
-player_job = &"arcanist"
+player_job = &"vanguard"
 echo_job = &"vanguard"
-level = 4
+level = 6
+enemy_population = 0
+debug_enemies = Array[StringName]([&"brute"])

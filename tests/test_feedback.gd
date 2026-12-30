@@ -37,7 +37,7 @@ func _run_tests() -> void:
 func _test_cooldown_fractions() -> void:
 	var actor := HeroActor.new()
 	actor.apply_job_loadout(HeroProgression.JOB_MENDER)
-	actor.spell_level = 3
+	actor.spell_level = 5
 	_expect(
 		actor.get_weapon_cooldown_fraction() == 0.0 and actor.get_spell_cooldown_fraction(&"mend") == 0.0,
 		"ready weapon and spell report a 0 cooldown fraction"
@@ -227,7 +227,7 @@ func _test_target_heal_feedback() -> void:
 	_clear_transient_combat()
 	var caster := _friendly_actor("Mender")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
-	caster.spell_level = 3
+	caster.spell_level = 5
 	var ally := _friendly_actor("Ally")
 	ally.position = Vector2(80.0, 0.0)
 	ally.health = 20.0

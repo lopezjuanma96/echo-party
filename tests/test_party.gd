@@ -274,7 +274,7 @@ func _test_multi_echo_trial_report() -> void:
 func _test_default_candidate_placement() -> void:
 	var main := MainScene.instantiate()
 	root.add_child(main)
-	main.progression = main._build_scenario_progression(&"mender", 3)
+	main.progression = main._build_scenario_progression(&"mender", 5)
 	main._start_next_run()
 	main.resolve_default()
 	_expect(
@@ -285,7 +285,7 @@ func _test_default_candidate_placement() -> void:
 		and main.echo.job_id == HeroProgression.JOB_NOVICE,
 		"the first qualified fallen hero takes the party slot and starts replaying at level 1"
 	)
-	main.progression = main._build_scenario_progression(&"vanguard", 3)
+	main.progression = main._build_scenario_progression(&"vanguard", 5)
 	main._start_next_run()
 	main.resolve_default()
 	_expect(
@@ -295,7 +295,7 @@ func _test_default_candidate_placement() -> void:
 		and main.roster.memorial[0].replay_progression().get_job_id() == HeroProgression.JOB_VANGUARD,
 		"the next candidate takes the first empty memorial slot"
 	)
-	main.progression = main._build_scenario_progression(&"arcanist", 3)
+	main.progression = main._build_scenario_progression(&"arcanist", 5)
 	main._start_next_run()
 	main.resolve_default()
 	_expect(

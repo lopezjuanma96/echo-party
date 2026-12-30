@@ -2,11 +2,11 @@
 
 [ext_resource type="Script" path="res://tests/scenarios/scenario_launcher.gd" id="1_launcher"]
 
-[node name="VanguardMender4ExtendUndo" type="Node"]
+[node name="VanguardMender6ExtendUndo" type="Node"]
 script = ExtResource("1_launcher")
 player_job = &"vanguard"
 echo_jobs = Array[StringName](["mender"])
-level = 4
+level = 6
 enemy_population = 0
-bonus_experience = 100
+bonus_experience = 250
 spend_choices = 2

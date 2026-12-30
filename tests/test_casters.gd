@@ -421,8 +421,8 @@ func _test_echo_lance_and_interrupt_intent() -> void:
 
 
 func _test_scenarios_and_spawner_table() -> void:
-	var hexcaller_scene := load("res://tests/scenarios/vanguard_vanguard_4_hexcaller.tscn") as PackedScene
-	var slinger_scene := load("res://tests/scenarios/arcanist_vanguard_4_slinger.tscn") as PackedScene
+	var hexcaller_scene := load("res://tests/scenarios/vanguard_vanguard_6_hexcaller.tscn") as PackedScene
+	var slinger_scene := load("res://tests/scenarios/arcanist_vanguard_6_slinger.tscn") as PackedScene
 	_expect(hexcaller_scene != null and slinger_scene != null, "Slice 3 scenario scenes load")
 	var scenario := hexcaller_scene.instantiate()
 	root.add_child(scenario)
