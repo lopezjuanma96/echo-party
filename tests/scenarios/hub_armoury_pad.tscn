@@ -5,5 +5,5 @@
 [node name="Hub_Armoury_Pad" type="Node"]
 script = ExtResource("1_focus")
 view = &"armoury"
-target = &"owned"
+target = &"weapons"
 pad = true

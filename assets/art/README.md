@@ -29,6 +29,7 @@ packages are inputs.
 | `depth_icons.png` | [depth_icons.gd](../../tools/art/depth_icons.gd) | 52 emblems for skills, weapons, armour, goals and rewards in 16×16 cells |
 | `sunken_cloister.png`, `ember_foundry.png` | [zone_tiles.gd](../../tools/art/zone_tiles.gd) | Zone atlases with the same layout as `court.png` |
 | `court_props.png` | [court_props.gd](../../tools/art/court_props.gd) | Room and hub props in 64×64 cells |
+| `armoury.png` | [armoury.gd](../../tools/art/armoury.gd) | Paper doll silhouettes for the hero and echoes in 64×64 cells |
 | `hub_hall.png` | [hub_hall.gd](../../tools/art/hub_hall.gd) | The hub room, 640×360 |
 | `storm_bolt.png`, `orb.png` | [generate.gd](../../tools/art/generate.gd) | Storm Rod bolt and slow orb, two flight frames each |
 

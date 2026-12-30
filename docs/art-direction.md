@@ -180,6 +180,20 @@ $Hint.theme_type_variation = &"Caption"
   `Missing` with a check or cross and job text alongside the
   [Trial icons](../tools/art/roster_icons.gd). Keep labels usable without art.
 
+## Armoury
+
+Keep the figure, piece list and comparison in fixed positions inside a centred
+1216 × 644 panel. Use the idle portrait on each tab and the [paper doll](../tools/art/armoury.gd)
+at 6×, with brass trim for the next hero and sea glass for echoes. Stack head,
+body and feet on the silhouette. Put weapons to its left and leave its other
+side free. Use a dark emblem for an empty slot and a full-colour 4× emblem
+for a worn piece. Equipment stays in the menu.
+
+Gold identifies the selected slot and worn piece. The ivory focus ring follows
+the piece being compared. Keep the two pieces side by side, their effects under
+their names and the wearer's totals aligned below. Pair green with ▲ and red
+with ▼. Leave room under weapon stats for Trial coverage changes.
+
 ## In-run HUD
 
 Keep the same ink panels, steel edges, gold hero accents and sea-glass echo

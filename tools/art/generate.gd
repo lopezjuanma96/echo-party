@@ -20,6 +20,9 @@ func _initialize() -> void:
 		if preload("res://tools/art/zone_tiles.gd").new().generate(zone) != OK:
 			quit(1)
 			return
+	if preload("res://tools/art/armoury.gd").draw() != OK:
+		quit(1)
+		return
 	if preload("res://tools/art/depth_icons.gd").draw() != OK:
 		quit(1)
 		return

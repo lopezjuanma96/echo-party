@@ -611,7 +611,7 @@ func _resume_play() -> void:
 ## One entry per person the Armoury dresses: the next hero, then each party echo.
 func armoury_people() -> Array[Dictionary]:
 	var people: Array[Dictionary] = [{
-		"name": "You", "sub": "next hero", "job_id": &"",
+		"name": "You", "sub": "next hero", "job_id": &"", "build": main.progression,
 		"equipment": main.document.hero_equipment.duplicate(),
 	}]
 	for record: HeroRecord in main.roster.party:
@@ -619,7 +619,7 @@ func armoury_people() -> Array[Dictionary]:
 		people.append({
 			"name": record.display_name,
 			"sub": "%s Lv %d" % [JobCatalog.get_display_name(build.get_job_id()), build.level],
-			"job_id": build.get_job_id(),
+			"job_id": build.get_job_id(), "build": build,
 			"equipment": record.get_equipment(),
 		})
 	return people
