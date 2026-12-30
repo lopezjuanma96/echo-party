@@ -1,6 +1,7 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const MainScene := preload("res://src/main/main.tscn")
@@ -114,17 +115,16 @@ func _test_echo_replays_history_by_level() -> void:
 func _test_multi_level_replay_and_incomplete_history() -> void:
 	var active := Node2D.new()
 	root.add_child(active)
-	var progression := HeroProgression.new()
-	progression.grant_experience(250)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	progression.apply_job_choice(3, HeroProgression.JOB_VANGUARD)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, HeroProgression.JOB_VANGUARD)
+	var past := HeroProgression.xp_to_reach(Builds.JOB_LEVEL) + 50
+	progression.grant_experience(past - progression.experience)
 	var echo := EchoScene.instantiate() as EchoActor
 	root.add_child(echo)
 	echo.configure(HeroRecord.capture("hero-4", "Hero 4", progression), active)
 	_expect(
-		echo.grant_shared_experience(250) == 2
-		and echo.progression.experience == 250
-		and echo.attack_damage == 30.0
+		echo.grant_shared_experience(past) == Builds.JOB_LEVEL - 1
+		and echo.progression.experience == past
+		and echo.attack_damage == float(progression.get_attack_damage())
 		and echo.job_id == HeroProgression.JOB_VANGUARD
 		and echo.get_weapon_loadout() == [&"sword", &"lance"],
 		"one large grant replays Might and Vanguard and stops at the recorded level"
@@ -155,7 +155,7 @@ func _test_deterministic_target_and_weapon_selection() -> void:
 	var echo := EchoScene.instantiate() as EchoActor
 	root.add_child(echo)
 	echo.configure(HeroRecord.capture("hero-3", "Hero 3", _arcanist_progression()), active)
-	echo.grant_shared_experience(200)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	var later := EnemyScene.instantiate()
 	later.name = "EnemyA"
 	later.stable_spawn_order = 9
@@ -170,14 +170,11 @@ func _test_deterministic_target_and_weapon_selection() -> void:
 	_expect(echo.choose_target(candidates) == earlier, "equal-distance targets use stable spawn order")
 	_expect(echo.choose_weapon_for_distance(300.0) == &"wand", "echo chooses shortest ranged weapon that reaches")
 	_expect(echo.choose_weapon_for_distance(600.0) == &"staff", "echo chooses long-range weapon when needed")
-	var mender_progression := HeroProgression.new()
-	mender_progression.grant_experience(200)
-	mender_progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	mender_progression.apply_job_choice(3, HeroProgression.JOB_MENDER)
+	var mender_progression := Builds.at_level(Builds.JOB_LEVEL, HeroProgression.JOB_MENDER)
 	var mender_echo := EchoScene.instantiate() as EchoActor
 	root.add_child(mender_echo)
 	mender_echo.configure(HeroRecord.capture("hero-mender", "Hero Mender", mender_progression), active)
-	mender_echo.grant_shared_experience(200)
+	mender_echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	_expect(mender_echo.choose_weapon_for_distance(70.0) == &"mace", "Mender echo uses Mace in melee range")
 	_expect(mender_echo.choose_weapon_for_distance(100.0) == &"sling", "Mender echo uses Sling beyond melee range")
 	mender_echo.free()
@@ -193,7 +190,7 @@ func _test_echo_commands() -> void:
 	var echo := EchoScene.instantiate() as EchoActor
 	root.add_child(echo)
 	echo.configure(HeroRecord.capture("hero-6", "Hero 6", _arcanist_progression()), active)
-	echo.grant_shared_experience(200)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	var nearest := EnemyScene.instantiate()
 	nearest.stable_spawn_order = 1
 	nearest.position = Vector2(-100.0, 0.0)
@@ -361,8 +358,7 @@ func _test_run_transition_clears_stale_choice() -> void:
 func _test_third_job_choice() -> void:
 	var main := MainScene.instantiate()
 	root.add_child(main)
-	main.progression.grant_experience(200)
-	main.progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
+	main.progression = Builds.awaiting_job()
 	main.open_level_up()
 	_expect(
 		main.choice_modal.active.advancing and main.choice_modal.active.buttons.size() == 3,
@@ -477,11 +473,7 @@ func _test_hud_panels_do_not_overlap() -> void:
 
 
 func _arcanist_progression() -> HeroProgression:
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_VITALITY)
-	progression.apply_job_choice(3, HeroProgression.JOB_ARCANIST)
-	return progression
+	return Builds.at_level(Builds.JOB_LEVEL, HeroProgression.JOB_ARCANIST, [&"vitality"])
 
 
 func _expect(condition: bool, message: String) -> void:

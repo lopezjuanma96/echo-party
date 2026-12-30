@@ -3,6 +3,7 @@ extends SceneTree
 ## extension level through the shared choice modal.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const MainScene := preload("res://src/main/main.tscn")
 
@@ -510,17 +511,7 @@ func _configured_echo(active: Node2D, job_id: StringName, record_level: int) -> 
 
 
 func _build_progression(job_id: StringName, level: int) -> HeroProgression:
-	var progression := HeroProgression.new()
-	progression.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			progression.apply_job_choice(choice_level, job_id)
-		else:
-			progression.apply_attribute_choice(
-				choice_level,
-				HeroProgression.ATTRIBUTE_MIGHT if choice_level % 2 == 0 else HeroProgression.ATTRIBUTE_VITALITY
-			)
-	return progression
+	return Builds.by_parity(level, job_id)
 
 
 func _is_plain(value: Variant) -> bool:

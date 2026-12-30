@@ -3,6 +3,7 @@ extends SceneTree
 ## what ranks change, and that skills survive a save. Echo and sheet behaviour are in
 ## test_skill_sheets.gd and test_echo_skill_spells.gd.
 
+const Builds := preload("res://tests/support/builds.gd")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const HexcallerScene := preload("res://src/enemy/hexcaller.tscn")
 const ShotScene := preload("res://src/enemy/enemy_shot.tscn")
@@ -58,13 +59,7 @@ func _end() -> void:
 
 
 func _build(job: StringName, level: int, skills: Array[StringName] = []) -> HeroProgression:
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			build.apply_job_choice(choice_level, job)
-		else:
-			build.apply_attribute_choice(choice_level, &"might")
+	var build := Builds.at_level(level, job)
 	for skill_id in skills:
 		if not build.learn_skill(skill_id):
 			push_error("test build cannot learn %s" % skill_id)

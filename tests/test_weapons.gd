@@ -5,6 +5,7 @@ extends SceneTree
 ## swing and smoke. Plain scenes, no Main: one hero, a few dummies, stepped by hand.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const BoltScript := preload("res://src/combat/bolt.gd")
 const DT := 1.0 / 60.0
@@ -62,10 +63,7 @@ func _begin(set_id: StringName) -> void:
 	_scene.add_child(_hero)
 	_hero.add_to_group(&"friendly_actors")
 	_hero.equipment.set_weapon_set(set_id)
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(3))
-	build.apply_attribute_choice(2, &"might")
-	build.apply_job_choice(3, EquipmentCatalog.WEAPON_SETS[set_id]["job"])
+	var build := Builds.at_level(Builds.JOB_LEVEL, EquipmentCatalog.WEAPON_SETS[set_id]["job"])
 	_hero.apply_progression(build, true)
 	_hero.spawn_invulnerability = 0.0
 	_hero.invulnerability_time_left = 0.0

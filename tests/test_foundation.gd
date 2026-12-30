@@ -2,6 +2,8 @@ extends SceneTree
 ## Skill points, equipment and zones as plain data: buying, replaying, saving and
 ## migrating them. What a skill or a piece does in a fight is tested elsewhere.
 
+const Builds := preload("res://tests/support/builds.gd")
+
 var _failures := 0
 
 
@@ -22,14 +24,7 @@ func _init() -> void:
 
 
 func _build(job: StringName, level: int) -> HeroProgression:
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			build.apply_job_choice(choice_level, job)
-		else:
-			build.apply_attribute_choice(choice_level, &"might")
-	return build
+	return Builds.at_level(level, job)
 
 
 func _test_catalog_is_consistent() -> void:

@@ -1,6 +1,7 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const HeroProgressionScript := preload("res://src/domain/hero_progression.gd")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const PlayerScript := preload("res://src/player/player.gd")
@@ -67,11 +68,7 @@ func _test_xp_curve() -> void:
 	)
 	var record = HeroProgressionScript.new()
 	record.grant_experience(HeroProgressionScript.xp_to_reach(9))
-	for choice_level in range(2, 10):
-		if choice_level == 3:
-			record.apply_job_choice(choice_level, &"mender")
-		else:
-			record.apply_attribute_choice(choice_level, &"vitality")
+	Builds.choose_all(record, &"mender", [&"vitality"])
 	var replayed = HeroProgressionScript.from_dict(JSON.parse_string(JSON.stringify(record.to_dict())))
 	_expect(replayed != null and replayed.level == 9 and replayed.get_choices() == record.get_choices(), "a level-9 record survives a JSON round trip")
 	_expect(

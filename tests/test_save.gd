@@ -1,6 +1,8 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
+
 var _failures: Array[String] = []
 
 
@@ -276,16 +278,7 @@ func _test_store_migrates_and_keeps_old_file() -> void:
 ## A v1-shaped record: `level` levels at the flat 100 XP each, plus `into_level`.
 ## Built as a dictionary because the current validator would reject it.
 func _v1_record_dict(number: int, level: int, into_level: int) -> Dictionary:
-	var progression := HeroProgression.new()
-	progression.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			progression.apply_job_choice(choice_level, &"vanguard")
-		else:
-			progression.apply_attribute_choice(
-				choice_level,
-				HeroProgression.ATTRIBUTE_MIGHT if choice_level % 2 == 0 else HeroProgression.ATTRIBUTE_VITALITY
-			)
+	var progression := Builds.by_parity(level, &"vanguard")
 	var progression_data := progression.to_dict()
 	progression_data["experience"] = (level - 1) * 100 + into_level
 	progression_data.erase("skills")
@@ -386,15 +379,8 @@ func _valid_dict() -> Dictionary:
 	}
 
 
-func _record(number: int, job_id: StringName = &"vanguard", level: int = 3) -> HeroRecord:
-	var progression := HeroProgression.new()
-	progression.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			progression.apply_job_choice(choice_level, job_id)
-		else:
-			progression.apply_attribute_choice(choice_level, HeroProgression.ATTRIBUTE_MIGHT)
-	return HeroRecord.capture("hero-%d" % number, "Hero %d" % number, progression)
+func _record(number: int, job_id: StringName = &"vanguard", level: int = Builds.JOB_LEVEL) -> HeroRecord:
+	return HeroRecord.capture("hero-%d" % number, "Hero %d" % number, Builds.at_level(level, job_id))
 
 
 func _write_text(path: String, text: String) -> void:

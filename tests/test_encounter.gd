@@ -1,6 +1,7 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const MainScene := preload("res://src/main/main.tscn")
 const MainScript := preload("res://src/main/main.gd")
@@ -1129,16 +1130,13 @@ func _make_hero(arena: Node, hero_position: Vector2) -> HeroActor:
 
 
 func _make_echo(arena: Node, active: Node2D, echo_position: Vector2) -> EchoActor:
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	progression.apply_job_choice(3, HeroProgression.JOB_MENDER)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, HeroProgression.JOB_MENDER)
 	var echo := EchoScene.instantiate() as EchoActor
 	echo.set_physics_process(false)
 	echo.position = echo_position
 	arena.add_child(echo)
 	echo.configure(HeroRecord.capture("court-test", "Court Test", progression), active)
-	echo.grant_shared_experience(200)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	echo.invulnerability_time_left = 0.0
 	return echo
 
@@ -1200,10 +1198,7 @@ func _begin_cast(hexcaller: EnemyActor) -> void:
 
 
 func _level_three_progression() -> HeroProgression:
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	return progression
+	return Builds.awaiting_job()
 
 
 func _expect(condition: bool, message: String) -> void:

@@ -1,6 +1,7 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const MainScene := preload("res://src/main/main.tscn")
 
@@ -159,7 +160,7 @@ func _test_echo_mender_cast_threshold() -> void:
 	echo.set_physics_process(false)
 	root.add_child(echo)
 	echo.configure(HeroRecord.capture("hero-mender", "Hero Mender", _mender_progression()), active)
-	echo.grant_shared_experience(200)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	echo.position = Vector2(50.0, 0.0)
 	active.health = 50.0
 	echo._physics_process(0.0)
@@ -226,10 +227,7 @@ func _friendly_actor(actor_name: String) -> HeroActor:
 
 
 func _mender_progression() -> HeroProgression:
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	progression.apply_job_choice(3, HeroProgression.JOB_MENDER)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, HeroProgression.JOB_MENDER)
 	return progression
 
 

@@ -4,6 +4,7 @@ extends SceneTree
 ## every time, and only at the level the spell opens.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const BruteScene := preload("res://src/enemy/brute.tscn")
@@ -63,10 +64,7 @@ func _begin(job_id: StringName, level: int, echo_at := Vector2.ZERO, hero_at := 
 	_echo = EchoScene.instantiate() as EchoActor
 	_echo.set_physics_process(false)
 	_scene.add_child(_echo)
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	progression.apply_job_choice(3, job_id)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, job_id)
 	_echo.configure(HeroRecord.capture("echo-spells", "Echo", progression), _hero)
 	_echo.grant_shared_experience(HeroProgression.xp_to_reach(level))
 	_echo.position = echo_at

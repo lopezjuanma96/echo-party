@@ -1,6 +1,8 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
+
 var _failures: Array[String] = []
 
 
@@ -214,15 +216,8 @@ func _test_slot_order_and_dictionary_round_trip() -> void:
 	_expect(copy.party_job_ids() == [&"vanguard", &"mender"], "final recorded jobs serialize in slot order")
 
 
-func _record(number: int, job_id: StringName = &"vanguard", level: int = 3) -> HeroRecord:
-	var progression := HeroProgression.new()
-	progression.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			progression.apply_job_choice(choice_level, job_id)
-		else:
-			progression.apply_attribute_choice(choice_level, HeroProgression.ATTRIBUTE_MIGHT)
-	return HeroRecord.capture("hero-%d" % number, "Hero %d" % number, progression)
+func _record(number: int, job_id: StringName = &"vanguard", level: int = Builds.JOB_LEVEL) -> HeroRecord:
+	return HeroRecord.capture("hero-%d" % number, "Hero %d" % number, Builds.at_level(level, job_id))
 
 
 func _at(zone: StringName, index: int = 0) -> Dictionary:

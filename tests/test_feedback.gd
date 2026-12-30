@@ -1,6 +1,7 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const HexcallerScene := preload("res://src/enemy/hexcaller.tscn")
@@ -330,17 +331,14 @@ func _enemy(parent: Node, enemy_position: Vector2) -> EnemyActor:
 
 
 func _echo_with_job(job_id: StringName, active: Node2D, parent: Node) -> EchoActor:
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	progression.apply_job_choice(3, job_id)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, job_id)
 	var echo := EchoScene.instantiate() as EchoActor
 	echo.set_physics_process(false)
 	parent.add_child(echo)
 	if active.get_parent() == null:
 		parent.add_child(active)
 	echo.configure(HeroRecord.capture("feedback-test", "Feedback Test", progression), active)
-	echo.grant_shared_experience(200)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	return echo
 
 

@@ -2,6 +2,7 @@ extends SceneTree
 ## Vanguard armour: the job trait, for heroes and echoes, and what enemies report.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 
 var _failures: Array[String] = []
@@ -101,19 +102,8 @@ func _test_enemy_reports_the_reduced_hit() -> void:
 	hero.free()
 
 
-## Level 2 gets `attributes[0]`, level 3 the job, then the rest in order.
 func _build(level: int, job: StringName, attributes: Array) -> HeroProgression:
-	var progression := HeroProgression.new()
-	progression.grant_experience(HeroProgression.xp_to_reach(level))
-	var next := 0
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			progression.apply_job_choice(choice_level, job)
-		else:
-			var attribute: StringName = attributes[next] if next < attributes.size() else &"might"
-			progression.apply_attribute_choice(choice_level, attribute)
-			next += 1
-	return progression
+	return Builds.at_level(level, job, attributes)
 
 
 func _expect(condition: bool, message: String) -> void:

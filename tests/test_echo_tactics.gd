@@ -4,6 +4,7 @@ extends SceneTree
 ## (`_physics_process(1/60)`) so they are exact and independent of real time.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const BruteScene := preload("res://src/enemy/brute.tscn")
 const HexcallerScene := preload("res://src/enemy/hexcaller.tscn")
@@ -108,10 +109,7 @@ func _fly_dart(tactics: EchoTactics, start_x: float, y: float, echo: Array) -> D
 
 
 func _progression(job_id: StringName) -> HeroProgression:
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_VITALITY)
-	progression.apply_job_choice(3, job_id)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, job_id, [&"vitality"])
 	return progression
 
 
@@ -139,7 +137,7 @@ func _world(job_id: StringName, echo_position: Vector2, hero_position := Vector2
 	world.echo.configure(
 		HeroRecord.capture("hero-t", "Hero T", _progression(job_id)), world.hero
 	)
-	world.echo.grant_shared_experience(200)
+	world.echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	world.echo.position = echo_position
 	world.echo.invulnerability_time_left = 0.0
 	world.echo.set_physics_process(false)

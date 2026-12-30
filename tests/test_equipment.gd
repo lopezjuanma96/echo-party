@@ -4,6 +4,7 @@ extends SceneTree
 ## covers, the words for each piece, and the save that keeps them.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const MainScene := preload("res://src/main/main.tscn")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
@@ -55,14 +56,7 @@ func _wearing(items: Array) -> HeroEquipment:
 
 
 func _build(job: StringName, level: int, attribute := &"might") -> HeroProgression:
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			build.apply_job_choice(choice_level, job)
-		else:
-			build.apply_attribute_choice(choice_level, attribute)
-	return build
+	return Builds.at_level(level, job, [attribute])
 
 
 func _hero(items: Array, job := &"novice", level := 1) -> HeroActor:
