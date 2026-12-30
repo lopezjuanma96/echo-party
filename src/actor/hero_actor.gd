@@ -90,9 +90,6 @@ func _refresh_art(_weapon_id: StringName) -> void:
 func _process(_delta: float) -> void:
 	if sprite != null:
 		sprite.animate(velocity, aim_direction if velocity.is_zero_approx() else velocity.normalized())
-		if not self is EchoActor:
-			var set_id := equipment.get_weapon_set(job_id)
-			sprite.wear(&"knife" if job_id == HeroProgression.JOB_NOVICE else set_id, equipment.get_armour(&"head"))
 
 
 func tick_combat(delta: float) -> void:

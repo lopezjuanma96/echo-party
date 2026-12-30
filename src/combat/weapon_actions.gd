@@ -50,4 +50,4 @@ static func push(enemy: Node2D, from: Vector2, distance: float) -> void:
 	var away := enemy.global_position - from
 	if away.is_zero_approx():
 		return
-	enemy.move_and_collide(away.normalized() * distance)
+	enemy_actor.shove(away.normalized() * distance)

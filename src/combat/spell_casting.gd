@@ -317,7 +317,7 @@ static func _bell_breaker(caster: HeroActor, spell: SpellDefinition) -> void:
 			direction = caster.aim_direction
 		enemy.take_damage(SkillEffects.damage_against(caster, enemy, damage), spell.interrupts)
 		if not enemy.is_defeated and not enemy.is_queued_for_deletion() and spell.knockback > 0.0:
-			enemy.move_and_collide(direction * spell.knockback)
+			enemy.shove(direction * spell.knockback)
 	SpellVisual.spawn(_scene_for(caster), spell.id, caster.global_position, spell.radius, 0.6, caster)
 
 
@@ -369,5 +369,5 @@ static func _bash(caster: HeroActor, spell: SpellDefinition, target: EnemyActor)
 		direction = caster.aim_direction
 	target.take_damage(SkillEffects.damage_against(caster, target, caster.attack_damage * spell.damage_multiplier), spell.interrupts)
 	if not target.is_defeated and not target.is_queued_for_deletion() and spell.knockback > 0.0:
-		target.move_and_collide(direction * spell.knockback)
+		target.shove(direction * spell.knockback)
 	SpellVisual.spawn(_scene_for(caster), spell.id, target.global_position, 36.0, 0.35)

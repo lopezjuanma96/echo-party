@@ -23,6 +23,7 @@ func _run_tests() -> void:
 	await _test_first_fall_tip()
 	await _test_pending_survives_reload()
 	await _test_armoury_changes()
+	await _test_mouse_dresses_who_is_shown()
 	await _test_focus_marks()
 	await _test_prompts_follow_the_device()
 	await _test_dummy_and_lent_job()
@@ -447,6 +448,59 @@ func _test_armoury_changes() -> void:
 	_expect(not armoury.visible and not main.get_tree().paused, "the cancel button leaves the Armoury")
 	main.free()
 
+func _click(control: Control) -> void:
+	var at := control.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		root.push_input(event)
+		await process_frame
+	await process_frame
+
+
+## Real clicks, because a tab and a card rebuild the screen from inside their own signal.
+func _test_mouse_dresses_who_is_shown() -> void:
+	# The headless window is 64 px wide; clicks need one the size of the picture.
+	var window := root.size
+	root.size = Vector2i(1280, 720)
+	var people := _armoury_people()
+	while people.size() < 3:
+		var other := people[people.size() - 1].duplicate()
+		other["equipment"] = HeroEquipment.new()
+		people.append(other)
+	var armoury := ArmouryScreen.new()
+	root.add_child(armoury)
+	armoury.present(people, _owned_set(), 0)
+	var asked: Array = []
+	armoury.wear_requested.connect(func(who: int, slot: StringName, item_id: StringName) -> void:
+		asked.append([who, slot, item_id])
+		armoury.refresh(people, _owned_set()))
+	await process_frame
+	await process_frame
+	for index: int in [1, 2, 0, 2, 1]:
+		await _click(armoury._tabs[index])
+		var shown: Array[Dictionary] = armoury.columns_for(index)
+		var cards := 0
+		for column in shown:
+			cards += (column["items"] as Array).size()
+		_expect(armoury.person == index and armoury._tab_row.get_child_count() == people.size()
+			and armoury._tabs.size() == people.size(), "clicking tab %d keeps every tab" % index)
+		_expect(armoury._cards.size() == cards and armoury._body.get_child_count() == shown.size(), "and shows person %d" % index)
+		_expect((armoury._tabs[index].get_theme_stylebox(&"normal") as StyleBoxFlat).border_color == ArmouryScreen.GOLD, "and marks tab %d" % index)
+		for card: ArmouryScreen.Card in armoury._cards:
+			if not card.locked and not card.worn:
+				asked.clear()
+				var wanted := [index, card.slot, card.item_id]
+				await _click(card)
+				_expect(asked == [wanted], "a click on a piece asks once, for person %d: %s" % [index, asked])
+				break
+	armoury.free()
+	root.size = window
+
+
 func _armoury_people() -> Array[Dictionary]:
 	var hero := HeroEquipment.new()
 	var echo := HeroEquipment.new()
@@ -631,6 +685,23 @@ func _test_dummy_and_lent_job() -> void:
 	_expect(is_instance_valid(dummy) and not dummy.is_defeated and main.progression.experience == xp_before, "the dummy never falls and gives no XP")
 	dummy.take_damage(1.0e9)
 	_expect(is_instance_valid(dummy) and not dummy.is_defeated and main.field_drops._mcp_state() == main.field_drops._mcp_state(), "even a huge hit leaves it standing")
+	var post: Vector2 = dummy.global_position
+	for pushed: Array in [[&"vanguard", 12, [&"shield_bash", &"bell_breaker"]], [&"arcanist", 12, []]]:
+		hub.lend_job(pushed[0], pushed[1])
+		main.player.global_position = post + Vector2(-50.0, 0.0)
+		main.player.set_aim_direction(Vector2.RIGHT)
+		for spell_id: StringName in pushed[2]:
+			var hits: int = dummy.hit_count
+			var spell_pushed: SpellDefinition = SpellCatalog.get_spell(spell_id)
+			if spell_id == &"shield_bash":
+				SpellCasting._bash(main.player, spell_pushed, dummy)
+			else:
+				SpellCasting._bell_breaker(main.player, spell_pushed)
+			_expect(spell_pushed.knockback > 0.0 and dummy.hit_count == hits + 1 and dummy.global_position == post, "%s hits the dummy and leaves it in place" % spell_id)
+	WeaponActions.push(dummy, post + Vector2(-40.0, 0.0), 120.0)
+	_expect(dummy.global_position == post, "a weapon's push leaves the dummy in place")
+	_expect(dummy.sprite._rocking != null and dummy.sprite._rocking.is_running(), "but it rocks, so the push shows")
+	hub.lend_job(&"vanguard", 6)
 	dummy.reset_counter()
 	_expect(dummy.hit_count == 0 and dummy.get_dps() == 0.0, "the counter resets")
 	hub.end_lend()

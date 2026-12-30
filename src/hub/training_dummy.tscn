@@ -15,6 +15,7 @@ move_speed = 0.0
 contact_damage = 0.0
 max_health = 1000000.0
 experience_reward = 0
+immovable = true
 
 [node name="Body" type="Polygon2D" parent="."]
 polygon = PackedVector2Array(-8, -34, 8, -34, 10, 30, -10, 30)

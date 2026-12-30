@@ -347,10 +347,12 @@ func columns_for(index: int) -> Array[Dictionary]:
 
 
 func _rebuild() -> void:
-	for child in _tab_row.get_children():
-		child.free()
-	for child in _body.get_children():
-		child.free()
+	# A tab, a card or "Take off" gets here from its own `pressed`, and Godot refuses to
+	# free a button that is still emitting: take it out now, free it when the frame ends.
+	for row: Control in [_tab_row, _body]:
+		for child in row.get_children():
+			row.remove_child(child)
+			child.queue_free()
 	_tabs.clear()
 	_cards.clear()
 	_removers.clear()

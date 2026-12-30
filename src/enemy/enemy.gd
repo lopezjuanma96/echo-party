@@ -32,6 +32,8 @@ const HOLD_DAMAGE := 30.0
 ## How strongly a wanderer leans toward the nearest friendly when it picks a
 ## direction: 0 is the old random walk, 1 a straight chase.
 @export var drift_weight := 0.0
+## True for something fixed to the ground: a push rocks it and never moves it.
+@export var immovable := false
 
 @onready var contact_area: Area2D = $ContactArea
 @onready var body: Polygon2D = $Body
@@ -248,6 +250,14 @@ func _deal_damage(target: Node, amount: float) -> void:
 	target.take_damage(amount * SmokeCloud.damage_scale_at(global_position), global_position)
 	var applied := health_before - float(target.get("health"))
 	dealt_damage.emit(enemy_id, target, applied)
+
+
+## Every push from a spell or a weapon comes through here, so one rule says who moves.
+func shove(motion: Vector2) -> void:
+	if immovable:
+		sprite.rock(motion)
+	else:
+		move_and_collide(motion)
 
 
 ## `hit_direction` is the way the attack travels (attacker toward this enemy) for a

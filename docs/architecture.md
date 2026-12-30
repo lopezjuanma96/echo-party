@@ -274,9 +274,10 @@ The hub saves nothing of its own beyond equipment.
 
 ### Presentation
 
-`CombatFeedback` (shake), `EnemyHealthBar`, `AimCursor`, `FirstHints`, `CourtProps`,
-`ZoneArt` and `WornArt` only read state. `CombatSprite.hold()` freezes a sprite for a
-hit, never the simulation.
+`CombatFeedback` (shake), `EnemyHealthBar`, `AimCursor`, `FirstHints`, `CourtProps`
+and `ZoneArt` only read state. `CombatSprite.hold()` freezes a sprite for a hit, never
+the simulation. Every push goes through `EnemyActor.shove()`; an `immovable` enemy rocks
+on its feet instead of moving.
 
 Godot scenes for actors, animation, effects, camera, UI, and audio. Scenes read
 simulation state and submit player intent; they should not own permanent hero

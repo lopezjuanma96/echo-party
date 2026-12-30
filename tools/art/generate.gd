@@ -10,9 +10,6 @@ const SpellIcons := preload("res://tools/art/spell_icons.gd")
 
 
 func _initialize() -> void:
-	if preload("res://tools/art/worn.gd").draw() != OK:
-		quit(1)
-		return
 	if preload("res://tools/art/court_props.gd").draw() != OK:
 		quit(1)
 		return

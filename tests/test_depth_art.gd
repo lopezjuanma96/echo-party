@@ -2,7 +2,6 @@ extends SceneTree
 
 const ZoneArt := preload("res://src/main/zone_art.gd")
 const Props := preload("res://src/main/court_props.gd")
-const Worn := preload("res://src/actor/worn_art.gd")
 const Elite := preload("res://src/actor/elite_art.gd")
 const Gallery := preload("res://tests/scenarios/depth_gallery.tscn")
 var _errors: Array[String] = []
@@ -15,8 +14,6 @@ func _init() -> void:
 func _run() -> void:
 	for id in EquipmentCatalog.all_ids():
 		_check(id in CourtIcon.EMBLEMS, "Missing equipment icon %s" % id)
-	for id in EquipmentCatalog.WEAPON_SETS:
-		_check(id in Worn.SETS, "Missing hand art %s" % id)
 	for id in [&"challenge", &"bell_breaker", &"ember_wall", &"chain_spark", &"blessing", &"still_air"]:
 		_check(id in CourtIcon.SPELLS and id in CourtIcon.EMBLEMS, "Missing spell %s" % id)
 	_strip("training_dummy", 32, 10)
@@ -24,7 +21,6 @@ func _run() -> void:
 	_strip("depth_icons", 16, CourtIcon.EMBLEMS.size(), true)
 	_strip("elite_marks", 16, Elite.IDS.size() + 1, true)
 	_strip("court_props", 64, Props.IDS.size(), true)
-	_strip("worn", 32, Worn.SETS.size() + Worn.HATS.size(), true)
 	for id in ["storm_bolt", "orb"]:
 		_strip(id, 12, 2, true)
 	for id in ["shieldbearer", "bellringer", "cinderling", "chanter", "burrower", "twin_wisp"]:
@@ -42,13 +38,18 @@ func _run() -> void:
 		var expected: int = [0, 1, 2, 1, 0, 3, 4, 3][i]
 		_check(sprite.frame == expected * 11 + 7, "Wrong shield facing %d" % i)
 	sprite.show_art("vanguard")
-	sprite.wear(&"greatsword", &"iron_helm")
 	sprite.strike(&"greatsword_whirl", Vector2.LEFT)
 	sprite.animate(Vector2.ZERO, Vector2.RIGHT)
-	sprite.wear(&"greatsword", &"iron_helm")
-	_check(sprite.flip_h and sprite.frame == 2 and sprite._gear.visible, "Lost weapon on contact")
-	sprite.roll(Vector2.RIGHT, 0.5)
-	_check(not sprite._gear.visible, "Weapon floated through dodge")
+	_check(sprite.flip_h and sprite.frame == 8, "A strike turned around or lost its pose")
+	_check(sprite.get_child_count() == 0, "Equipment is drawn on the hero")
+	# Every weapon must strike with a pose that its job's sheet has.
+	for set_id: StringName in EquipmentCatalog.WEAPON_SETS:
+		var item := EquipmentCatalog.get_item(set_id)
+		sprite.show_art(String(item["job"]))
+		for weapon: StringName in item["weapons"]:
+			sprite.strike(weapon, Vector2.RIGHT)
+			_check(sprite._contact_frame + 1 < sprite.hframes - CombatSprite.CHIP_FRAMES - CombatSprite.ROLL_FRAMES,
+				"%s has no strike pose for %s" % [item["job"], weapon])
 	sprite.free()
 	body.free()
 	var gallery := Gallery.instantiate()

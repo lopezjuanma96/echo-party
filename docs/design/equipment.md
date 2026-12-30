@@ -5,6 +5,7 @@ Part of [Game Design](../game-design.md). Numbers are provisional.
 A hero wears a head, a body and a feet piece and one weapon set per job. Armour is
 unlocked for good and chosen in the [hub](hub.md); charms and consumables still last one
 run. An echo wears what its record wore, and the player can change it in the hub.
+Equipment is shown in the menus and never drawn on the hero; a hero looks like its class.
 
 ## Armour stats in play
 

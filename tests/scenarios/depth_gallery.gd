@@ -4,7 +4,6 @@ extends Node2D
 const ZoneArt := preload("res://src/main/zone_art.gd")
 const Props := preload("res://src/main/court_props.gd")
 const Elite := preload("res://src/actor/elite_art.gd")
-const Worn := preload("res://src/actor/worn_art.gd")
 const Effects := preload("res://src/combat/court_effects.gd")
 const Arena := preload("res://src/main/arena.gd")
 const ENEMIES := ["shieldbearer", "cinderling", "bellringer", "chanter", "burrower", "twin_wisp"]
@@ -79,7 +78,6 @@ func _actors() -> void:
 			for x in [1112, 1212]:
 				draw_texture_rect_region(tex, Rect2(x, y - 32, 64, 64), Rect2(0, 0, 32, 32))
 	_label(Vector2(24, 448), "Guard")
-	_label(Vector2(24, 522), "Equipment")
 	for i in CourtIcon.EMBLEMS.size():
 		var point := Vector2(38 + 46 * (i % 26), 600 + 68 * (i / 26))
 		CourtIcon.draw_spell(self, CourtIcon.EMBLEMS[i], point, 2)
@@ -93,15 +91,6 @@ func _gear() -> void:
 		var sprite := CombatSprite.attach(body, "shieldbearer")
 		sprite.position = Vector2(168 + i * 62, 442)
 		sprite.animate(Vector2.ZERO, Vector2.from_angle(i * PI / 4), 0)
-		sprite.set_process(false)
-	for i in Worn.SETS.size():
-		var set_id: StringName = Worn.SETS[i]
-		var job := String(EquipmentCatalog.get_item(set_id).get("job", &"novice"))
-		var body := Polygon2D.new()
-		add_child(body)
-		var sprite := CombatSprite.attach(body, job)
-		sprite.position = Vector2(170 + i * 108, 516)
-		sprite.wear(set_id, Worn.HATS[i % 3])
 		sprite.set_process(false)
 
 

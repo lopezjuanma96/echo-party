@@ -9,9 +9,9 @@ const HOLD_TIME := 0.08
 const FLASH := Color(3.0, 2.4, 2.0)
 const CHIP_FRAMES := 4
 const ROLL_FRAMES := 4
+const ROCK_ANGLE := 0.35
+const ROCK_TIME := 0.7
 
-const WornArt := preload("res://src/actor/worn_art.gd")
-var _gear: WornArt
 var _action_left := 0.0
 var _contact_frame := 6
 var _body: Polygon2D
@@ -20,6 +20,7 @@ var _age := 0.0
 var _moving := false
 var _flash_left := 0.0
 var _hold_left := 0.0
+var _rocking: Tween
 ## True holds the current frame: no idle or walk cycle and no action timer.
 var frozen := false
 
@@ -57,12 +58,11 @@ func show_art(art_id: String) -> void:
 ## during follow-through must not turn an already resolved attack around.
 func strike(weapon: StringName, direction: Vector2) -> void:
 	match weapon:
-		&"lance", &"staff", &"sling": _contact_frame = 8
-		&"mend": _contact_frame = 10
-		&"shield", &"greatsword_slash", &"greatsword_whirl", &"storm_bolt", &"storm_burst", \
-		&"orb", &"ward", &"bell_swing", &"bell_toll", &"censer_swing", &"censer_smoke":
-			# Plant the forward foot and recover with the equipped weapon still in hand.
-			_contact_frame = 2
+		# Each class has two strikes of its own; every weapon set borrows them.
+		&"lance", &"staff", &"sling", &"greatsword_whirl", &"storm_burst", &"ward": _contact_frame = 8
+		&"mend", &"bell_toll", &"censer_smoke": _contact_frame = 10
+		# The shield is part of the body: step into it.
+		&"shield": _contact_frame = 2
 		_: _contact_frame = 6
 	if absf(direction.x) > 0.05:
 		flip_h = direction.x < 0.0
@@ -81,8 +81,6 @@ func roll(direction: Vector2, progress: float) -> void:
 	_action_left = 0.0
 	flip_h = direction.x < 0.0
 	frame = hframes - CHIP_FRAMES - ROLL_FRAMES + mini(int(progress * ROLL_FRAMES), ROLL_FRAMES - 1)
-	if _gear:
-		_gear.hide()
 
 
 ## Only the chips outlive their actor. A player's death can immediately move
@@ -121,6 +119,21 @@ func shatter(player := false) -> void:
 		tween.tween_property(chips, "frame", hframes - CHIP_FRAMES + step, 0.0)
 	tween.tween_property(chips, "modulate:a", 0.0, 0.05)
 	tween.tween_callback(owner_node.queue_free)
+
+
+## Leans away from a push and swings back, turning about the feet.
+func rock(motion: Vector2) -> void:
+	if _rocking != null:
+		_rocking.kill()
+	var lean := ROCK_ANGLE * (-1.0 if motion.x < 0.0 else 1.0)
+	_rocking = create_tween()
+	_rocking.tween_method(_lean, lean, 0.0, ROCK_TIME).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func _lean(angle: float) -> void:
+	var foot := Vector2(0.0, texture.get_height() * scale.y / 2.0) if texture != null else Vector2.ZERO
+	rotation = angle
+	position = foot - foot.rotated(angle)
 
 
 func hold() -> void:
@@ -176,10 +189,3 @@ func _face_shield(facing: Vector2) -> void:
 	var step := roundi(Vector2(absf(facing.x), facing.y).angle() / (PI / 4))
 	var band := -step + 2 if step < 0 else step
 	frame += 11 * band
-
-
-func wear(set_id: StringName, head: StringName) -> void:
-	if not _gear:
-		_gear = WornArt.new()
-		add_child(_gear)
-	_gear.update_gear(self, set_id, head, _action_left > 0.0 and _contact_frame == 2 and frame == 2)

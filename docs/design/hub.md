@@ -59,6 +59,7 @@ this coverage.
 - Damage per second is the damage of the last 5 seconds divided by the time
   since the first of those hits, with a floor of 1 second.
 - Press `interact` beside it to reset the counter.
+- It is fixed to the ground: a push rocks it and never moves it.
 - It leaves no trace: no XP, drops, kills or save changes.
 
 ## Lending pedestal
