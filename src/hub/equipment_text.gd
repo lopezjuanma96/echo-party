@@ -75,8 +75,20 @@ static func weapon_set_lines(set_id: StringName) -> Array[String]:
 	var buttons := attack_buttons()
 	for index in weapons.size():
 		lines.append("%s: %s" % [buttons[mini(index, 1)], weapon_name(StringName(weapons[index]))])
+	lines.append("Uses %s" % ", ".join(attributes(set_id).map(AttributeInfo.get_display_name)))
 	lines.append("Covers %s" % ("nothing" if provides(set_id).is_empty() else ", ".join(provides(set_id).map(need_name))))
 	return lines
+
+
+## The attributes that raise a set's damage or healing, in button order.
+static func attributes(set_id: StringName) -> Array[StringName]:
+	var found: Array[StringName] = []
+	for weapon_id: StringName in EquipmentCatalog.WEAPON_SETS.get(set_id, {}).get("weapons", []):
+		var weapon := WeaponCatalog.get_weapon(weapon_id)
+		for scaling: StringName in [weapon.scaling, weapon.heal_scaling]:
+			if not scaling.is_empty() and not found.has(scaling):
+				found.append(scaling)
+	return found
 
 
 static func provides(set_id: StringName) -> Array:
