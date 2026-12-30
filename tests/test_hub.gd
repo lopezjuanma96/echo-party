@@ -647,6 +647,7 @@ func _test_prompts_follow_the_device() -> void:
 	pedestal.present(false)
 	await process_frame
 	_expect(pedestal._close.text == "Back (B)", "the pedestal says Back (B) with a pad: %s" % pedestal._close.text)
+	_expect(pedestal._level_buttons.has(pedestal.level), "the level picked at the start is one it offers: %d" % pedestal.level)
 	(pedestal._job_buttons[&"arcanist"] as Button).grab_focus()
 	pedestal._pick_job(&"arcanist")
 	(pedestal._level_buttons[9] as Button).grab_focus()
