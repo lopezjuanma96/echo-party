@@ -22,6 +22,9 @@ enum AttackKind { MELEE, PROJECTILE, BLOCK, WHIRL, WARD, TOLL, CLOUD }
 @export var projectile_speed := 560.0
 @export var projectile_color := Color("78e6a3")
 @export var damage_multiplier := 1.0
+## The attribute whose power the damage multiplies (a `HeroStats` name), empty for a
+## weapon that deals none.
+@export var scaling: StringName
 @export var interrupts := false
 @export var splash_radius := 0.0
 @export var splash_fraction := 0.6
@@ -41,6 +44,8 @@ enum AttackKind { MELEE, PROJECTILE, BLOCK, WHIRL, WARD, TOLL, CLOUD }
 @export var ward_duration := 0.0
 ## TOLL: health given to each friend inside the ring.
 @export var heal_amount := 0.0
+## The attribute that raises `heal_amount`, or empty.
+@export var heal_scaling: StringName
 ## CLOUD: size and length of the smoke, and the share of damage enemies inside lose.
 @export var cloud_radius := 0.0
 @export var cloud_duration := 0.0

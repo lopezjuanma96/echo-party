@@ -112,7 +112,9 @@ func _test_health_bonus() -> void:
 	_expect(is_equal_approx(strong.max_health, 135.0) and is_equal_approx(strong.health, 115.0), "putting it on again adds 15 to both: %f/%f" % [strong.health, strong.max_health])
 	var tiny := _hero([&"bell_crown"])
 	tiny.equipment = _wearing([&"bell_crown", &"swift_boots", &"traveler_coat"])
-	tiny.apply_progression_stats(1.0, 25.0)
+	var one_health := HeroStats.new()
+	one_health.max_health = 1.0
+	tiny.apply_stats(one_health)
 	_expect(tiny.max_health >= 1.0, "the maximum never falls below 1")
 	tiny.free()
 	strong.free()
@@ -129,17 +131,17 @@ func _test_undo_with_bonus() -> void:
 	build.undo_last_choice()
 	build.grant_experience(0)
 	var vit := _build(&"novice", 2, &"vitality")
-	hero.apply_progression_stats(vit.get_max_health(), vit.get_attack_damage())
+	hero.apply_stats(vit.get_stats())
 	_expect(is_equal_approx(hero.max_health, 135.0) and is_equal_approx(hero.health, 135.0), "Vitality adds 20 to both: %f/%f" % [hero.health, hero.max_health])
 	hero.health = 60.0
 	hero.revert_progression_stats(_build(&"novice", 1))
 	_expect(is_equal_approx(hero.max_health, 115.0) and is_equal_approx(hero.health, 40.0), "undoing it takes the same 20 off a wounded hero, bonus kept: %f/%f" % [hero.health, hero.max_health])
 	hero.health = 115.0
-	hero.apply_progression_stats(vit.get_max_health(), vit.get_attack_damage())
+	hero.apply_stats(vit.get_stats())
 	hero.revert_progression_stats(_build(&"novice", 1))
 	_expect(is_equal_approx(hero.max_health, 115.0) and is_equal_approx(hero.health, 115.0), "pick and undo at full health heals nothing")
 	hero.health = 1.0
-	hero.apply_progression_stats(vit.get_max_health(), vit.get_attack_damage())
+	hero.apply_stats(vit.get_stats())
 	hero.revert_progression_stats(_build(&"novice", 1))
 	_expect(hero.health >= 1.0, "and never kills")
 	hero.free()

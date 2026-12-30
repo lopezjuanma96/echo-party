@@ -1448,7 +1448,7 @@ func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) ->
 	player.suppress_combat_input_until_released()
 	if subject["kind"] == &"hero":
 		_remember_undo(-1, {})
-		player.apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
+		player.apply_stats(progression.get_stats())
 	_update_progression_hud()
 	_update_run_hud()
 	_update_ability_hud()

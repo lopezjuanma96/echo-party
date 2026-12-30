@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = &"censer_swing"
 display_name = "Censer"
+scaling = &"might"
 cooldown = 0.3
 attack_range = 54.0
 arc_degrees = 80.0

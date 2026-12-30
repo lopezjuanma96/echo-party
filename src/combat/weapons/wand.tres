@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = &"wand"
 display_name = "Wand"
 attack_kind = 1
+scaling = &"intellect"
 cooldown = 0.38
 attack_range = 430.0
 projectile_speed = 680.0

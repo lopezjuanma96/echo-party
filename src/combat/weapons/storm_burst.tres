@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = &"storm_burst"
 display_name = "Storm Burst"
+scaling = &"intellect"
 cooldown = 3.0
 attack_range = 108.0
 arc_degrees = 100.0

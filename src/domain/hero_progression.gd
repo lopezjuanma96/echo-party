@@ -2,8 +2,8 @@ class_name HeroProgression
 extends RefCounted
 
 
-const ATTRIBUTE_MIGHT := &"might"
-const ATTRIBUTE_VITALITY := &"vitality"
+const ATTRIBUTE_MIGHT := HeroStats.MIGHT
+const ATTRIBUTE_VITALITY := HeroStats.VITALITY
 const ATTRIBUTE_IDS: Array[StringName] = [ATTRIBUTE_MIGHT, ATTRIBUTE_VITALITY]
 const JOB_NOVICE := &"novice"
 const JOB_VANGUARD := &"vanguard"
@@ -11,10 +11,10 @@ const JOB_ARCANIST := &"arcanist"
 const JOB_MENDER := &"mender"
 const ADVANCEMENT_LEVEL := 3
 const JOB_IDS: Array[StringName] = [JOB_VANGUARD, JOB_ARCANIST, JOB_MENDER]
-const BASE_MAX_HEALTH := 100
-const BASE_ATTACK_DAMAGE := 25
-const MIGHT_ATTACK_BONUS := 5
-const VITALITY_HEALTH_BONUS := 20
+const BASE_MAX_HEALTH := HeroStats.BASE_MAX_HEALTH
+const BASE_ATTACK_DAMAGE := HeroStats.BASE_ATTACK_DAMAGE
+const MIGHT_ATTACK_BONUS := HeroStats.MIGHT_ATTACK_BONUS
+const VITALITY_HEALTH_BONUS := HeroStats.VITALITY_HEALTH_BONUS
 ## Levels 1 to FLAT_LEVELS cost FLAT_LEVEL_COST each, so the rooms' XP totals and
 ## the level-5 Trial gate do not move. After that, the cost of going from level
 ## L to L + 1 is FLAT_LEVEL_COST + CURVE_STEP * (L - FLAT_LEVELS) squared.
@@ -201,12 +201,19 @@ func get_job_id() -> StringName:
 	return JOB_NOVICE
 
 
+## What this build is worth in a fight.
+func get_stats() -> HeroStats:
+	return HeroStats.from_points(
+		get_attribute_points(ATTRIBUTE_MIGHT), get_attribute_points(ATTRIBUTE_VITALITY)
+	)
+
+
 func get_attack_damage() -> int:
-	return BASE_ATTACK_DAMAGE + get_attribute_points(ATTRIBUTE_MIGHT) * MIGHT_ATTACK_BONUS
+	return roundi(get_stats().might_power)
 
 
 func get_max_health() -> int:
-	return BASE_MAX_HEALTH + get_attribute_points(ATTRIBUTE_VITALITY) * VITALITY_HEALTH_BONUS
+	return roundi(get_stats().max_health)
 
 
 func get_choices() -> Array[Dictionary]:

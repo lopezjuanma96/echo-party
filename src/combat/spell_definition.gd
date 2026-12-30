@@ -45,8 +45,13 @@ const EFFECT_STILL_AIR := &"still_air"
 @export var self_amount_fraction := 1.0
 ## How long a lasting spell stays: Sanctuary's circle, Guard's cover, a freeze.
 @export var duration := 0.0
-## Damage as a multiple of the caster's attack damage.
+## Damage as a multiple of the caster's power in `scaling`.
 @export var damage_multiplier := 0.0
+## The attribute the spell scales with (a `HeroStats` name): its power for a spell that
+## deals damage, and otherwise its effect factor on `factor_property`.
+@export var scaling: StringName
+## `amount` or `duration`, whichever the attribute raises; empty for a damage spell.
+@export var factor_property: StringName
 ## Share of damage a protected friendly ignores.
 @export var reduction := 0.0
 @export var knockback := 0.0

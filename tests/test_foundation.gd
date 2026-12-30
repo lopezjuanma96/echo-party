@@ -9,6 +9,7 @@ var _failures := 0
 
 func _init() -> void:
 	_test_catalog_is_consistent()
+	_test_everything_names_its_attribute()
 	_test_points_arrive_with_choices()
 	_test_learning_rules()
 	_test_undo_order()
@@ -45,6 +46,25 @@ func _test_catalog_is_consistent() -> void:
 		slots.sort()
 		_expect(slots == [0, 1, 2, 3], "%s fills the four spell slots" % job)
 		_expect(EquipmentCatalog.default_weapon_set(job) != &"", "%s has a starter weapon set" % job)
+
+
+## A weapon or spell that forgot its attribute would deal nothing or never grow.
+func _test_everything_names_its_attribute() -> void:
+	var seen: Array[StringName] = []
+	for set_id: StringName in EquipmentCatalog.WEAPON_SETS:
+		seen.append_array(EquipmentCatalog.WEAPON_SETS[set_id]["weapons"])
+	seen.append(&"knife")
+	for id in seen:
+		var weapon := WeaponCatalog.get_weapon(id)
+		var deals := weapon.is_attack() or weapon.attack_kind in [WeaponDefinition.AttackKind.BLOCK, WeaponDefinition.AttackKind.TOLL]
+		_expect(deals == (weapon.scaling != HeroStats.NONE), "%s scales exactly when it deals damage" % id)
+		_expect((weapon.heal_amount > 0.0) == (weapon.heal_scaling != HeroStats.NONE), "%s scales its healing exactly when it heals" % id)
+	for skill_id: StringName in SkillCatalog.SKILLS:
+		if not SkillCatalog.is_spell(skill_id):
+			continue
+		var spell := SpellCatalog.get_spell(skill_id)
+		_expect(spell.scaling != HeroStats.NONE, "%s names an attribute" % skill_id)
+		_expect((spell.damage_multiplier > 0.0) == spell.factor_property.is_empty(), "%s raises its damage or one other number" % skill_id)
 
 
 func _test_points_arrive_with_choices() -> void:

@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = &"sword"
 display_name = "Sword"
+scaling = &"might"
 cooldown = 0.42
 attack_range = 82.0
 arc_degrees = 70.0

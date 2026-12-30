@@ -13,4 +13,6 @@ radius = 110.0
 icon = &"still_air"
 color = Color(0.6, 0.85, 1, 1)
 effect = &"still_air"
+scaling = &"intellect"
+factor_property = &"duration"
 duration = 4.0

@@ -12,6 +12,7 @@ cast_range = 380.0
 icon = &"chain_spark"
 color = Color(0.72, 0.88, 1, 1)
 effect = &"chain_spark"
+scaling = &"intellect"
 damage_multiplier = 1.1
 jumps = 3
 jump_range = 170.0

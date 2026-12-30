@@ -12,5 +12,7 @@ cast_range = 240.0
 icon = &"mend"
 color = Color(0.36, 0.85, 0.54, 1)
 effect = &"heal"
+scaling = &"intellect"
+factor_property = &"amount"
 amount = 60.0
 self_amount_fraction = 0.5

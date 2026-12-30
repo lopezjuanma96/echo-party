@@ -12,6 +12,7 @@ cast_range = 90.0
 icon = &"shield_bash"
 color = Color(0.2, 0.4, 0.84, 1)
 effect = &"bash"
+scaling = &"might"
 damage_multiplier = 1.5
 knockback = 90.0
 interrupts = true

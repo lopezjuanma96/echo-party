@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = &"knife"
 display_name = "Knife"
+scaling = &"higher"
 cooldown = 0.26
 attack_range = 58.0
 arc_degrees = 50.0

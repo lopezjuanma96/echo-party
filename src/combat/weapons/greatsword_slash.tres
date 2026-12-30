@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = &"greatsword_slash"
 display_name = "Greatsword"
+scaling = &"might"
 cooldown = 0.95
 attack_range = 100.0
 arc_degrees = 90.0

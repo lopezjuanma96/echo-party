@@ -190,7 +190,7 @@ func _test_vitality_preserves_missing_health() -> void:
 	var player = PlayerScript.new()
 	player.health = 50.0
 	player.max_health = 100.0
-	player.apply_progression_stats(120.0, 25.0)
+	player.apply_stats(HeroStats.from_points(0, 1))
 	_expect(player.health == 70.0, "Vitality adds health without fully healing")
 	_expect(player.max_health == 120.0, "Vitality raises maximum health")
 	player.free()

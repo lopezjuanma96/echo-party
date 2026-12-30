@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = &"lance"
 display_name = "Lance"
+scaling = &"might"
 cooldown = 0.58
 attack_range = 132.0
 arc_degrees = 16.0

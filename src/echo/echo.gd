@@ -263,7 +263,7 @@ func _apply_progression_without_loadout_reset(rebuild_loadout: bool) -> void:
 	if rebuild_loadout:
 		apply_progression(progression)
 	else:
-		apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
+		apply_stats(progression.get_stats())
 
 
 ## The record this echo would leave behind: its source record plus the levels it

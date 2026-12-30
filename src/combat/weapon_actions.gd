@@ -22,7 +22,7 @@ static func perform(actor: HeroActor, weapon: WeaponDefinition) -> void:
 ## Rings the bell: every enemy in reach takes a little damage, every friend in reach
 ## (the ringer too) a little healing.
 static func toll(actor: HeroActor, weapon: WeaponDefinition) -> void:
-	var damage := actor.attack_damage * weapon.damage_multiplier
+	var damage := actor.get_power(weapon.scaling) * weapon.damage_multiplier
 	for node in actor.get_tree().get_nodes_in_group(&"enemies"):
 		var enemy := node as EnemyActor
 		if enemy != null and not enemy.is_defeated and actor.global_position.distance_to(enemy.global_position) <= weapon.attack_range:
