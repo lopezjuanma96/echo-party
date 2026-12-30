@@ -72,7 +72,8 @@ func _weapon_rows(actor: HeroActor) -> void:
 	var next := actor.get_weapon_definition(EquipmentCatalog.WEAPON_SETS[_preview]["weapons"][0])
 	_heading = "%s   ·   First weapon" % _heading
 	_row("Hit power", old.damage_multiplier * 100.0, next.damage_multiplier * 100.0, "%")
-	_row("Reach", old.attack_range, next.attack_range, " px")
+	# Steps, like every distance on the character sheets.
+	_row("Reach", float(SkillText.step_number(old.attack_range)), float(SkillText.step_number(next.attack_range)), " steps")
 	_row("Cooldown", actor.get_attack_cooldown(old), actor.get_attack_cooldown(next), " s", false)
 
 
