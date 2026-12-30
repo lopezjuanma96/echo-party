@@ -26,7 +26,12 @@ static func attach(body: EnemyActor) -> EnemyHealthBar:
 	return bar
 
 
+func _ready() -> void:
+	scale = Vector2.ONE * CameraDistance.readable(self)
+
+
 func _process(_delta: float) -> void:
+	scale = Vector2.ONE * CameraDistance.readable(self)
 	var fraction := clampf(enemy.health / enemy.max_health, 0.0, 1.0)
 	visible = fraction < 1.0 and enemy.sprite.is_visible_in_tree() and not enemy.is_untargetable()
 	if fraction != _shown:

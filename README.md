@@ -204,9 +204,13 @@ The game shows the prompts of whichever device you used last.
   A ★ marks a missing Trial need that hero could fill. If a hero would be lost, check
   the preview, then pick the destination again or press `Enter` (Start) to confirm. `X`
   offers to discard the waiting hero for one Echo Anchor. `Esc` (B) cancels or closes.
-- **Options** on the title and pause menus sets HUD size and detail, screen shake,
-  casting and rumble. Move up or down, then left or right to change a value, or
-  click it. Changes save immediately. `Esc` or B returns to the previous menu.
+- **Options** on the title and pause menus sets HUD size and detail, the camera,
+  screen shake, casting and rumble. Move up or down, then left or right to change a
+  value, or click it. Changes save immediately. `Esc` or B returns to the previous menu.
+- **Camera.** **Far**, the default, shows more of the room during a run; **Near** keeps
+  the closer view. The exact distance follows the window size so that pixels stay even:
+  at 1920×1080 Far is two thirds of Near, and at 1280×720 the two are the same. The hub
+  is always shown whole.
 
 Full rules: [casting and controller](docs/design/controls.md),
 [skills](docs/design/skills.md), [hub](docs/design/hub.md),

@@ -49,7 +49,8 @@ func place(notice_top: float, hero: Vector2, callout: Rect2, layout: HudLayout =
 	var viewport := get_viewport_rect().size
 	if not layout:
 		layout = HudLayout.new(get_viewport_rect())
-	layout.actors.append(Rect2(hero - Vector2.ONE * 44, Vector2.ONE * 88))
+	var around := 44.0 * CameraDistance.zoom_of(self)
+	layout.actors.append(Rect2(hero - Vector2.ONE * around, Vector2.ONE * around * 2.0))
 	layout.actors.append(callout)
 	# A crowded large HUD can leave no gap for the scaled card. A normal-sized one then
 	# reads better than one lying over another panel.

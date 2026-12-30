@@ -107,6 +107,7 @@ func shatter(player := false) -> void:
 		scene.add_child(layer)
 		layer.add_child(chips)
 		chips.position = get_global_transform_with_canvas().origin
+		chips.scale = scale * CameraDistance.zoom_of(self)
 		owner_node = layer
 	else:
 		scene.add_child(chips)

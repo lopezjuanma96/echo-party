@@ -19,17 +19,21 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## Laid out and drawn in screen pixels, so the arrows and their words keep their
+## size and place at any camera distance.
 func _draw() -> void:
 	if runner == null or runner.room_id.is_empty():
 		return
-	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var to_screen := get_canvas_transform()
+	var view := get_viewport_rect()
+	draw_set_transform_matrix(to_screen.affine_inverse())
 	var area := Rect2(view.position + EDGE_INSET, view.size - EDGE_INSET - Vector2(RIGHT_INSET, EDGE_INSET.y))
 	for target: Dictionary in runner.objective.hint_targets:
-		_arrow(view, area, target["position"], GOLD, target["label"])
+		_arrow(view, area, to_screen * (target["position"] as Vector2), GOLD, target["label"])
 	if runner.is_exit_open() and runner.index >= 0:
 		for index in runner.doors.size():
 			var door := runner.doors[index]
-			var rect: Rect2 = door["rect"]
+			var rect: Rect2 = to_screen * (door["rect"] as Rect2)
 			# A door on screen has its own label.
 			if RoomCatalog.get_exit_side(runner.room_id) != RoomCatalog.SIDE_EAST and not view.grow(-12.0).intersects(rect):
 				_arrow(view, area, rect.get_center(), GREEN, String(door["label"]).replace("\n", " · "), index)

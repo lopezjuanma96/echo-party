@@ -16,8 +16,10 @@ static func spawn(parent: Node, at: Vector2, amount: float, slot: int = 0) -> Da
 	number.text = str(roundi(amount))
 	number.font_size = 20 if amount < 40.0 else 26
 	number.z_index = 6
-	number.position = at + Vector2(float(slot % 5 - 2) * 12.0, -34.0)
 	parent.add_child(number)
+	var grow := CameraDistance.readable(number)
+	number.position = at + Vector2(float(slot % 5 - 2) * 12.0 * grow, -34.0)
+	number.scale = Vector2.ONE * grow
 	number.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
 	return number
 

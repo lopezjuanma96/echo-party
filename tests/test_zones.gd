@@ -351,9 +351,11 @@ func _test_room_geometry_follows_the_room() -> void:
 		_expect(arena.room_rect == bounds, "%s: the arena draws the room: %s" % [room_id, arena.room_rect])
 		_expect(spawner.spawn_bounds == bounds.grow(-RoomRunner.ARENA_SPAWN_INSET), "%s: the spawner reads the room" % room_id)
 		var camera := main.player.get_node("Camera2D") as Camera2D
+		# Its walls, or widened about its middle where the room is smaller than the view.
+		var limits := CameraDistance.limits_for(bounds, Vector2(1280, 720) / camera.zoom.x)
 		_expect(
-			camera.limit_left == int(bounds.position.x) and camera.limit_right == int(bounds.end.x)
-			and camera.limit_top == int(bounds.position.y) and camera.limit_bottom == int(bounds.end.y),
+			camera.limit_left == limits.position.x and camera.limit_right == limits.end.x
+			and camera.limit_top == limits.position.y and camera.limit_bottom == limits.end.y,
 			"%s: the camera stops at the walls" % room_id
 		)
 		_expect(

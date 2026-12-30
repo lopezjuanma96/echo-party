@@ -6,6 +6,7 @@ signal size_requested
 signal casting_requested
 signal rumble_requested
 signal shake_requested
+signal camera_requested
 signal resume_requested
 signal exit_requested(to_title: bool)
 
@@ -34,6 +35,7 @@ func _toggle_setting(property: StringName) -> void:
 		&"click_casting": casting_requested.emit()
 		&"rumble": rumble_requested.emit()
 		&"shake": shake_requested.emit()
+		&"camera_near": camera_requested.emit()
 
 
 func present(run_text := "") -> void:

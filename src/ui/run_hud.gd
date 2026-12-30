@@ -9,6 +9,7 @@ extends CanvasLayer
 @onready var hero: HeroActor = $"../Player"
 
 const FADED := 0.45
+const HERO_HALF_HEIGHT := 24.0
 ## The Trial panel and banner are 400 wide when there is room, never under this.
 const STACK_WIDTH := 400.0
 const STACK_MIN_WIDTH := 260.0
@@ -36,6 +37,8 @@ func setup() -> void:
 	main.pause_menu.casting_requested.connect(_toggle_casting)
 	main.pause_menu.rumble_requested.connect(_toggle_rumble)
 	main.pause_menu.shake_requested.connect(_toggle_shake)
+	main.pause_menu.camera_requested.connect(_toggle_camera)
+	CameraDistance.of(hero).changed.connect(_on_distance_changed)
 	add_child(feedback)
 	feedback.setup(hero)
 	var cursor := AimCursor.new()
@@ -97,11 +100,25 @@ func _toggle_shake() -> void:
 	settings.save()
 
 
+func _toggle_camera() -> void:
+	settings.camera_near = not settings.camera_near
+	_apply_settings()
+	settings.save()
+
+
+## The zoom can change behind a paused menu or with the window: place the labels anew.
+func _on_distance_changed() -> void:
+	hero.queue_redraw()
+	if layout != null:
+		refresh(0.0)
+
+
 func _apply_settings() -> void:
 	main.pause_menu.show_preferences(settings)
 	hero.click_casting = settings.click_casting
 	hero.rumble_enabled = settings.rumble
 	feedback.enabled = settings.shake
+	CameraDistance.of(hero).near = settings.camera_near
 	for control: Control in [$Health, main.run_value, $Weapon/Content/Equipped,
 			$Weapon/Content/Dodge, main._loot_charm_label, $Trial/Content]:
 		control.visible = settings.full
@@ -191,22 +208,24 @@ func refresh(delta: float) -> void:
 
 
 func _obstacles() -> void:
+	# Footprints are world sizes, seen at the camera's distance.
+	var zoom := CameraDistance.zoom_of(self)
 	# Preserve the actual pickup, even if an old report is still being inspected.
 	for pickup: LootPickup in main._loot_pickups:
 		var at := pickup.get_global_transform_with_canvas().origin
-		layout.panels.append(Rect2(at - Vector2.ONE * 22, Vector2.ONE * 44))
+		layout.panels.append(Rect2(at - Vector2.ONE * 22 * zoom, Vector2.ONE * 44 * zoom))
 	for enemy: EnemyActor in get_tree().get_nodes_in_group(&"enemies"):
 		if not enemy.dealt_damage.is_connected(party.on_damage):
 			enemy.dealt_damage.connect(party.on_damage)
 		var at := enemy.get_global_transform_with_canvas().origin
-		layout.actors.append(Rect2(at - Vector2(30, 35), Vector2(60, 70)))
+		layout.actors.append(Rect2(at - Vector2(30, 35) * zoom, Vector2(60, 70) * zoom))
 		var field := enemy.get_node_or_null("Telegraph") as Telegraph
 		if field and field.active:
-			var radius := Vector2.ONE * field.radius
+			var radius := Vector2.ONE * field.radius * zoom
 			layout.actors.append(Rect2(field.get_global_transform_with_canvas().origin - radius, radius * 2))
 	for actor: Node2D in get_tree().get_nodes_in_group(&"friendly_actors"):
 		var at := actor.get_global_transform_with_canvas().origin
-		layout.actors.append(Rect2(at - Vector2(36, 58), Vector2(72, 110)))
+		layout.actors.append(Rect2(at - Vector2(36, 58) * zoom, Vector2(72, 110) * zoom))
 
 
 ## Panels never move out of the way: a readout is where the player last saw it. One
@@ -314,16 +333,21 @@ func _set_stack_width(panel: Control, span: float, need: float) -> void:
 func _place_world_labels() -> void:
 	# Labels may sit within a field, but must clear the silhouettes and each other.
 	layout.actors.clear()
+	var zoom := CameraDistance.zoom_of(self)
 	for actor: Node2D in get_tree().get_nodes_in_group(&"friendly_actors"):
 		var at := actor.get_global_transform_with_canvas().origin
-		layout.actors.append(Rect2(at - Vector2(22, 26), Vector2(44, 52)))
+		# The drawn body, so a label under a neighbour is not sent away by a 1 px graze.
+		layout.actors.append(Rect2(at - Vector2(18, 22) * zoom, Vector2(36, 44) * zoom))
 	if hero.health <= hero.max_health * 0.3:
 		var at := hero.get_global_transform_with_canvas().origin
-		var offset := Vector2(clampf(at.x, 34, layout.screen.end.x - 34) - at.x, 86 if at.y < 58 else 0)
+		# The box sits 30 px over the head, or under the feet at the top of the screen.
+		var head := HERO_HALF_HEIGHT * zoom
+		var offset := Vector2(clampf(at.x, 34, layout.screen.end.x - 34) - at.x,
+			2.0 * head + 38.0 if at.y < head + 34.0 else 0.0)
 		if offset != _health_at:
 			_health_at = offset
 			hero.queue_redraw()
-		layout.actors.append(Rect2(at + offset - Vector2(36, 54), Vector2(72, 26)))
+		layout.actors.append(Rect2(at + offset - Vector2(36, head + 30.0), Vector2(72, 26)))
 	for echo: EchoActor in main.echoes:
 		if is_instance_valid(echo):
 			var overlay: EchoStatusOverlay = echo.get_node("StatusOverlay")
@@ -351,8 +375,9 @@ func _draw_strategy(label: Label, slot: int) -> void:
 func _draw_hero_health() -> void:
 	if hero.health <= 0 or hero.health > hero.max_health * 0.3:
 		return
-	hero.draw_set_transform(_health_at)
-	hero.draw_rect(Rect2(-32, -54, 64, 23), Color("17172d"))
-	hero.draw_rect(Rect2(-31, -35, 62 * hero.health / hero.max_health, 4), Color("e64345"))
-	hero.draw_string(ThemeDB.fallback_font, Vector2(-32, -38), "%d HP" % ceili(hero.health),
+	CameraDistance.draw_at(hero, Vector2(0, -HERO_HALF_HEIGHT) + _health_at * CameraDistance.readable(hero))
+	hero.draw_rect(Rect2(-32, -30, 64, 23), Color("17172d"))
+	hero.draw_rect(Rect2(-31, -11, 62 * hero.health / hero.max_health, 4), Color("e64345"))
+	hero.draw_string(ThemeDB.fallback_font, Vector2(-32, -14), "%d HP" % ceili(hero.health),
 		HORIZONTAL_ALIGNMENT_CENTER, 64, 15, Color("fff4d6"))
+	hero.draw_set_transform(Vector2.ZERO)

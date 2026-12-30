@@ -32,12 +32,12 @@ var near: HubSpot
 var _reading_board := false
 var _ui: CanvasLayer
 var _fade: ColorRect
+var _fade_tween: Tween
 var _hint: HubLine
 var _hint_revision := -1
 var _lent_label: Label
 var _candidate_note := ""
 var _pending_summary: RunSummary
-var _limits := {}
 var _echo_stats := {}
 var _baseline_unlocks: Array[StringName] = []
 var _baseline_owned: Array[StringName] = []
@@ -156,9 +156,7 @@ func enter(arrival: RunSummary = null) -> void:
 		summary = arrival
 		_show_summary()
 		_refresh_spots()
-	_fade.color.a = 1.0
-	var tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tween.tween_property(_fade, "color:a", 0.0, FADE_SECONDS)
+	_fade_in()
 
 
 ## The hub ends because a run begins, or the scene is about to go.
@@ -178,6 +176,8 @@ func leave() -> void:
 	_release_camera()
 	_free_world()
 	main.get_node("HUD/RunStatus").show()
+	if _fade_tween != null:
+		_fade_tween.kill()
 	_fade.color.a = 0.0
 
 
@@ -188,26 +188,22 @@ func leave_for_title() -> void:
 	leave()
 
 
+## The hub is one screen at zoom 1.0. The change of distance happens here and in
+## `_release_camera`, always under the fade.
 func _hold_camera() -> void:
-	var camera := main.player.get_node("Camera2D") as Camera2D
-	if _limits.is_empty():
-		_limits = {"left": camera.limit_left, "top": camera.limit_top, "right": camera.limit_right, "bottom": camera.limit_bottom}
-	camera.limit_left = int(HubWorld.VIEW.position.x)
-	camera.limit_top = int(HubWorld.VIEW.position.y)
-	camera.limit_right = int(HubWorld.VIEW.end.x)
-	camera.limit_bottom = int(HubWorld.VIEW.end.y)
-	camera.reset_smoothing()
+	CameraDistance.of(main.player).hold(HubWorld.VIEW)
 
 
 func _release_camera() -> void:
-	if _limits.is_empty():
-		return
-	var camera := main.player.get_node("Camera2D") as Camera2D
-	camera.limit_left = _limits["left"]
-	camera.limit_top = _limits["top"]
-	camera.limit_right = _limits["right"]
-	camera.limit_bottom = _limits["bottom"]
-	_limits = {}
+	CameraDistance.of(main.player).release()
+
+
+func _fade_in() -> void:
+	if _fade_tween != null:
+		_fade_tween.kill()
+	_fade.color.a = 1.0
+	_fade_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(_fade, "color:a", 0.0, FADE_SECONDS)
 
 
 func _build_world() -> void:
@@ -745,6 +741,8 @@ func _take_baseline() -> void:
 
 ## A run is starting: reset the clock and start counting what each echo does.
 func run_started() -> void:
+	# The room, seen from the run's distance, comes up from black.
+	_fade_in()
 	run_seconds = 0.0
 	_echo_stats.clear()
 	_take_baseline()

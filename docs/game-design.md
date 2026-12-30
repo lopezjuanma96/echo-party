@@ -812,6 +812,14 @@ provides `sustain`. Novice provides none.
 Names and spells are placeholders. The jobs test whether recorded and newly
 controlled heroes form meaningfully different parties.
 
+### Camera distance
+
+Runs are seen from farther off than the hub, so a party of three has room around it.
+Options offers **Camera: Far** (default) or **Near**. Both are presentation only: ranges,
+enemy behaviour and seeds are the same, and ranged enemies still start an attack only
+within 600 × 320 px of the hero, whatever the camera shows. Provisional, for the player
+to judge (issue #23).
+
 ### How hits feel
 
 Presentation only; no rule or timer reads any of it.
@@ -977,7 +985,7 @@ Vanguard + Arcanist covers all three; Vanguard + Mender misses range. It uses
 existing enemies and the same Trial Hall start, 3-second warning, 1-second spawn
 grace, clear/failure rules and report as Bell Court. Seed **9203** controls enemy
 seeds and any pack jitter. Positions below are world coordinates with the hero
-at (0, 0); at 1280×720 that maps to screen (640, 360).
+at (0, 0).
 
 | Earliest active time | Enemies and spawn centres |
 | --- | --- |

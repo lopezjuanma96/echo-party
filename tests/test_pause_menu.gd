@@ -201,11 +201,11 @@ func _test_options() -> void:
 	_pad(JOY_BUTTON_A)
 	var options: Control = title.options
 	_expect(options.visible and options.rows[&"size_index"].has_focus(), "title opens Options")
-	for direction: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT,
-			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]:
+	for direction: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT,
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]:
 		_pad(direction)
 		_pad(JOY_BUTTON_DPAD_DOWN)
-	_expect(options.back.has_focus(), "Back is reachable after the five settings")
+	_expect(options.back.has_focus(), "Back is reachable after the six settings")
 	await process_frame
 	await process_frame
 	_expect(options.back.text.contains("(B)"), "pad back prompt")
@@ -223,8 +223,9 @@ func _test_options() -> void:
 	var menu: Control = main.pause_menu
 	var saved: HudSettings = main.hud.settings
 	_expect(saved.size_index == 1 and saved.full and not main.hud.feedback.enabled
+		and saved.camera_near and CameraDistance.of(main.player).near
 		and not main.player.click_casting and not main.player.rumble_enabled, "title settings reach a new run")
-	_expect(saved.hints_seen == [&"controls"], "changing all five settings preserves seen tips")
+	_expect(saved.hints_seen == [&"controls"], "changing all six settings preserves seen tips")
 	_key(KEY_ESCAPE)
 	_expect(_button_names(menu) == ["Resume", "Controls", "Options", "Quit to title", "Quit game"], "short pause menu")
 	_key(KEY_DOWN)
@@ -234,7 +235,7 @@ func _test_options() -> void:
 	await process_frame
 	await process_frame
 	_expect(options.visible and options.back.text.contains("[Esc]"), "keyboard back prompt")
-	var expected := ["✓ Small", "✓ Full", "✓ Off", "✓ Quick", "✓ Off"]
+	var expected := ["✓ Small", "✓ Full", "✓ Near", "✓ Off", "✓ Quick", "✓ Off"]
 	for row: HBoxContainer in options.rows.values():
 		var marked: Array[String] = []
 		for button: Button in row.find_children("*", "Button", false, false):

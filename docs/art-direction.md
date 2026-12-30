@@ -16,8 +16,17 @@ outlining every interior highlight. Let the floor stay quieter than the cast.
 ## Scale and staging
 
 Keep the existing 1280×720 viewport, `canvas_items` stretch and nearest-neighbour
-filtering. At design resolution one art pixel covers 2×2 world pixels. One
-32×32 tile fills a 64×64 arena square. Use transparent 32×32 actor cells with
+filtering. One art pixel covers 2×2 world pixels and always a whole number of screen
+pixels. [CameraDistance](../src/main/camera_distance.gd) picks the run's zoom for the
+window: **Far** takes the even step nearest two thirds between 0.6 and 1.0 (2 screen
+pixels per art pixel at 1080p, 3 at 1440p, 4 at 2160p), **Near** the one nearest 1.0.
+A room smaller than the view sits in its middle, with the castle's paving dimmed almost
+to ink beyond the walls. The hub stays at 1.0, since its picture is one screen.
+
+Text, numbers, health bars and small marks in the world keep the screen size they had at
+zoom 1.0: scale them about their anchor with `CameraDistance.pin` or `draw_at`, and size
+the space kept free around an actor by the camera zoom. Shapes that show a real distance
+(telegraphs, spell areas, take circles, ranges) are never rescaled. One 32×32 tile fills a 64×64 arena square. Use transparent 32×32 actor cells with
 the pivot at (16, 16). Draw the hero's boots down to row 27, leaving room for
 the shadow above the health track at world y +30. Centre each enemy on its
 own collider. Padding, trim and shadows never set combat dimensions.
@@ -236,7 +245,7 @@ warning about losing unsaved run progress and keep initial focus on **Back**.
 Share Controls and Options with the title menu (**Play**, **Controls**,
 **Options**, **Quit**). Back returns focus to the button that opened the page.
 Give each half of Controls one set of column headings. In Options, group HUD
-size, HUD detail and screen shake under **Display**, casting and rumble under
+size, HUD detail, camera and screen shake under **Display**, casting and rumble under
 **Controls**. Mark the focused row with a gold chevron and each current value
 with a check. Explain the focused setting below the rows. Apply and save each
 change immediately, keeping the paused HUD visible behind the page.

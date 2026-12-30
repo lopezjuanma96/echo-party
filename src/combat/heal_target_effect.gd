@@ -48,7 +48,8 @@ func _draw() -> void:
 	for side in [-1, 1]:
 		PixelFX.cross(self, Vector2(side * radius, -16 * progress), flash_color, fade)
 	var font := ThemeDB.fallback_font
-	var text_position := TEXT_OFFSET + Vector2(0.0, snappedf(-TEXT_RISE * progress, 2.0))
+	var text_position := Vector2(0.0, snappedf(-TEXT_RISE * progress, 2.0))
+	CameraDistance.draw_at(self, TEXT_OFFSET)
 	var text_alpha := minf(fade * 2.0, 1.0)
 	draw_string_outline(
 		font, text_position, amount_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, 5,
@@ -58,3 +59,4 @@ func _draw() -> void:
 		font, text_position, amount_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE,
 		Color(flash_color, text_alpha)
 	)
+	draw_set_transform(Vector2.ZERO)

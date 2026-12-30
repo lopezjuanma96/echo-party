@@ -136,22 +136,25 @@ func place_card(layout: HudLayout, ui_scale: float, inspect: bool) -> void:
 		return
 	summary.visible = inspect
 	panel.reset_size()
-	panel.scale = Vector2.ONE * ui_scale
+	# The card is read on screen, but it is a child of the floor marker in the world.
+	var zoom := CameraDistance.zoom_of(self)
+	panel.scale = Vector2.ONE * ui_scale * CameraDistance.readable(self)
 	var extent := panel.size * ui_scale
-	var above := at - Vector2(extent.x / 2, extent.y + PANEL_GAP)
-	var below := at + Vector2(-extent.x / 2, PANEL_GAP)
+	var gap := PANEL_GAP * zoom
+	var above := at - Vector2(extent.x / 2, extent.y + gap)
+	var below := at + Vector2(-extent.x / 2, gap)
 	var points: Array[Vector2] = [below, above]
 	if position.y >= 0:
 		points.reverse()
 	for side in [-1, 1]:
-		var x := at.x - extent.x - PANEL_GAP if side < 0 else at.x + PANEL_GAP
-		for dy in [-extent.y / 2, PANEL_GAP, -extent.y - PANEL_GAP]:
+		var x := at.x - extent.x - gap if side < 0 else at.x + gap
+		for dy in [-extent.y / 2, gap, -extent.y - gap]:
 			points.append(Vector2(x, at.y + dy))
 	# Crowded corners and the largest Full report may block all adjacent slots.
 	for y in range(8, int(layout.screen.end.y), 60):
 		points.append(Vector2(at.x - extent.x / 2, y))
 		points.append(Vector2(layout.screen.get_center().x - extent.x / 2, y))
-	panel.position = layout.choose(extent, points).position - at
+	panel.position = (layout.choose(extent, points).position - at) / zoom
 
 
 func _make_label(text: String, variation: StringName, font_size: int) -> Label:

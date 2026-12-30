@@ -20,6 +20,7 @@ const INTENT_STYLES := {
 ## Intents that draw a line from the echo to its target.
 const LINE_INTENTS: Array[StringName] = [&"attack", &"approach", &"retreat", &"interrupt", &"heal", &"cast"]
 const BAR_WIDTH := 48.0
+const HALF_HEIGHT := 24.0
 const HEALTH_BAR_Y := 30.0
 const HEALTH_BAR_HEIGHT := 6.0
 const COOLDOWN_BAR_Y := 37.0
@@ -48,16 +49,20 @@ func place(layout: HudLayout, detailed: bool, recipient: int) -> void:
 	echo.get_node("EchoLabel").hide()
 	full = detailed
 	addressed = recipient in [PartyCommander.ADDRESS_ALL, echo.slot_index]
+	# Everything here is in screen pixels about the echo, whose body shrinks with the camera.
 	var at := echo.get_global_transform_with_canvas().origin
+	var half := HALF_HEIGHT * CameraDistance.zoom_of(echo)
 	var extent := Vector2((78 if full else 24) + (24 if echo.is_holding_position else 0), 24)
-	var above := at - Vector2(extent.x / 2, 55)
+	var above := at - Vector2(extent.x / 2, half + 31.0)
+	var past := 2.0 * half + 57.0
 	badge_rect = layout.choose(extent, [above, above - Vector2(0, 31),
-		above + Vector2(0, 105), above - Vector2(0, 62), above + Vector2(0, 136)])
+		above + Vector2(0, past), above - Vector2(0, 62), above + Vector2(0, past + 31.0)])
 	_badge_at = badge_rect.position - at
-	var below := at + Vector2(-44, 27)
+	var below := at + Vector2(-44, half + 3.0)
 	track_rect = layout.choose(Vector2(88, 18), [below, below + Vector2(0, 22),
-		below + Vector2(0, 44), below - Vector2(0, 106), below + Vector2(0, 66)])
-	_track_offset = track_rect.position - at - Vector2(-44, 26)
+		below + Vector2(0, 44), below - Vector2(0, 2.0 * half + 58.0), below + Vector2(0, 66)])
+	# The track draws 26 px under the echo at zoom 1.0; keep it that close to the feet.
+	_track_offset = track_rect.position - at - Vector2(-44, half + 2.0) - Vector2(0, HALF_HEIGHT - half)
 
 
 static func draw_number(canvas: CanvasItem, box: Rect2, value: String, active: bool, enabled := true) -> void:
@@ -82,6 +87,8 @@ func _draw() -> void:
 		return
 	if full:
 		_draw_intent_line()
+	var grow := CameraDistance.readable(self)
+	CameraDistance.draw_at(self, Vector2.ZERO)
 	if badge_rect.has_area():
 		draw_rect(Rect2(_badge_at, badge_rect.size), BACKING_COLOR)
 		draw_number(self, Rect2(_badge_at, Vector2(24, 24)), str(echo.slot_index + 1), addressed)
@@ -94,7 +101,7 @@ func _draw() -> void:
 				level += "*"
 			draw_string(ThemeDB.fallback_font, _badge_at + Vector2(53 if echo.is_holding_position else 29, 17), level,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("c0ffef"))
-	draw_set_transform(_track_offset)
+	CameraDistance.draw_at(self, _track_offset * grow)
 	_draw_health_bar()
 	_draw_cooldown_bar()
 	_draw_ability_pip()

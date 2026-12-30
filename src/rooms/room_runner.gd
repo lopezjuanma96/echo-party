@@ -184,13 +184,9 @@ func _planned_reward() -> StringName:
 
 func _apply_camera_limits() -> void:
 	var bounds := RoomCatalog.get_bounds(room_id) if not room_id.is_empty() else Rect2(-RoomCatalog.DEFAULT_SIZE / 2.0, RoomCatalog.DEFAULT_SIZE)
-	var camera := hero.get_node_or_null("Camera2D") as Camera2D
-	if camera == null:
-		return
-	camera.limit_left = int(bounds.position.x)
-	camera.limit_top = int(bounds.position.y)
-	camera.limit_right = int(bounds.end.x)
-	camera.limit_bottom = int(bounds.end.y)
+	var camera := CameraDistance.of(hero)
+	if camera != null:
+		camera.frame_room(bounds)
 
 
 func _build_doors() -> void:

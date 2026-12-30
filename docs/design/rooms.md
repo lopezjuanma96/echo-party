@@ -67,7 +67,8 @@ spawner, echo tactics, field drops, the door and objective arrows.
 | Very large | Archive Loft 2600×1500, Lantern Cloister 2800×1700, Ash Warrens 2900×1700 |
 
 Exits are on the east in 14 rooms, north in 6 and south in 5; every zone uses at
-least two walls. No room is smaller than 1300×800, so the camera never shows void.
+least two walls. No room is smaller than 1300×800. A far camera shows up to 1920×1080 of
+the world, so a smaller room is centred with a dark backdrop around it.
 
 ## Zone hazards (the same for friend and foe, always telegraphed)
 
