@@ -195,6 +195,10 @@ The game shows the prompts of whichever device you used last.
   once. Choose **Quick** casting in Options to hold to aim and release to cast.
 - **Character sheets** pause the game. `1` to `3` or a click picks, `Tab` (Y) switches
   between Build and Skills, `Z` (X) takes back a choice made since the sheets opened.
+- **Armoury.** Switch person with `Q` / `E` (LB / RB). Click a slot or use the arrows
+  (D-pad) and `Enter` (A). Hover or move focus to compare pieces. Choose a piece
+  to wear it or **Take off** to remove armour. Changes save immediately.
+  Left returns to the selected slot. `Esc` (B) returns to the hub.
 - **Echo Stones.** Pick a hero and a destination by clicking, pressing `1` to `5`, using
   arrows and `Space`, or using the D-pad and A. Row 1 appears only when a hero waits.
   A ★ marks a missing Trial need that hero could fill. If a hero would be lost, check

@@ -43,16 +43,20 @@ this coverage.
 
 ## Armoury
 
-- A tab for the hero and one for each roster echo. Q/E or LB/RB switch tab.
-- Per person: head, body and feet, plus weapons. An echo has one weapon set;
-  the hero who has not chosen a job has one set per job.
-- Owned pieces show their effects in plain words. Picking one shows what
-  changes compared with what is worn (▲ better, ▼ worse). Locked pieces are
-  silhouettes. Every piece is found the same way: Equipment doors, some bonus goals,
-  or a zone's first Trial clear.
-- A change applies at once and is saved. "Take off" empties a slot.
-- Mouse, keyboard and controller all work. A card has focus when the screen
-  opens, and Esc / controller B closes it.
+- Each person has a tab. Switch with Q/E or LB/RB, or click the tab.
+- Pick Head, Body or Feet on the figure, or a weapon set to its left. The next
+  hero can prepare one set for each job. An echo has its recorded job's set.
+- One slot's list stays open so the comparison stays in view. Click a slot or
+  press Enter / A to move into its list. Left from the list returns to that slot.
+  The worn piece comes first, then the other owned pieces. Small, dim silhouettes
+  at the end explain where to find equipment.
+- Hover over a piece or move focus to it to compare it with what is worn.
+  The numbers use the next hero's starting build or the echo's recorded level,
+  choices and skills. Multipliers are percentages. ▲ means better and ▼ means
+  worse, so a shorter cooldown gets ▲. Weapon sets show both actions, the first
+  weapon's numbers and any change to the party's Trial coverage.
+- Click a piece or press Enter / A to wear it. “Take off” empties an armour slot.
+  Changes apply and save at once. Esc / B or Back returns to the hub.
 
 ## Training dummy
 

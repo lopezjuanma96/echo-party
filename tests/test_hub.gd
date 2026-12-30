@@ -24,6 +24,7 @@ func _run_tests() -> void:
 	await _test_pending_survives_reload()
 	await _test_armoury_changes()
 	await _test_mouse_dresses_who_is_shown()
+	await _test_armoury_navigation()
 	await _test_focus_marks()
 	await _test_prompts_follow_the_device()
 	await _test_dummy_and_lent_job()
@@ -413,7 +414,7 @@ func _test_armoury_changes() -> void:
 		"an echo takes an owned weapon set")
 	_expect(main._party_job_ids()[0] == &"sword_shield", "and the next run's Trial panel knows: %s" % [main._party_job_ids()])
 	var probe = hub._coverage_probe(1, &"greatsword")
-	_expect(not main.document.owned_equipment.has(&"greatsword") and probe.size() >= 0, "the Armoury can ask what a set does to the Trial")
+	_expect(not main.document.owned_equipment.has(&"greatsword") and probe.size() == 2, "swapping Shield for Greatsword loses Interrupt and adds Area")
 	var saved: SaveDocument = _load(path)
 	_expect(saved != null and saved.hero_equipment.get_armour(&"head") == &"iron_helm"
 		and saved.roster.party[0].get_equipment().get_weapon_set(&"vanguard") == &"sword_shield"
@@ -427,20 +428,35 @@ func _test_armoury_changes() -> void:
 	var focus = armoury.get_viewport().gui_get_focus_owner()
 	_expect(focus != null and armoury.is_ancestor_of(focus), "something in the Armoury has focus on opening")
 	var text = armoury.get_text()
-	_expect(text.contains("▲") and text.contains("LOCKED") and text.contains("Found through"), "owned pieces show effects, locked ones are silhouettes that say how they are found")
-	_expect(armoury._tabs.size() == 2 and armoury._cards.size() == 3 * 3 + 9, "tabs for the hero and the echo; the unchosen hero is dressed for every job")
+	_expect(text.contains("Health 100 → 115 ▲") and text.contains("Spell reach 100% → 92% ▼"),
+		"an empty slot previews the next hero's actual stats: %s" % text)
+	_expect(armoury._tabs.size() == 2 and armoury._slots.size() == 6 and armoury._cards.size() == 3,
+		"the next hero has one slot per job and only the selected slot's list")
+	armoury._cards[1].grab_focus()
+	_expect(armoury.get_text().contains("Found through") and not armoury.get_text().contains("Bell Crown"),
+		"a locked piece says how it is found without revealing it")
 	armoury.select_person(1)
-	_expect(armoury._cards.size() == 3 * 3 + 3, "the echo sees only its job's weapon sets, locked ones too")
+	_expect(armoury._slots.size() == 4, "the echo has only one weapon slot")
+	armoury._open_slot(3)
+	_expect(armoury._cards[0].item_id == &"sword_shield" and armoury._cards[0].worn
+		and armoury._cards[1].item_id == &"sword_lance" and armoury._cards[2].locked,
+		"the worn set comes first, then owned and locked sets")
+	armoury._cards[1].grab_focus()
+	_expect(armoury.get_text().contains("Covers the Trial need Area") and armoury.get_text().contains("Hit power 115% → 115%"),
+		"the comparison includes the Trial change and the shared Sword: %s" % armoury.get_text())
+	armoury._open_slot(1)
+	armoury._remove.grab_focus()
+	var build: HeroProgression = main.roster.party[0].replay_progression()
+	var hp := build.get_max_health()
+	_expect(armoury.get_text().contains("Health %d → %d ▲" % [hp - 5, hp])
+		and armoury.get_text().contains("Dodge cooldown 80% → 100% ▼"),
+		"taking off previews the echo's own numbers: %s" % armoury.get_text())
 	armoury.select_person(0)
-	# Focus walks the grid, keyboard or pad alike.
 	var first: Button = armoury._cards[0]
 	first.grab_focus()
-	var right = first.find_valid_focus_neighbor(SIDE_RIGHT)
-	var down = first.find_valid_focus_neighbor(SIDE_BOTTOM)
-	var up = first.find_valid_focus_neighbor(SIDE_TOP)
-	_expect(right is ArmouryScreen.Card and right != first and (right as ArmouryScreen.Card).slot == &"body", "right goes to the next column")
-	_expect(down is ArmouryScreen.Card and (down as ArmouryScreen.Card).slot == &"head", "down goes to the next piece")
-	_expect(up == armoury._tabs[0], "up from the first row reaches the tabs")
+	_expect(first.find_valid_focus_neighbor(SIDE_LEFT) == armoury._slots[1], "left goes to the selected slot")
+	_expect(first.find_valid_focus_neighbor(SIDE_BOTTOM) == armoury._cards[1], "down goes to the next piece")
+	_expect(first.find_valid_focus_neighbor(SIDE_TOP) == armoury._tabs[0], "up from the first row reaches the tabs")
 	var cancel := InputEventJoypadButton.new()
 	cancel.button_index = JOY_BUTTON_B
 	cancel.pressed = true
@@ -477,28 +493,87 @@ func _test_mouse_dresses_who_is_shown() -> void:
 	var asked: Array = []
 	armoury.wear_requested.connect(func(who: int, slot: StringName, item_id: StringName) -> void:
 		asked.append([who, slot, item_id])
+		if slot == ArmouryScreen.WEAPONS:
+			people[who]["equipment"].set_weapon_set(item_id)
+		else:
+			people[who]["equipment"].set_armour(slot, item_id)
 		armoury.refresh(people, _owned_set()))
 	await process_frame
 	await process_frame
 	for index: int in [1, 2, 0, 2, 1]:
 		await _click(armoury._tabs[index])
 		var shown: Array[Dictionary] = armoury.columns_for(index)
-		var cards := 0
-		for column in shown:
-			cards += (column["items"] as Array).size()
 		_expect(armoury.person == index and armoury._tab_row.get_child_count() == people.size()
 			and armoury._tabs.size() == people.size(), "clicking tab %d keeps every tab" % index)
-		_expect(armoury._cards.size() == cards and armoury._body.get_child_count() == shown.size(), "and shows person %d" % index)
+		_expect(armoury._slots.size() == shown.size(), "and shows person %d" % index)
 		_expect((armoury._tabs[index].get_theme_stylebox(&"normal") as StyleBoxFlat).border_color == ArmouryScreen.GOLD, "and marks tab %d" % index)
-		for card: ArmouryScreen.Card in armoury._cards:
-			if not card.locked and not card.worn:
-				asked.clear()
-				var wanted := [index, card.slot, card.item_id]
-				await _click(card)
-				_expect(asked == [wanted], "a click on a piece asks once, for person %d: %s" % [index, asked])
-				break
+		await _click(armoury._slots[3])
+		_expect(armoury._cards[0].slot == &"weapons" and armoury._cards.size() == 3, "a click opens the weapon list")
+		await _click(armoury._slots[0])
+		asked.clear()
+		await _click(armoury._cards[1])
+		_expect(asked == [[index, &"head", &"bell_crown"]] and armoury._cards[0].worn
+			and armoury._cards[0].item_id == &"bell_crown", "a click dresses person %d once: %s" % [index, asked])
+		var motion := InputEventMouseMotion.new()
+		motion.position = armoury._cards[1].get_global_rect().get_center()
+		motion.relative = Vector2(0, 80)
+		root.push_input(motion)
+		await process_frame
+		_expect(root.gui_get_focus_owner() == armoury._cards[1] and armoury.get_text().contains("Health 90 → 115 ▲"),
+			"mouse hover and keyboard focus show the same trade")
+		await _click(armoury._remove)
+		_expect(asked.back() == [index, &"head", &""] and armoury._remove == null, "Take off empties the same slot")
 	armoury.free()
 	root.size = window
+
+
+func _menu_input(code: int, pad := false) -> void:
+	for pressed in [true, false]:
+		if pad:
+			var button := InputEventJoypadButton.new()
+			button.button_index = code
+			button.pressed = pressed
+			root.push_input(button)
+		else:
+			var key := InputEventKey.new()
+			key.keycode = code
+			key.physical_keycode = code
+			key.pressed = pressed
+			root.push_input(key)
+		await process_frame
+
+
+func _test_armoury_navigation() -> void:
+	var armoury := ArmouryScreen.new()
+	root.add_child(armoury)
+	var people := _armoury_people()
+	var hero: HeroEquipment = people[0]["equipment"]
+	hero.set_armour(&"feet", &"swift_boots")
+	armoury.present(people, EquipmentCatalog.all_ids())
+	await process_frame
+	await _menu_input(KEY_LEFT)
+	await _menu_input(KEY_DOWN)
+	await _menu_input(KEY_ENTER)
+	_expect(armoury._cards[0].slot == &"body" and root.gui_get_focus_owner() == armoury._cards[0],
+		"Enter on Body moves into its list")
+	await _menu_input(KEY_DOWN)
+	_expect(armoury.get_text().contains("Move speed 110% → 102.3% ▼") and hero.get_armour(&"body").is_empty(),
+		"Plate Coat includes the boots in both totals and preview never equips")
+	await _menu_input(JOY_BUTTON_DPAD_LEFT, true)
+	await _menu_input(JOY_BUTTON_DPAD_LEFT, true)
+	await _menu_input(JOY_BUTTON_A, true)
+	_expect(armoury._cards[0].item_id == &"wand_staff", "A opens the Arcanist weapon list")
+	await _menu_input(JOY_BUTTON_RIGHT_SHOULDER, true)
+	_expect(armoury.person == 1 and armoury._cards[0].item_id == &"sword_lance", "RB switches to the echo's weapon slot")
+	await _menu_input(JOY_BUTTON_LEFT_SHOULDER, true)
+	_expect(armoury.person == 0, "LB goes back to the hero")
+	await _menu_input(KEY_E)
+	_expect(armoury.person == 1, "E switches to the echo")
+	await _menu_input(KEY_Q)
+	_expect(armoury.person == 0, "Q switches to the hero")
+	await _menu_input(JOY_BUTTON_B, true)
+	_expect(not armoury.visible, "B closes the screen in one press")
+	armoury.free()
 
 
 func _armoury_people() -> Array[Dictionary]:
@@ -539,8 +614,9 @@ func _test_focus_marks() -> void:
 	_expect(worn != null and owned_card != null and locked_card != null, "the Armoury has a worn, an owned and a locked card")
 	var everything: Array[Button] = []
 	everything.append_array(armoury._cards)
+	everything.append_array(armoury._slots)
 	everything.append_array(armoury._tabs)
-	everything.append(armoury._removers[&"head"])
+	everything.append(armoury._remove)
 	everything.append(armoury._close)
 	for button in everything:
 		var ring := button.get_theme_stylebox(&"focus") as StyleBoxFlat
@@ -590,12 +666,13 @@ func _test_prompts_follow_the_device() -> void:
 	var armoury := ArmouryScreen.new()
 	root.add_child(armoury)
 	armoury.present(_armoury_people(), _owned_set(), 0)
+	armoury._open_slot(3)
 	await process_frame
 	await process_frame
 	var keys := ["Esc", "Enter", "click", "Q /", "[", "Left click", "Right click"]
-	var pad_text: String = armoury._close.text + armoury._status_label.text + armoury.get_text()
-	_expect(armoury._close.text == "Back (B)" and armoury._status_label.text.contains("A wears") and armoury._status_label.text.contains("LB / RB"),
-		"with a pad the Armoury says Back (B), A and LB / RB: %s | %s" % [armoury._close.text, armoury._status_label.text])
+	var pad_text: String = armoury._close.text + armoury._guide.text + armoury._status_label.text + armoury.get_text()
+	_expect(armoury._close.text == "Back (B)" and armoury._guide.text.contains("A to choose") and armoury._guide.text.contains("LB / RB"),
+		"with a pad the Armoury says Back (B), A and LB / RB: %s | %s" % [armoury._close.text, armoury._guide.text])
 	for key in keys:
 		_expect(not pad_text.contains(key), "with a pad no keyboard prompt shows in the Armoury (%s)" % key)
 	_expect(pad_text.contains("RT: ") and pad_text.contains("LT: "), "weapon cards say RT and LT with a pad: %s" % pad_text)
@@ -610,7 +687,7 @@ func _test_prompts_follow_the_device() -> void:
 	_expect(other != null, "the echo has an owned weapon set that is not worn")
 	other.grab_focus()
 	await process_frame
-	var compare_before: String = armoury._compare.text
+	var compare_before: String = armoury._compare.get_text()
 	_expect(compare_before.contains("RT") or compare_before.contains("LT"), "the comparison names the pad's button: %s" % compare_before)
 	var locked: ArmouryScreen.Card = armoury._cards.filter(func(c: ArmouryScreen.Card) -> bool: return c.locked)[0]
 	armoury._pressed(locked)
@@ -618,25 +695,24 @@ func _test_prompts_follow_the_device() -> void:
 	var status_before: String = armoury.status
 	other.grab_focus()
 	await process_frame
-	armoury._status_label.text = armoury.status
 	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
 	await process_frame
 	var keyboard_text: String = armoury._close.text + armoury.get_text()
 	_expect(armoury._close.text == "Back [Esc]", "after a switch to the keyboard the button says Back [Esc]: %s" % armoury._close.text)
 	_expect(keyboard_text.contains("Left click: ") and not keyboard_text.contains("RT:"), "weapon cards follow the device while the screen is open")
-	_expect(armoury._compare.text.contains("Right click") and not armoury._compare.text.contains("LT"), "and so does the comparison: %s" % armoury._compare.text)
+	_expect(armoury._compare.get_text().contains("Right click") and not armoury._compare.get_text().contains("LT"), "and so does the comparison: %s" % armoury._compare.get_text())
 	_expect(armoury.person == 1 and armoury.get_viewport().gui_get_focus_owner() == other, "the person and the focus stay put")
 	_expect(armoury.status == status_before and armoury._status_label.text == status_before, "the status message stays")
 	armoury.status = ""
 	InputPrompt.set_device(InputPrompt.Device.GAMEPAD)
 	await process_frame
-	_expect(armoury._status_label.text.contains("LB / RB") and not armoury._status_label.text.contains("Esc"), "the footer follows the device back to the pad")
-	_expect(armoury._compare.text.contains("LT") and not armoury._compare.text.contains("Right click") and armoury.person == 1 and armoury.get_viewport().gui_get_focus_owner() == other,
+	_expect(armoury._guide.text.contains("LB / RB") and not armoury._guide.text.contains("Esc"), "the footer follows the device back to the pad")
+	_expect(armoury._compare.get_text().contains("LT") and not armoury._compare.get_text().contains("Right click") and armoury.person == 1 and armoury.get_viewport().gui_get_focus_owner() == other,
 		"the comparison and the focus survive the switch back")
 	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
 	await process_frame
-	_expect(armoury._status_label.text.contains("Enter or click wears") and armoury._status_label.text.contains("Q / E") and not armoury._status_label.text.contains("LB"),
-		"the keyboard footer names only keyboard keys: %s" % armoury._status_label.text)
+	_expect(armoury._guide.text.contains("Enter or click") and armoury._guide.text.contains("Q / E") and not armoury._guide.text.contains("LB"),
+		"the keyboard footer names only keyboard keys: %s" % armoury._guide.text)
 	armoury.free()
 	# The pedestal.
 	var pedestal := PedestalPanel.new()
