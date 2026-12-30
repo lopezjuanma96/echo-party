@@ -233,8 +233,8 @@ func _loot(main: Node) -> void:
 				and lower._replaces_label.visible, "only the near card expands, both warn about replacement")
 			var cards: Array[Rect2] = []
 			for pickup: LootPickup in main._loot_pickups:
-				var rect := Rect2(pickup.panel.get_global_transform_with_canvas().origin,
-					pickup.panel.size * pickup.panel.scale)
+				# As drawn: the card is scaled up inside a world the camera scales down.
+				var rect := pickup.panel.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, pickup.panel.size)
 				_expect(pickup.panel.visible and root.get_visible_rect().encloses(rect), "pickup card on screen")
 				for other in cards:
 					_expect(not rect.intersects(other), "pickup cards clear each other")

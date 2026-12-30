@@ -16,10 +16,11 @@ outlining every interior highlight. Let the floor stay quieter than the cast.
 ## Scale and staging
 
 Keep the existing 1280×720 viewport, `canvas_items` stretch and nearest-neighbour
-filtering. One art pixel covers 2×2 world pixels and always a whole number of screen
-pixels. [CameraDistance](../src/main/camera_distance.gd) picks the run's zoom for the
-window: **Far** takes the even step nearest two thirds between 0.6 and 1.0 (2 screen
-pixels per art pixel at 1080p, 3 at 1440p, 4 at 2160p), **Near** the one nearest 1.0.
+filtering. One art pixel covers 2×2 world pixels and, where the window allows, a whole
+number of screen pixels. [CameraDistance](../src/main/camera_distance.gd) picks the run's zoom for the
+window: **Far** takes the even step nearest two thirds between 0.6 and 0.8 (2 screen
+pixels per art pixel at 1080p, 3 at 1440p, 4 at 2160p) or two thirds itself when there is
+none, as at 720p, **Near** the one nearest 1.0.
 A room smaller than the view sits in its middle, with the castle's paving dimmed almost
 to ink beyond the walls. The hub stays at 1.0, since its picture is one screen.
 

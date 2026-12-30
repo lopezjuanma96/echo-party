@@ -13,7 +13,7 @@ const BASE := Vector2(1280.0, 720.0)
 ## World pixels in one drawn art pixel.
 const ART_PIXEL := 2.0
 const FAR_ZOOM := 2.0 / 3.0
-const FAR_LIMITS := Vector2(0.6, 1.0)
+const FAR_LIMITS := Vector2(0.6, 0.8)
 const NEAR_ZOOM := 1.0
 const NEAR_LIMITS := Vector2(0.75, 1.25)
 ## Canvas items that draw readable marks but only redraw when something changes.
@@ -41,8 +41,9 @@ static func of(hero: Node) -> CameraDistance:
 
 
 ## The zoom at which one art pixel covers a whole number of screen pixels, nearest
-## to the wanted distance. A window that offers no such step inside the limits
-## takes the wanted zoom as it is.
+## to the wanted distance; of two equally near, the closer view. A window that offers no
+## such step inside the limits (1280×720 when far) takes the wanted zoom as it is:
+## seeing the room matters more than perfectly even pixels.
 static func zoom_for(window_size: Vector2, wants_near: bool) -> float:
 	var target := NEAR_ZOOM if wants_near else FAR_ZOOM
 	var limits := NEAR_LIMITS if wants_near else FAR_LIMITS
@@ -56,7 +57,7 @@ static func zoom_for(window_size: Vector2, wants_near: bool) -> float:
 		var candidate := pixels * step
 		if pixels < 1.0 or candidate < limits.x - 0.0001 or candidate > limits.y + 0.0001:
 			continue
-		if absf(candidate - target) < best_distance:
+		if absf(candidate - target) < best_distance + 0.0001:
 			best = candidate
 			best_distance = absf(candidate - target)
 	return best

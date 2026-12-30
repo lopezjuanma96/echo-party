@@ -38,15 +38,15 @@ func _expect(ok: bool, description: String) -> void:
 
 
 func _test_zoom_steps() -> void:
-	# window, far, near, screen pixels per art pixel when far
+	# window, far, near, screen pixels per art pixel when far (0: no even step in reach)
 	for row: Array in [
 		[Vector2(1920, 1080), 2.0 / 3.0, 1.0, 2],
 		[Vector2(2560, 1440), 0.75, 1.0, 3],
 		[Vector2(3840, 2160), 2.0 / 3.0, 1.0, 4],
 		[Vector2(5120, 2880), 0.625, 1.0, 5],
-		[Vector2(1280, 720), 1.0, 1.0, 2],
-		[Vector2(1600, 900), 0.8, 0.8, 2],
-		[Vector2(1366, 768), 0.9375, 0.9375, 2],
+		[Vector2(1280, 720), 2.0 / 3.0, 1.0, 0],
+		[Vector2(1600, 900), 0.8, 1.2, 2],
+		[Vector2(1366, 768), 2.0 / 3.0, 0.9375, 0],
 		# Letterboxed: the narrow side decides.
 		[Vector2(1920, 1200), 2.0 / 3.0, 1.0, 2],
 	]:
@@ -56,7 +56,8 @@ func _test_zoom_steps() -> void:
 		var pixels := 2.0 * far * minf(window.x / 1280.0, window.y / 720.0)
 		_expect(absf(far - row[1]) < EPSILON and absf(near - row[2]) < EPSILON,
 			"%s gives far %.4f and near %.4f, got %.4f and %.4f" % [window, row[1], row[2], far, near])
-		_expect(absf(pixels - row[3]) < EPSILON, "%s: an art pixel covers %d screen pixels, got %.3f" % [window, row[3], pixels])
+		_expect(far < near, "%s: far shows more than near" % window)
+		_expect(row[3] == 0 or absf(pixels - row[3]) < EPSILON, "%s: an art pixel covers %d screen pixels, got %.3f" % [window, row[3], pixels])
 	# A headless or unusably small window takes the wanted distance as it is.
 	_expect(is_equal_approx(CameraDistance.zoom_for(Vector2(64, 64), false), 2.0 / 3.0)
 		and CameraDistance.zoom_for(Vector2(64, 64), true) == 1.0, "a tiny window keeps the plain distances")

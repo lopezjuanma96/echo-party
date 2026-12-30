@@ -154,6 +154,10 @@ func place_card(layout: HudLayout, ui_scale: float, inspect: bool) -> void:
 	for y in range(8, int(layout.screen.end.y), 60):
 		points.append(Vector2(at.x - extent.x / 2, y))
 		points.append(Vector2(layout.screen.get_center().x - extent.x / 2, y))
+	# Last, the sides of the screen, for two cards close together under the largest HUD.
+	for y in range(8, int(layout.screen.end.y), 30):
+		points.append(Vector2(layout.screen.end.x - extent.x - 8, y))
+		points.append(Vector2(8, y))
 	panel.position = (layout.choose(extent, points).position - at) / zoom
 
 
