@@ -14,8 +14,16 @@ const STEEL := Color("adc7dc")
 const IVORY := Color("fff4d6")
 const INK := Color("101126")
 const DIM := Color("505879")
-const ORIGIN := Vector2(22, 54)
-const CELL_STRIDE := Vector2(116, 108)
+const ORIGIN := Vector2(18, 47)
+const CELL_STRIDE := Vector2(116, 110)
+## Nothing on a sheet is smaller than this.
+const TEXT_SIZE := 14
+## The description under the tree: `BODY_LINES` lines of 14 px text, then the unit note.
+const LINE_HEIGHT := 23
+const BODY_LINES := 4
+const BODY_TOP := 281
+const UNIT_TOP := BODY_TOP + BODY_LINES * LINE_HEIGHT
+const DIM_TEXT := Color("8ea3bd")
 
 var nodes: Array[SkillNode] = []
 var points := 0
@@ -40,12 +48,12 @@ func present(plan: HeroProgression, live: HeroProgression, can_buy: bool, accent
 	_plan = plan
 	_can_buy = can_buy
 	_accent = accent
-	points = plan.get_skill_points()
+	points = SkillPoints.spendable(plan)
 	var job := plan.get_job_id()
 	_ids = SkillCatalog.for_job(job)
-	_heading = _label(Rect2(20, 0, 220, 28), "%s tree" % JobCatalog.get_display_name(job) if not _ids.is_empty() else "No tree yet", 19, accent)
-	_points_label = _label(Rect2(226, 0, 132, 28), "Points  %d" % points, 19, GOLD if points > 0 else STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
-	_note = _label(Rect2(20, 28, 336, 22), note if not _ids.is_empty() else "Choose a job at level 3 to open its tree.", 14, STEEL)
+	_heading = _label(Rect2(20, 0, 220, 26), "%s tree" % JobCatalog.get_display_name(job) if not _ids.is_empty() else "No tree yet", 19, accent)
+	_points_label = _label(Rect2(226, 0, 132, 26), "Points  %d" % points, 19, GOLD if points > 0 else STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
+	_note = _label(Rect2(20, 25, 336, 20), note if not _ids.is_empty() else "Choose a job at level 3 to open its tree.", TEXT_SIZE, STEEL)
 	for id in _ids:
 		var node := SkillNode.new()
 		node.position = ORIGIN + Vector2(SkillCatalog.get_skill(id)["cell"]) * CELL_STRIDE
@@ -55,12 +63,14 @@ func present(plan: HeroProgression, live: HeroProgression, can_buy: bool, accent
 		node.focus_entered.connect(_describe.bind(node))
 		node.focus_entered.connect(node_focused.emit)
 		nodes.append(node)
-	_title = _label(Rect2(20, 264, 336, 22), "", 17, GOLD)
-	_body = _label(Rect2(20, 288, 336, 70), "", 14, IVORY)
+	_title = _label(Rect2(20, BODY_TOP - 23, 336, 22), "", 16, GOLD)
+	_body = _label(Rect2(20, BODY_TOP, 336, BODY_LINES * LINE_HEIGHT), "", TEXT_SIZE, IVORY)
 	_body.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_title.text = "Hover or focus a skill to read it" if not nodes.is_empty() else ""
+	var unit := _label(Rect2(20, UNIT_TOP, 336, 18), SkillText.STEP_NOTE, TEXT_SIZE, DIM_TEXT)
+	unit.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	queue_redraw()
 
 
@@ -141,8 +151,8 @@ func press_focused() -> bool:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(18, 52, 340, 204), Color(0.06, 0.06, 0.13))
-	draw_rect(Rect2(18, 260, 340, 2), DIM)
+	draw_rect(Rect2(14, 45, 348, 209), Color(0.06, 0.06, 0.13))
+	draw_rect(Rect2(14, BODY_TOP - 25, 348, 2), DIM)
 	for node in nodes:
 		var requires: Dictionary = SkillCatalog.get_skill(node.skill_id)["requires"]
 		for needed: StringName in requires:
@@ -172,9 +182,9 @@ func _requirement(node: SkillNode, needed: StringName, rank: int) -> void:
 			draw_line(from.lerp(to, at / length), from.lerp(to, minf(at + 4.0, length) / length), color, 3.0)
 			at += step
 	var mid := (from + to) * 0.5
-	draw_rect(Rect2(mid - Vector2(9, 8), Vector2(18, 16)), INK)
-	draw_rect(Rect2(mid - Vector2(9, 8), Vector2(18, 16)), color, false, 2.0)
-	draw_string(get_theme_default_font(), mid + Vector2(-9, 5), str(rank), HORIZONTAL_ALIGNMENT_CENTER, 18, 13, IVORY if met else STEEL)
+	draw_rect(Rect2(mid - Vector2(10, 8), Vector2(20, 16)), INK)
+	draw_rect(Rect2(mid - Vector2(10, 8), Vector2(20, 16)), color, false, 2.0)
+	draw_string(get_theme_default_font(), mid + Vector2(-10, 5), str(rank), HORIZONTAL_ALIGNMENT_CENTER, 20, TEXT_SIZE, IVORY if met else STEEL)
 
 
 func _node_for(skill_id: StringName) -> SkillNode:

@@ -28,9 +28,11 @@ var armoury: ArmouryScreen
 var pedestal: PedestalPanel
 var near: HubSpot
 
+## True while the hero reads the run board: asking for the summary at its station.
+var _reading_board := false
 var _ui: CanvasLayer
 var _fade: ColorRect
-var _hint: Label
+var _hint: HubLine
 var _hint_revision := -1
 var _lent_label: Label
 var _candidate_note := ""
@@ -56,7 +58,8 @@ func setup(new_main: Node2D) -> void:
 	_ui.add_child(prompt)
 	summary_panel = RunSummaryPanel.new()
 	_ui.add_child(summary_panel)
-	_hint = _make_banner(Control.PRESET_CENTER_BOTTOM, 14.0)
+	_hint = HubLine.new()
+	_ui.add_child(_hint)
 	_lent_label = _make_banner(Control.PRESET_CENTER_TOP, 44.0)
 	pedestal = PedestalPanel.new()
 	_ui.add_child(pedestal)
@@ -74,7 +77,7 @@ func setup(new_main: Node2D) -> void:
 	pedestal.lend_requested.connect(lend_job)
 	pedestal.return_requested.connect(end_lend)
 	pedestal.closed.connect(_on_screen_closed)
-	summary_panel.dismissed.connect(_refresh_spots)
+	summary_panel.dismissed.connect(_on_summary_dismissed)
 	main.resolution_screen.closed.connect(_on_stones_closed)
 	_take_baseline()
 
@@ -151,7 +154,7 @@ func enter(arrival: RunSummary = null) -> void:
 	main._update_trial_hud()
 	if arrival != null:
 		summary = arrival
-		summary_panel.show_summary(arrival)
+		_show_summary()
 		_refresh_spots()
 	_fade.color.a = 1.0
 	var tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -169,6 +172,7 @@ func leave() -> void:
 	main.player.interact_in_reach = false
 	prompt.clear()
 	summary_panel.hide()
+	_reading_board = false
 	_hint.hide()
 	_lent_label.hide()
 	_release_camera()
@@ -258,7 +262,10 @@ func _refresh_spots() -> void:
 		spot.record = record
 		spot.show_figure("echo_" + String(record.replay_progression().get_job_id()), HubSpot.PALE)
 	var info := gate_info()
-	world.guide_gate = bool(info["open"])
+	# One mark at a time: the Echo Stones while someone waits for a place, else the Gate.
+	var target := HubRules.next_target(roster)
+	world.guide_gate = bool(info["open"]) and target == HubRules.STATION_GATE
+	world.guide_stones = target == HubRules.STATION_STONES
 	for spot in spots:
 		if spot.kind == HubSpot.KIND_GATE:
 			spot.open = bool(info["open"])
@@ -312,11 +319,12 @@ func _process(delta: float) -> void:
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	if screen_open():
 		prompt.clear()
+		_hint.show_line(false)
 		return
 	if summary_panel.visible and main.player.velocity.length() > MOVE_DISMISS_SPEED:
 		summary_panel.input_seen()
 	_update_near()
-	if _hint.visible and _hint_revision != InputPrompt.revision:
+	if _hint_revision != InputPrompt.revision:
 		_update_banners()
 
 
@@ -338,10 +346,17 @@ func _update_near() -> void:
 		if distance <= spot.radius and distance < best_distance:
 			best = spot
 			best_distance = distance
+	# A station's prompt outranks the summary, so walking up to one puts the summary
+	# away (the board keeps it). The spots are rebuilt then, so look again next frame.
+	if best != null and summary_panel.visible and not _reading_board:
+		near = null
+		summary_panel.dismiss()
+		return
 	near = best
-	_hint.visible = _first_visit() and near == null
 	main.player.interact_in_reach = near != null and near.interactive
-	if near == null:
+	var shown := current_message()
+	_hint.show_line(shown == HubRules.MSG_NEXT_STEP)
+	if near == null or shown != HubRules.MSG_STATION:
 		prompt.clear()
 		return
 	var text := describe(near)
@@ -414,16 +429,36 @@ func _worn_names(equipment: HeroEquipment, job_id: StringName) -> String:
 	return ", ".join(names)
 
 
-func _first_visit() -> bool:
-	return HubRules.is_first_visit(main.roster) and summary == null
+## The one hub message on screen now. A station's prompt comes first, then the run
+## summary, then the next step, and a tip only when none of them has the floor. Every
+## other piece of the hub asks here instead of deciding for itself.
+func current_message() -> StringName:
+	return HubRules.message(near != null and not _reading_board, summary_panel.visible, _next_step_shows(), true)
+
+
+## Whether a tip may show: tips ask for their turn through this.
+func tip_may_show() -> bool:
+	return current_message() == HubRules.MSG_TIP
+
+
+func _next_step_shows() -> bool:
+	return not next_step_line().is_empty() and not _tip_carries_next_step()
+
+
+## The first-fall tip ends with the same next step, so while it is due or showing it
+## stands in for the line instead of sitting beside it.
+func _tip_carries_next_step() -> bool:
+	return main.hud != null and main.hud.hints.wants(&"premise")
+
+
+func next_step_line() -> String:
+	return HubRules.next_step_line(main.roster, InputPrompt.for_action(INTERACT_ACTION))
 
 
 func _update_banners() -> void:
 	_hint_revision = InputPrompt.revision
-	_hint.visible = _first_visit() and near == null
-	_hint.text = "Walk east to the Gate and press %s to begin. %s attacks; try the dummy first if you like." % [
-		InputPrompt.for_action(INTERACT_ACTION), InputPrompt.by_device("Left click", "RT")]
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 14)
+	_hint.text = next_step_line()
+	_hint.show_line(active and not screen_open() and current_message() == HubRules.MSG_NEXT_STEP)
 	_lent_label.visible = not lent.is_empty()
 	if not lent.is_empty():
 		_lent_label.text = "Lent: %s, level %d · until you walk out of the hub" % [JobCatalog.get_display_name(lent["job_id"]), int(lent["level"])]
@@ -478,7 +513,9 @@ func interact() -> bool:
 			open_pedestal()
 		HubSpot.KIND_BOARD:
 			if summary != null:
-				summary_panel.show_summary(summary)
+				_reading_board = true
+				prompt.clear()
+				_show_summary()
 		_:
 			return false
 	return true
@@ -495,7 +532,7 @@ func gate_info() -> Dictionary:
 func enter_gate() -> bool:
 	var info := gate_info()
 	if not bool(info["open"]):
-		_say("The Gate is shut. %s" % info["reason"])
+		_say("Still shut.")
 		return false
 	end_lend()
 	_candidate_note = ""
@@ -507,7 +544,9 @@ func enter_gate() -> bool:
 ## A screen is about to pause the game, so nothing else would take these away.
 func _clear_floor() -> void:
 	summary_panel.hide()
+	_reading_board = false
 	prompt.clear()
+	_hint.show_line(false)
 
 
 func open_stones() -> void:
@@ -526,6 +565,18 @@ func open_stones() -> void:
 		"trial_clears": main._total_trial_clears(),
 	})
 	main.get_tree().paused = true
+
+
+## The summary opens with the hero's next step as its last line, only while someone
+## really waits.
+func _show_summary() -> void:
+	var step := HubRules.needs_place(main.roster.candidate.display_name) if main.roster.candidate != null else ""
+	summary_panel.show_summary(summary, step)
+
+
+func _on_summary_dismissed() -> void:
+	_reading_board = false
+	_refresh_spots()
 
 
 func _on_stones_closed() -> void:
@@ -795,6 +846,7 @@ func _mcp_state() -> Dictionary:
 		"spots": spots.map(func(spot: HubSpot) -> String: return String(spot.spot_id)),
 		"near": String(near.spot_id) if near != null else "",
 		"prompt": prompt.get_text() if prompt.visible else "",
+		"message": String(current_message()),
 		"summary_visible": summary_panel.visible,
 		"summary": summary.text() if summary != null else "",
 		"lent": lent.duplicate(),

@@ -119,9 +119,6 @@ func _test_guard_covers_every_button_and_key() -> void:
 	_key(screen, KEY_T)
 	_key(screen, KEY_ESCAPE)
 	_expect(title_requests.is_empty(), "no title request leaves a guarded screen")
-	_key(screen, KEY_D)
-	screen.details_button.pressed.emit()
-	_expect(not screen._mcp_state()["details_open"], "D and the Details button do nothing while guarded")
 	screen.end_input_guard()
 	screen.discard_button.pressed.emit()
 	_expect(screen._mcp_state()["pending_kind"] == "discard", "the Discard button works once the guard is released")
@@ -251,10 +248,13 @@ func _test_esc_cancels_before_title() -> void:
 	_expect(requested.size() == 1, "Esc on an idle screen returns to the title")
 	_key(screen, KEY_T)
 	_expect(requested.size() == 2, "T returns to the title")
+	var before := screen._mcp_state()
 	_key(screen, KEY_D)
-	_expect(screen._mcp_state()["details_open"] and screen.details_label.visible, "D opens the provider details")
-	_key(screen, KEY_D)
-	_expect(not screen.details_label.visible, "D closes them")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_Y
+	pad.pressed = true
+	_expect(not screen._pad_input(pad) and before == screen._mcp_state() and not screen.has_node("Center/Panel/Margin/Content/Strip/Details"),
+		"D and Y no longer toggle a separate breakdown")
 	main.free()
 	paused = false
 
@@ -299,9 +299,9 @@ func _test_discard_messages() -> void:
 	main = _resolution_main(&"mender", 5, [&"vanguard"], 1, [&"arcanist"], 1, 1)
 	screen = main.resolution_screen
 	_expect(
-		screen.discard_button.text == "Discard Hero 3 · needs 1 Echo Anchor · 1 held [X]"
+		screen.discard_button.text == "Discard Hero 3 [X]"
 		and not screen.discard_button.disabled
-		and not screen.discard_note.visible,
+		and screen.discard_note.visible and screen.discard_note.text == "Costs 1 Echo Anchor, you have 1",
 		"with an Anchor the Discard button is enabled and shows 1 held: %s" % screen.discard_button.text
 	)
 	screen.discard()
@@ -340,7 +340,7 @@ func _test_fallen_line_and_levels() -> void:
 	_expect(
 		hero.level == 12 and screen.visible
 		and screen.summary_label.text == "Hero 10 fell as an Arcanist. Killed by Slinger dart."
-		and screen.get_row_text(0).ends_with("Hero 10 · Arcanist · Lv 11"),
+		and screen.get_row_text(0).begins_with("[1] WAITING · Hero 10 · Arcanist · Lv 11\nReached 12"),
 		"the screen explains the death: %s | %s" % [screen.summary_label.text, screen.get_row_text(0)]
 	)
 	_expect(

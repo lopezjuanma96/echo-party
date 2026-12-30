@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/skill_sheets.gd" id="1"]
+
+[node name="SkillSheetsBusyScenario" type="Node"]
+script = ExtResource("1")
+bought = 0
+second_echo_buys = Array[StringName]([&"mend"])
+read_skill = &"mend"
+require_clear = true

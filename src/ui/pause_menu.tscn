@@ -4,6 +4,7 @@
 [ext_resource type="Theme" path="res://assets/ui/echo_party_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://src/ui/controls_guide.tscn" id="3_guide"]
 [ext_resource type="Script" path="res://src/main/roster_backdrop.gd" id="4_sky"]
+[ext_resource type="PackedScene" path="res://src/ui/options_screen.tscn" id="5_options"]
 
 [node name="PauseMenu" type="Control"]
 process_mode = 3
@@ -28,9 +29,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -224.0
-offset_top = -328.0
+offset_top = -260.0
 offset_right = 224.0
-offset_bottom = 328.0
+offset_bottom = 260.0
 
 [node name="Menu" type="VBoxContainer" parent="."]
 anchors_preset = 8
@@ -39,9 +40,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -184.0
-offset_top = -338.0
+offset_top = -250.0
 offset_right = 184.0
-offset_bottom = 312.0
+offset_bottom = 250.0
 theme_override_constants/separation = 10
 alignment = 1
 
@@ -55,64 +56,45 @@ vertical_alignment = 1
 
 [node name="Run" type="Label" parent="Menu"]
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"GuideText"
 horizontal_alignment = 1
 
 [node name="Resume" type="Button" parent="Menu"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 58)
 focus_neighbor_top = NodePath("../Quit")
 theme_type_variation = &"MenuButtonLarge"
 text = "Resume"
 
 [node name="Controls" type="Button" parent="Menu"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 58)
 theme_type_variation = &"MenuButtonLarge"
 text = "Controls"
 
-[node name="Detail" type="Button" parent="Menu"]
+[node name="Options" type="Button" parent="Menu"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 46)
-theme_override_font_sizes/font_size = 19
-text = "HUD detail: Compact  [F10]"
-
-[node name="Size" type="Button" parent="Menu"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 46)
-theme_override_font_sizes/font_size = 19
-text = "HUD size: Auto"
-
-[node name="Casting" type="Button" parent="Menu"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 46)
-theme_override_font_sizes/font_size = 19
-text = "Casting: Click"
-
-[node name="Rumble" type="Button" parent="Menu"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 46)
-theme_override_font_sizes/font_size = 19
-text = "Rumble: On"
-
-[node name="Shake" type="Button" parent="Menu"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 46)
-theme_override_font_sizes/font_size = 19
-text = "Screen shake: On"
+custom_minimum_size = Vector2(0, 58)
+theme_type_variation = &"MenuButtonLarge"
+text = "Options"
 
 [node name="Title" type="Button" parent="Menu"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 58)
 theme_type_variation = &"MenuButtonLarge"
 text = "Quit to title"
 
 [node name="Quit" type="Button" parent="Menu"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 58)
 focus_neighbor_bottom = NodePath("../Resume")
 theme_type_variation = &"MenuButtonLarge"
 text = "Quit game"
+
+[node name="Prompt" type="Label" parent="Menu"]
+layout_mode = 2
+theme_type_variation = &"GuideText"
+horizontal_alignment = 1
 
 [node name="Confirm" type="VBoxContainer" parent="."]
 visible = false
@@ -157,3 +139,6 @@ theme_override_font_sizes/font_size = 24
 text = "Quit to title"
 
 [node name="Guide" parent="." instance=ExtResource("3_guide")]
+
+[node name="Options" parent="." instance=ExtResource("5_options")]
+color = Color(0, 0, 0, 0)

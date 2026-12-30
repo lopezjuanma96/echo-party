@@ -24,12 +24,20 @@ func setup(new_main: Node, new_settings: HudSettings) -> void:
 	settings = new_settings
 	name = "FirstHints"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The same inner margin as the hub's cards, so the words never touch the edge.
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 16)
+	for side in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	add_child(margin)
 	_label.custom_minimum_size.x = 440.0
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.add_theme_font_size_override(&"font_size", 17)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_label)
+	margin.add_child(_label)
 	hide()
 
 
@@ -46,11 +54,16 @@ func _step_aside(away: bool) -> void:
 
 
 func step(delta: float) -> void:
-	# A tip steps aside for any open screen and for a station's own prompt.
-	_step_aside(main.get_tree().paused or (main.in_hub and main.hub.near != null))
+	# A tip steps aside for any open screen, and in the hub for whatever else the hub
+	# is saying: a station's prompt, the run summary, the next step.
+	var hub_busy: bool = main.in_hub and not main.hub.tip_may_show()
+	_step_aside(main.get_tree().paused or hub_busy)
 	if main.get_tree().paused:
 		return
 	if current.is_empty():
+		# A new tip never starts while the hub says something else.
+		if hub_busy:
+			return
 		_gap -= delta
 		if _gap > 0.0:
 			return
@@ -66,6 +79,12 @@ func step(delta: float) -> void:
 		hide()
 		current = &""
 		_gap = GAP_SECONDS
+
+
+## Whether this tip is showing now, or is due and still unseen: the hub asks, so its own
+## line can give way to a tip that already says the same thing.
+func wants(id: StringName) -> bool:
+	return current == id or (not settings.hints_seen.has(id) and _is_due(id))
 
 
 func _present(id: StringName) -> void:
@@ -89,7 +108,7 @@ func _is_due(id: StringName) -> bool:
 	var fighting := runner.state == RoomRunner.STATE_FIGHTING
 	match id:
 		&"premise":
-			return main.in_hub
+			return main.in_hub and HubRules.is_first_fall(main.roster)
 		&"controls":
 			return not main.in_hub and fighting
 		&"level_up":
@@ -117,7 +136,7 @@ func _is_breakable_cast(node: Node) -> bool:
 static func text_for(id: StringName) -> String:
 	match id:
 		&"premise":
-			return "Every hero who falls can come back as an echo: an ally that fights with the build you gave them. Walk to the gate to start a run."
+			return "Your fallen hero can come back as an echo: an ally that fights with the build you gave them. Take them to the Echo Stones."
 		&"controls":
 			return "%s attacks where you aim. %s dodges through danger." % [
 				InputPrompt.for_action(&"basic_attack"), InputPrompt.for_action(&"dodge"),

@@ -14,6 +14,8 @@ const RECORD_LEVELS := [7, 4, 6, 3]
 ## Spends this many queued choices (the second option each) once the sheets are open,
 ## so Undo shows on the sheets that spent one.
 @export var spend_choices := 0
+## True puts the hero one level short of 3, so the sheets open on the job choice.
+@export var job_choice := false
 
 
 func _ready() -> void:
@@ -21,7 +23,7 @@ func _ready() -> void:
 	main.save_path = ""
 	add_child(main)
 	main.document.next_hero_number = 5
-	main.apply_scenario(&"vanguard", &"", 4, &"")
+	main.apply_scenario(&"vanguard", &"", 2 if job_choice else 4, &"")
 	main.get_node("Enemies").set_population(0)
 	main.player.take_loot(&"clapper_charm")
 	main.player.take_loot(&"rally_flask")
@@ -38,7 +40,9 @@ func _ready() -> void:
 		echo.grant_shared_experience(HeroProgression.xp_to_reach(echo_level))
 		main.roster.party.append(record)
 		main.echoes.append(echo)
-	if grant_pending_levels:
+	if job_choice:
+		main.debug_grant_experience(HeroProgression.xp_to_next(2))
+	elif grant_pending_levels:
 		main.debug_grant_experience(155)
 	if require_clear:
 		var enemy := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor

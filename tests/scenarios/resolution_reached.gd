@@ -2,7 +2,7 @@ extends Node
 ## Hero 10's death at 12:30 (playtest 2026-12-28): the hero reached level 12 with
 ## one choice unspent, a Slinger dart finished them, and both roster zones are
 ## full. Frames: 0 s the opening screen, 1 s a pending loss on Party 1, 2 s the
-## provider details open.
+## placement cancelled.
 
 const MAIN_SCENE := preload("res://src/main/main.tscn")
 
@@ -45,4 +45,3 @@ func _process(delta: float) -> void:
 	elif _step == 1 and _time >= 2.0:
 		_step = 2
 		screen.cancel()
-		screen.toggle_details()

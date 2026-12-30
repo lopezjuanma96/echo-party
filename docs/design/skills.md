@@ -16,6 +16,12 @@ points it will have; it uses the ranks it has replayed so far.
 
 Undo works until the sheets close, newest first across attributes, job and skills.
 
+On the sheets a sheet opens on Skills when spending points is all it has to do, and on
+Build when an attribute waits. The footer counts the points ("2 skill points · Tab opens
+Skills") and says "No choices pending" only when no point and no attribute is left. The
+text on the sheets tells distances in steps (1 step = 32 px, half a floor tile, rounded to
+the nearest half); the numbers below stay in pixels.
+
 ## Vanguard
 - Guard (slot 1, free at 3): rank 2 3.0 s / radius 150; rank 3 3.5 s / 170 / cooldown 9 s.
 - Shield Bash (slot 2, free at 6): rank 2 damage x2.0, cooldown 6.5 s; rank 3 x2.5, 6.0 s, knockback 120.

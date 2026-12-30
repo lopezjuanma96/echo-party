@@ -23,6 +23,7 @@ var _lend: Button
 var _return: Button
 var _close: Button
 var _summary: Label
+var _prompt_revision := -1
 
 
 func _ready() -> void:
@@ -47,6 +48,7 @@ func _ready() -> void:
 	for side in ["top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 18)
 	panel.add_child(margin)
+	ArmouryScreen.keep_even(panel, margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 10)
 	margin.add_child(column)
@@ -63,7 +65,7 @@ func _ready() -> void:
 	note.custom_minimum_size.x = 560.0
 	column.add_child(note)
 	var jobs := HBoxContainer.new()
-	jobs.add_theme_constant_override(&"separation", 8)
+	jobs.add_theme_constant_override(&"separation", ArmouryScreen.GAP)
 	column.add_child(jobs)
 	for job in HeroProgression.JOB_IDS:
 		var button := _choice_button(JobCatalog.get_display_name(job), 170.0)
@@ -71,7 +73,7 @@ func _ready() -> void:
 		jobs.add_child(button)
 		_job_buttons[job] = button
 	var levels := HBoxContainer.new()
-	levels.add_theme_constant_override(&"separation", 8)
+	levels.add_theme_constant_override(&"separation", ArmouryScreen.GAP)
 	column.add_child(levels)
 	for lend_level in HubRules.LEND_LEVELS:
 		var button := _choice_button("Level %d" % lend_level, 125.0)
@@ -82,30 +84,34 @@ func _ready() -> void:
 	_summary.theme_type_variation = &"GuideText"
 	column.add_child(_summary)
 	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override(&"separation", 10)
+	actions.add_theme_constant_override(&"separation", ArmouryScreen.GAP)
 	column.add_child(actions)
 	_lend = Button.new()
 	_lend.custom_minimum_size = Vector2(220.0, 42.0)
 	_lend.pressed.connect(_on_lend)
+	ArmouryScreen.ring(_lend)
 	actions.add_child(_lend)
 	_return = Button.new()
 	_return.text = "Give it back"
 	_return.custom_minimum_size = Vector2(170.0, 42.0)
 	_return.pressed.connect(_on_return)
+	ArmouryScreen.ring(_return)
 	_return.visible = lent
 	actions.add_child(_return)
 	_close = Button.new()
-	_close.text = "Back [Esc]"
 	_close.custom_minimum_size = Vector2(150.0, 42.0)
 	_close.pressed.connect(close)
+	ArmouryScreen.ring(_close)
 	actions.add_child(_close)
 	_link()
+	_refresh_prompts()
 
 
 func _choice_button(text: String, width: float) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(width, 40.0)
+	ArmouryScreen.ring(button)
 	return button
 
 
@@ -123,10 +129,22 @@ func _link() -> void:
 			button.focus_neighbor_bottom = button.get_path_to(below[mini(index, below.size() - 1)])
 
 
+func _process(_delta: float) -> void:
+	if visible and _prompt_revision != InputPrompt.revision:
+		_refresh_prompts()
+
+
+## The Back button names the device used last. The focus and the choices stay as they are.
+func _refresh_prompts() -> void:
+	_prompt_revision = InputPrompt.revision
+	_close.text = "Back %s" % InputPrompt.by_device("[Esc]", "(B)")
+
+
 func present(is_lent: bool) -> void:
 	lent = is_lent
 	show()
 	_refresh()
+	_refresh_prompts()
 	(_job_buttons[job_id] as Button).grab_focus()
 
 

@@ -24,8 +24,6 @@ const RESULT_COMMITTED := &"committed"
 const KIND_MOVE := &"move"
 const KIND_DISCARD := &"discard"
 const Card := preload("res://src/main/resolution_card.gd")
-const ICONS := "res://assets/art/roster_icons.png"
-const ICON_FRAMES := {&"anchor": 0, &"interrupt": 1, &"area": 2, &"sustain": 3, &"range": 4}
 ## Clicks and keys are ignored until every combat input is up and this long has
 ## passed, so the rapid attack clicks of a death cannot land on a row.
 const INPUT_GUARD_SECONDS := 0.4
@@ -49,12 +47,12 @@ const CAUSE_LABELS := {
 @onready var title_label: Label = $Center/Panel/Margin/Content/Title
 @onready var summary_label: Label = $Center/Panel/Margin/Content/Summary
 @onready var trial_label: Label = $Center/Panel/Margin/Content/Strip/Trial
-@onready var details_button: Button = $Center/Panel/Margin/Content/Strip/Details
+@onready var legend: Label = $Center/Panel/Margin/Content/Strip/Legend
 @onready var notes_row: Control = $Center/Panel/Margin/Content/Notes
 @onready var missing_label: Label = $Center/Panel/Margin/Content/Notes/Missing
 @onready var capacity_label: Label = $Center/Panel/Margin/Content/Notes/Unlock
-@onready var details_label: Label = $Center/Panel/Margin/Content/DetailsLine
-@onready var outcome_label: Label = $Center/Panel/Margin/Content/Outcome
+@onready var preview_label: Label = $Center/Panel/Margin/Content/Decision/Preview
+@onready var outcome_label: Label = $Center/Panel/Margin/Content/Decision/Outcome
 @onready var title_button: Button = $Center/Panel/Margin/Content/Buttons/Title
 @onready var discard_box: Control = $Center/Panel/Margin/Content/Buttons/DiscardBox
 @onready var discard_button: Button = $Center/Panel/Margin/Content/Buttons/DiscardBox/Discard
@@ -81,7 +79,7 @@ var _outcome_text := ""
 var _coverage := ""
 var _needs: Array = []
 var _need_marks: Array[Label] = []
-var _details_open := false
+var _arrow_focus := false
 var _guard_left := 0.0
 var hub_mode := false
 var _prompt_revision := -1
@@ -96,13 +94,11 @@ func _ready() -> void:
 	cancel_button.pressed.connect(_guarded.bind(cancel))
 	start_button.pressed.connect(_guarded.bind(start))
 	title_button.pressed.connect(_guarded.bind(request_title))
-	details_button.pressed.connect(_guarded.bind(toggle_details))
 
 
 func _process(delta: float) -> void:
 	if visible and _prompt_revision != InputPrompt.revision:
 		_refresh()
-		_sync_focus()
 	if _guard_left <= 0.0:
 		return
 	if combat_input_held():
@@ -140,6 +136,7 @@ func present(new_roster: Roster, new_context: Dictionary = {}) -> void:
 	_context = new_context.duplicate(true)
 	anchors = maxi(int(_context.get("anchors", 0)), 0)
 	hub_mode = bool(_context.get("hub", false))
+	_arrow_focus = false
 	_selected = {}
 	_pending = {}
 	_guard_left = INPUT_GUARD_SECONDS
@@ -155,14 +152,14 @@ func present(new_roster: Roster, new_context: Dictionary = {}) -> void:
 	_build_trial()
 	show()
 	_refresh()
-	_sync_focus()
 
 
 func select_row(zone: StringName, index: int) -> StringName:
 	if not visible or roster == null:
 		return RESULT_IGNORED
 	var location := {"zone": zone, "index": index}
-	if _row_index_of(location) < 0:
+	var row_index := _row_index_of(location)
+	if row_index < 0 or not row_buttons[row_index].visible:
 		return RESULT_IGNORED
 	if not _pending.is_empty():
 		if _pending["kind"] == KIND_MOVE and _same_location(_pending["dest"], location):
@@ -174,7 +171,7 @@ func select_row(zone: StringName, index: int) -> StringName:
 			_set_outcome("That slot is empty. Pick a hero to move first.")
 			return RESULT_REJECTED
 		_selected = location
-		_set_outcome(_moving_text(record, location))
+		_set_outcome("")
 		return RESULT_SELECTED
 	if _same_location(_selected, location):
 		_selected = {}
@@ -183,10 +180,10 @@ func select_row(zone: StringName, index: int) -> StringName:
 	if zone == Roster.ZONE_CANDIDATE:
 		var candidate_record := _record_at(location)
 		if candidate_record == null:
-			_set_outcome("There is no candidate. The candidate row cannot be a destination.")
+			_set_outcome("Nobody is waiting. Pick a party or memorial slot.")
 			return RESULT_REJECTED
 		_selected = location
-		_set_outcome(_moving_text(candidate_record, location))
+		_set_outcome("")
 		return RESULT_SELECTED
 	return _try_move(_selected, location)
 
@@ -224,12 +221,17 @@ func discard() -> StringName:
 		return RESULT_REJECTED
 	if not _pending.is_empty() and _pending["kind"] == KIND_DISCARD:
 		return confirm()
+	var copy := _copy_roster()
+	if copy == null or not copy.discard_candidate(anchors)["ok"]:
+		_set_outcome("Cannot preview this discard.")
+		return RESULT_REJECTED
 	_selected = {}
-	_pending = {"kind": KIND_DISCARD, "lost_name": roster.candidate.display_name}
-	_set_outcome(
-		"Spend 1 Echo Anchor and discard %s for good?\nPress %s again or %s to confirm, %s to cancel."
-		% [roster.candidate.display_name, InputPrompt.by_device("X", "X"), InputPrompt.by_device("Enter", "Start"), InputPrompt.by_device("Esc", "B")]
-	)
+	_pending = {
+		"kind": KIND_DISCARD,
+		"lost_name": roster.candidate.display_name,
+		"coverage": _coverage_line(copy, "would cover"),
+	}
+	_refresh()
 	return RESULT_PENDING
 
 
@@ -253,16 +255,11 @@ func request_title() -> bool:
 	return true
 
 
-func toggle_details() -> void:
-	_details_open = not _details_open
-	_refresh()
-
-
 func can_start() -> bool:
 	return visible and roster != null and roster.candidate == null
 
 
-## A controller needs something focused the moment the screen opens.
+## Leave the Echo Stones, or start the run outside the hub.
 func start() -> bool:
 	if hub_mode and visible:
 		_selected = {}
@@ -285,8 +282,10 @@ func start() -> bool:
 func get_text() -> String:
 	var lines: Array[String] = [title_label.text, summary_label.text]
 	for index in _row_locations.size():
-		lines.append(row_buttons[index].full_text())
+		if row_buttons[index].visible:
+			lines.append(row_buttons[index].full_text())
 	lines.append_array([
+		preview_label.text,
 		outcome_label.text,
 		trial_label.text,
 		_coverage,
@@ -299,7 +298,7 @@ func get_text() -> String:
 
 
 func get_row_text(row_index: int) -> String:
-	if row_index < 0 or row_index >= _row_locations.size():
+	if row_index < 0 or row_index >= _row_locations.size() or not row_buttons[row_index].visible:
 		return ""
 	return row_buttons[row_index].full_text()
 
@@ -316,29 +315,41 @@ func get_outcome_text() -> String:
 ## the controller's A), so it is taken before the focused button can use it.
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
-		_unhandled_input(event)
+	if not visible or not input_ready():
+		return
+	if key != null and key.pressed and not key.echo:
+		if key.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			_unhandled_input(event)
+		elif key.physical_keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+			_arrow_focus = true
+			if get_viewport().gui_get_focus_owner() == null:
+				_sync_focus()
+				get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and _arrow_focus:
+		_arrow_focus = false
+		_sync_focus()
 
 
-## With a pad the buttons take focus, so the D-pad and A work them; with a mouse and
-## keyboard they stay unfocused so Enter and the number keys keep their own meaning.
+## Let the D-pad and arrows navigate the same controls. Restore row focus
+## when a confirmation hides the focused button or the waiting hero leaves.
 func _sync_focus() -> void:
-	_prompt_revision = InputPrompt.revision
 	var pad := InputPrompt.device == InputPrompt.Device.GAMEPAD
-	var controls: Array[Button] = [details_button, title_button, discard_button, confirm_button, cancel_button, start_button]
+	var controls: Array[Button] = [title_button, discard_button, confirm_button, cancel_button, start_button]
 	controls.append_array(row_buttons)
 	for button in controls:
-		button.focus_mode = Control.FOCUS_ALL if pad else Control.FOCUS_NONE
-	if not pad:
-		var owner := get_viewport().gui_get_focus_owner()
-		if owner != null and is_ancestor_of(owner):
-			owner.release_focus()
-	elif visible and not (get_viewport().gui_get_focus_owner() != null and is_ancestor_of(get_viewport().gui_get_focus_owner())):
-		row_buttons[0].grab_focus()
+		button.focus_mode = Control.FOCUS_ALL if pad or _arrow_focus else Control.FOCUS_NONE
+	if not visible or not (pad or _arrow_focus):
+		return
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner != null and is_ancestor_of(owner) and owner.is_visible_in_tree():
+		return
+	for row in row_buttons:
+		if row.visible:
+			row.grab_focus()
+			return
 
 
-## Pad buttons: B cancels like Esc, X discards, Y shows details, Start confirms or
-## starts. A and the D-pad act through focus.
+## B cancels, X discards, Start confirms or starts. A acts through focus.
 func _pad_input(event: InputEvent) -> bool:
 	var pad := event as InputEventJoypadButton
 	if pad == null or not pad.pressed:
@@ -352,8 +363,6 @@ func _pad_input(event: InputEvent) -> bool:
 					request_title()
 		JOY_BUTTON_X:
 			discard()
-		JOY_BUTTON_Y:
-			toggle_details()
 		JOY_BUTTON_START:
 			if not _pending.is_empty():
 				confirm()
@@ -368,7 +377,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not input_ready():
 		return
 	if _pad_input(event):
-		_refresh()
 		get_viewport().set_input_as_handled()
 		return
 	var key := event as InputEventKey
@@ -380,8 +388,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if row_slot < _row_locations.size():
 			_press_row(row_slot)
 	elif key.physical_keycode == KEY_ESCAPE:
-		# A selection or pending loss is cancelled first; Esc on an idle
-		# screen leaves for the title.
+		# Cancel the preview first. Esc from idle closes the screen.
 		if not cancel():
 			if hub_mode:
 				start()
@@ -391,8 +398,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		cancel()
 	elif key.physical_keycode == KEY_T:
 		request_title()
-	elif key.physical_keycode == KEY_D:
-		toggle_details()
 	elif key.physical_keycode == KEY_X:
 		discard()
 	elif key.physical_keycode == KEY_ENTER or key.physical_keycode == KEY_KP_ENTER:
@@ -403,7 +408,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		handled = false
 	if handled:
-		_refresh()
 		get_viewport().set_input_as_handled()
 
 
@@ -411,7 +415,6 @@ func _on_row_pressed(row_index: int) -> void:
 	if not input_ready():
 		return
 	_press_row(row_index)
-	_refresh()
 
 
 ## Runs a button's action once the screen accepts input.
@@ -419,7 +422,6 @@ func _guarded(action: Callable) -> void:
 	if not input_ready():
 		return
 	action.call()
-	_refresh()
 
 
 func _press_row(row_index: int) -> void:
@@ -442,35 +444,58 @@ func _zones_full() -> bool:
 	)
 
 
+func _copy_roster() -> Roster:
+	return Roster.from_dict(roster.to_dict(), roster.get_party_slots(), roster.get_memorial_slots())
+
+
 func _try_move(source: Dictionary, dest: Dictionary) -> StringName:
-	var preview := roster.preview(source, dest)
-	if not bool(preview["ok"]):
-		_set_outcome("Cannot move: %s" % String(preview["reason"]))
+	var copy := _copy_roster()
+	if copy == null:
+		_set_outcome("Cannot preview this move.")
 		return RESULT_REJECTED
-	var lost_id := String(preview["lost_id"])
-	var text := _describe_move(source, dest, lost_id)
-	if not lost_id.is_empty():
-		_pending = {
-			"kind": KIND_MOVE,
-			"source": source,
-			"dest": dest,
-			"text": text,
-			"lost_id": lost_id,
-			"lost_name": _name_for_id(lost_id),
-		}
-		_set_outcome(
-			"%s — %s will be lost for good.\nPress the same row again or %s to confirm, %s to cancel."
-			% [text, _pending["lost_name"], InputPrompt.by_device("Enter", "Start"), InputPrompt.by_device("Esc", "B")]
-		)
-		return RESULT_PENDING
-	var result := roster.move(source, dest)
+	var result := copy.move(source, dest)
 	if not bool(result["ok"]):
 		_set_outcome("Cannot move: %s" % String(result["reason"]))
 		return RESULT_REJECTED
-	_selected = {}
-	_set_outcome("Done: %s" % text)
-	roster_changed.emit()
-	return RESULT_COMMITTED
+	var lost_id := String(result["lost_id"])
+	var text := _describe_move(source, dest, lost_id)
+	# Nothing is lost, so another swap takes it back: no confirmation.
+	if lost_id.is_empty():
+		roster.move(source, dest)
+		_selected = {}
+		_set_outcome("Done: %s\n%s" % [text, _coverage_line(roster, "covers")])
+		roster_changed.emit()
+		return RESULT_COMMITTED
+	_pending = {
+		"kind": KIND_MOVE,
+		"source": source,
+		"dest": dest,
+		"text": text,
+		"lost_name": _name_for_id(lost_id),
+		"coverage": _coverage_line(copy, "would cover"),
+	}
+	_refresh()
+	return RESULT_PENDING
+
+
+func _coverage_line(party_roster: Roster, verb: String) -> String:
+	var result := PartyNeeds.evaluate(party_roster.party_provider_ids(), _needs)
+	var covered: Array = result["covered"].keys()
+	var missing: Array = result["uncovered"]
+	if covered.is_empty():
+		return "Party %s none of the Trial needs. Missing %s." % [verb, _need_list(missing)]
+	var line := "Party %s %s." % [verb, _need_list(covered)]
+	return line + (" All needs covered." if missing.is_empty() else " Still missing %s." % _need_list(missing))
+
+
+static func _need_list(needs: Array) -> String:
+	var words: Array[String] = []
+	for need: StringName in needs:
+		words.append(PartyNeeds.need_label(need).to_lower())
+	if words.size() < 2:
+		return "".join(words)
+	var last: String = words.pop_back()
+	return ", ".join(words) + " and " + last
 
 
 func _commit_discard() -> StringName:
@@ -507,7 +532,7 @@ func _place_label(location: Dictionary) -> String:
 	var zone := StringName(location["zone"])
 	var index := int(location["index"])
 	if zone == Roster.ZONE_CANDIDATE:
-		return "Candidate"
+		return "Waiting"
 	var records := roster.party if zone == Roster.ZONE_PARTY else roster.memorial
 	return "%s %d" % ["Party" if zone == Roster.ZONE_PARTY else "Memorial", mini(index, records.size()) + 1]
 
@@ -544,9 +569,27 @@ func _set_outcome(text: String) -> void:
 	_refresh()
 
 
+## Rebuild the instructions on device changes, including during a confirmation.
+func _instructions() -> String:
+	if _pending.is_empty():
+		if _outcome_text.is_empty() and not _selected.is_empty():
+			return _moving_text(_record_at(_selected), _selected)
+		return _outcome_text
+	var accept := InputPrompt.by_device("Enter", "Start")
+	var back := InputPrompt.by_device("Esc", "B")
+	if _pending["kind"] == KIND_DISCARD:
+		return "Spend 1 Echo Anchor and discard %s for good?\nPress X again or %s to confirm, %s to cancel." % [
+			_pending["lost_name"], accept, back,
+		]
+	return "%s — %s will be lost for good.\nPress the same row again or %s to confirm, %s to cancel." % [
+		_pending["text"], _pending["lost_name"], accept, back,
+	]
+
+
 func _refresh() -> void:
 	if roster == null:
 		return
+	_prompt_revision = InputPrompt.revision
 	_rebuild_row_locations()
 	title_label.text = String(_context.get("title", "ROSTER RESOLUTION"))
 	var summary := String(_context.get("summary", ""))
@@ -554,48 +597,51 @@ func _refresh() -> void:
 		summary = String(_context.get("waiting_summary", summary))
 	summary_label.text = summary
 	summary_label.visible = not summary_label.text.is_empty()
+	var missing := _refresh_coverage()
+	legend.hide()
 	for index in row_buttons.size():
 		var button := row_buttons[index]
-		button.visible = index < _row_locations.size()
+		button.visible = index < _row_locations.size() and not (index == 0 and hub_mode and roster.candidate == null)
 		if button.visible:
-			_refresh_row(index)
-	outcome_label.text = _outcome_text
+			_refresh_row(index, missing)
+	outcome_label.text = _instructions()
 	var warning := not _pending.is_empty()
 	outcome_label.theme_type_variation = &"LossNotice" if warning else &"Notice"
-	if warning:
-		var is_discard: bool = _pending["kind"] == KIND_DISCARD
-		confirm_button.text = "%s %s" % ["Confirm discard" if is_discard else "Confirm loss", InputPrompt.by_device("[Enter]", "(Start)")]
-	_refresh_coverage()
+	preview_label.text = String(_pending.get("coverage", ""))
+	preview_label.visible = warning
+	confirm_button.visible = warning
+	var action := "Confirm discard" if _pending.get("kind") == KIND_DISCARD else "Confirm loss"
+	confirm_button.text = "%s %s" % [action, InputPrompt.by_device("[Enter]", "(Start)")]
 	_refresh_discard()
-	details_button.text = "%s %s" % ["Hide details" if _details_open else "Details", InputPrompt.by_device("[D]", "(Y)")]
+	title_button.text = InputPrompt.by_device("Return to title [T]", "Return to title")
 	cancel_button.text = "Cancel %s" % InputPrompt.by_device("[Esc]", "(B)")
-	details_label.visible = _details_open
-	details_label.text = _coverage
 	capacity_label.text = ""
 	var clears := int(_context.get("trial_clears", 0))
 	var unlocks: Array = _context.get("unlocks", [])
 	if not RosterCapacity.next_unlock(unlocks, clears).is_empty():
 		capacity_label.text = RosterCapacity.hint_text(unlocks, clears)
 	notes_row.visible = not missing_label.text.is_empty() or not capacity_label.text.is_empty()
-	confirm_button.visible = warning
+	start_button.visible = _pending.is_empty()
 	cancel_button.disabled = _selected.is_empty() and _pending.is_empty()
 	start_button.disabled = roster.candidate != null and not hub_mode
 	start_button.text = "Start run %s" % InputPrompt.by_device("[Enter]", "(Start)") if roster.candidate == null else "Place hero first"
 	if hub_mode:
-		start_button.text = "Back to the hub %s" % InputPrompt.by_device("[Enter]", "(B)")
+		start_button.text = "Back to the hub %s" % InputPrompt.by_device("[Enter]", "(Start)")
+	_sync_focus()
 
 
-## The Discard button carries its cost, the Anchor count and the hero it is for;
-## when no Anchor is held the note under it says where to get one.
 func _refresh_discard() -> void:
 	var candidate := roster.candidate
 	discard_box.visible = candidate != null and _pending.is_empty()
-	if candidate == null:
+	if not discard_box.visible:
+		discard_button.text = ""
+		discard_note.text = ""
 		return
-	discard_button.text = "Discard %s · needs 1 Echo Anchor · %d held %s" % [candidate.display_name, anchors, InputPrompt.by_device("[X]", "(X)")]
+	discard_button.text = "Discard %s %s" % [candidate.display_name, InputPrompt.by_device("[X]", "(X)")]
 	discard_button.disabled = anchors <= 0
-	discard_note.text = "Clear a Trial to earn one" if anchors <= 0 else ""
-	discard_note.visible = anchors <= 0
+	discard_note.text = "Costs 1 Echo Anchor, you have %d" % anchors
+	if anchors <= 0:
+		discard_note.text += "\nClear a Trial to earn one"
 
 
 func _rebuild_row_locations() -> void:
@@ -609,12 +655,12 @@ func _rebuild_row_locations() -> void:
 		_row_locations.resize(MAX_ROWS)
 
 
-func _refresh_row(row_index: int) -> void:
+func _refresh_row(row_index: int, missing: Array) -> void:
 	var location := _row_locations[row_index]
 	var button := row_buttons[row_index]
 	var record := _record_at(location)
 	var zone := StringName(location["zone"])
-	var heading := "CANDIDATE"
+	var heading := "WAITING"
 	if zone == Roster.ZONE_PARTY:
 		heading = "PARTY %d" % (int(location["index"]) + 1)
 	elif zone == Roster.ZONE_MEMORIAL:
@@ -622,10 +668,14 @@ func _refresh_row(row_index: int) -> void:
 	var content := "— none —" if zone == Roster.ZONE_CANDIDATE else "— empty —"
 	var job_id := &""
 	var note := ""
+	var provider := &""
 	if record != null:
 		var build := record.replay_progression()
 		job_id = build.get_job_id()
 		content = hero_label(record, build)
+		provider = PartyNeeds.provider_id(job_id, record.get_equipment())
+		if provider != job_id:
+			content += " · " + PartyNeeds.member_label(provider)
 		if zone == Roster.ZONE_CANDIDATE:
 			note = String(_context.get("candidate_note", ""))
 	var selected := not _selected.is_empty() and _same_location(_selected, location)
@@ -634,22 +684,15 @@ func _refresh_row(row_index: int) -> void:
 		or (_pending.get("kind") == KIND_DISCARD and zone == Roster.ZONE_CANDIDATE)
 	)
 	button.present(row_index + 1, heading, zone, content, job_id, selected, losing, note)
-
-
-func _icon_texture(id: StringName) -> Texture2D:
-	if ICON_FRAMES.has(id) and ResourceLoader.exists(ICONS):
-		var frame := AtlasTexture.new()
-		frame.atlas = load(ICONS)
-		frame.region = Rect2(16 * int(ICON_FRAMES[id]), 0, 16, 16)
-		return frame
-	return null
+	if button.show_coverage(provider, _needs, missing):
+		legend.show()
 
 
 func _icon(id: StringName) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.custom_minimum_size = Vector2(32, 32)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.texture = _icon_texture(id)
+	icon.texture = Card.icon_texture(id)
 	return icon
 
 
@@ -675,11 +718,10 @@ func _build_trial() -> void:
 		_need_marks.append(mark)
 
 
-## Ticks and crosses on the need chips, the short "Missing" line (only when a
-## need is open), and the provider breakdown the Details toggle shows.
-func _refresh_coverage() -> void:
-	var jobs := roster.party_provider_ids()
-	var covered := PartyNeeds.covered(jobs, _needs)
+## Only the current party counts toward the header, even during a preview.
+func _refresh_coverage() -> Array:
+	var result := PartyNeeds.evaluate(roster.party_provider_ids(), _needs)
+	var covered: Dictionary = result["covered"]
 	var parts: Array[String] = []
 	for index in _needs.size():
 		var need := StringName(_needs[index])
@@ -690,7 +732,8 @@ func _refresh_coverage() -> void:
 		var part := "%s %s" % [PartyNeeds.need_label(need), mark.text]
 		parts.append(part + " " + PartyNeeds.member_label(covered[need]) if found else part)
 	_coverage = "Roster covers: " + (" · ".join(parts) if not parts.is_empty() else "no Trial needs")
-	missing_label.text = _missing_text(PartyNeeds.uncovered(jobs, _needs))
+	missing_label.text = _missing_text(result["uncovered"])
+	return result["uncovered"]
 
 
 static func _missing_text(uncovered: Array[StringName]) -> String:
@@ -784,7 +827,8 @@ func _mcp_state() -> Dictionary:
 		if roster.candidate != null:
 			candidate_state = _record_state(roster.candidate)
 		for index in _row_locations.size():
-			row_texts.append(row_buttons[index].full_text())
+			if row_buttons[index].visible:
+				row_texts.append(row_buttons[index].full_text())
 	var selected_text := ""
 	if not _selected.is_empty():
 		selected_text = "%s:%d" % [String(_selected["zone"]), int(_selected["index"])]
@@ -808,5 +852,5 @@ func _mcp_state() -> Dictionary:
 		"pending_lost_name": String(_pending.get("lost_name", "")),
 		"discard_enabled": discard_box.visible and not discard_button.disabled,
 		"input_ready": input_ready(),
-		"details_open": _details_open,
+		"preview_text": preview_label.text,
 	}

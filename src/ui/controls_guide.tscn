@@ -8,9 +8,9 @@ anchor_bottom = 1.0
 color = Color(0.035, 0.04, 0.11, 0.88)
 
 [node name="Panel" type="PanelContainer" parent="."]
-offset_left = 76.0
+offset_left = 38.0
 offset_top = 36.0
-offset_right = 1204.0
+offset_right = 1242.0
 offset_bottom = 684.0
 
 [node name="Content" type="VBoxContainer" parent="Panel"]
@@ -27,13 +27,12 @@ horizontal_alignment = 1
 
 [node name="Columns" type="HBoxContainer" parent="Panel/Content"]
 layout_mode = 2
-theme_override_constants/separation = 56
+theme_override_constants/separation = 40
 alignment = 1
 
 [node name="HudDetail" type="Label" parent="Panel/Content"]
 layout_mode = 2
 theme_type_variation = &"GuideText"
-text = "F10   ·   Compact / Full HUD     ·     HUD size in Pause"
 horizontal_alignment = 1
 
 [node name="Back" type="Button" parent="Panel/Content"]

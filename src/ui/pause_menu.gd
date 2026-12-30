@@ -20,11 +20,7 @@ var hub_mode := false
 
 func _ready() -> void:
 	super()
-	$Menu/Detail.pressed.connect(detail_requested.emit)
-	$Menu/Size.pressed.connect(size_requested.emit)
-	$Menu/Casting.pressed.connect(casting_requested.emit)
-	$Menu/Rumble.pressed.connect(rumble_requested.emit)
-	$Menu/Shake.pressed.connect(shake_requested.emit)
+	options.toggle_requested.connect(_toggle_setting)
 	resume.pressed.connect(resume_requested.emit)
 	$Menu/Title.pressed.connect(_confirm_exit.bind(true))
 	$Menu/Quit.pressed.connect(_confirm_exit.bind(false))
@@ -32,17 +28,18 @@ func _ready() -> void:
 	leave.pressed.connect(_leave)
 
 
-func show_preferences(settings: HudSettings) -> void:
-	$Menu/Detail.text = "HUD detail: %s  %s" % [("Full" if settings.full else "Compact"), InputPrompt.by_device(InputPrompt.for_action(&"hud_detail"), "")]
-	$Menu/Size.text = "HUD size: %s" % HudSettings.SIZES[settings.size_index]
-	$Menu/Casting.text = "Casting: %s" % ("Click" if settings.click_casting else "Quick")
-	$Menu/Rumble.text = "Rumble: %s" % ("On" if settings.rumble else "Off")
-	$Menu/Shake.text = "Screen shake: %s" % ("On" if settings.shake else "Off")
+func _toggle_setting(property: StringName) -> void:
+	match property:
+		&"full": detail_requested.emit()
+		&"click_casting": casting_requested.emit()
+		&"rumble": rumble_requested.emit()
+		&"shake": shake_requested.emit()
 
 
 func present(run_text := "") -> void:
 	$Menu/Run.text = run_text
 	guide.hide()
+	options.hide()
 	confirm.hide()
 	menu.show()
 	show()
@@ -68,7 +65,7 @@ func _leave() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and menu.visible and event.is_action_pressed(&"hud_detail"):
+	if visible and (menu.visible or options.visible) and event.is_action_pressed(&"hud_detail"):
 		get_viewport().set_input_as_handled()
 		detail_requested.emit()
 	elif visible and event.is_action_pressed(&"pause"):
@@ -79,7 +76,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _go_back() -> void:
-	if guide.visible:
+	if guide.visible or options.visible:
 		super()
 	elif confirm.visible:
 		confirm.hide()

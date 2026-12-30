@@ -1,6 +1,8 @@
 extends SceneTree
 
 const MainScene := preload("res://src/main/main.tscn")
+const TitleScene := preload("res://src/ui/title_screen.tscn")
+const CONFIG := "user://test_menu_settings.cfg"
 const SAVE_PATH := "user://test_saves/pause_menu.json"
 
 var _failures: Array[String] = []
@@ -13,6 +15,9 @@ func _init() -> void:
 func _run_tests() -> void:
 	root.size = Vector2i(1280, 720)
 	await _test_open_controls_and_resume()
+	await _test_guide_layout()
+	await _test_options()
+	await _test_five_sizes()
 	_test_exclusive_modals()
 	_test_warning()
 	await _test_quit_to_title()
@@ -74,8 +79,10 @@ func _test_open_controls_and_resume() -> void:
 	for label: Label in menu.columns.find_children("*", "Label", true, false):
 		if label.text == "Character sheets":
 			var row := label.get_parent()
-			sheet_row = row.get_child(1).text == "C" and row.get_child(2).text == "Back"
+			var index := label.get_index()
+			sheet_row = row.get_child(index + 1).text == "C" and row.get_child(index + 2).text == "Back"
 		_expect(guide_rect.encloses(label.get_global_rect()), "Controls fits " + label.text)
+	_check_guide(menu)
 	_expect(sheet_row, "Controls lists the keyboard and pad character sheet bindings")
 	_expect(
 		Rect2(Vector2.ZERO, root.size).encloses(guide_rect)
@@ -104,6 +111,177 @@ func _test_open_controls_and_resume() -> void:
 	_expect(paused and not menu.visible, "the menu cannot take or release an unrelated pause")
 	paused = false
 	main.free()
+
+
+func _test_guide_layout() -> void:
+	var main := _main()
+	main._pause_run()
+	var menu: Control = main.pause_menu
+	for size_index in HudSettings.SIZES.size():
+		main.hud.settings.size_index = size_index
+		for full: bool in [false, true]:
+			if full != main.hud.settings.full:
+				main.hud.toggle_detail()
+			main.hud.refresh(0.0)
+			for click: bool in [false, true]:
+				main.hud.settings.click_casting = click
+				menu.controls.pressed.emit()
+				for device in [InputPrompt.Device.KEYBOARD_MOUSE, InputPrompt.Device.GAMEPAD]:
+					InputPrompt.set_device(device)
+					await process_frame
+					await process_frame
+					_check_guide(menu)
+					_expect(menu.back.text.contains(InputPrompt.for_action(&"ui_cancel")), "guide follows the active device")
+				menu.back.pressed.emit()
+	main.free()
+	paused = false
+
+
+func _check_guide(menu: Control) -> void:
+	var panel: Rect2 = menu.guide.get_node("Panel").get_global_rect()
+	_expect(Rect2(Vector2.ZERO, root.size).encloses(panel), "Controls fits the viewport")
+	_expect(panel.encloses(menu.back.get_global_rect()) and panel.encloses(menu._hud_note.get_global_rect()),
+		"Controls footer and Back stay within the panel")
+	_expect(menu.columns.get_global_rect().end.y < menu._hud_note.global_position.y
+		and menu._hud_note.get_global_rect().end.y < menu.back.global_position.y, "footer has space above and below")
+	var previous_end := 0.0
+	for grid: GridContainer in menu.columns.get_children():
+		_expect(grid.columns == 3 and grid.global_position.x > previous_end, "Controls has two separate grids")
+		previous_end = grid.get_global_rect().end.x
+		var labels: Array[String] = []
+		for cell: Label in grid.get_children():
+			labels.append(cell.text)
+			_expect(panel.encloses(cell.get_global_rect()) and cell.get_theme_font_size(&"font_size") >= 19,
+				"legible guide text inside the panel for " + cell.text)
+			var index := cell.get_index()
+			var header := grid.get_child(index % 3) as Label
+			_expect(cell.global_position.x == header.global_position.x, "aligned column for " + cell.text)
+			if index % 3 != 0:
+				var previous := grid.get_child(index - 1) as Label
+				_expect(previous.get_global_rect().end.x + 12 <= cell.global_position.x, "gap before " + cell.text)
+			if index >= 3:
+				var above := grid.get_child(index - 3) as Label
+				_expect(above.get_global_rect().end.y < cell.global_position.y, "gap above " + cell.text)
+		_expect(labels.count("Keys · Mouse") == 1 and labels.count("Controller") == 1, "one header per half")
+		if grid.get_index() == 1:
+			_expect(labels.has("Echoes") and labels.has("Sheets"), "short section titles")
+	_expect(menu._hud_note.text.contains("Options"), "the guide points to Options")
+
+
+func _click(button: Button) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = button.get_global_rect().get_center()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	root.push_input(event, true)
+	event.pressed = false
+	root.push_input(event, true)
+
+
+func _button_names(menu: Control) -> Array[String]:
+	var names: Array[String] = []
+	for child in menu.menu.get_children():
+		if child is Button:
+			names.append(child.text)
+	return names
+
+
+func _test_options() -> void:
+	DirAccess.remove_absolute(CONFIG)
+	var initial := HudSettings.new(CONFIG)
+	initial.hints_seen.append(&"controls")
+	initial.save()
+	var title := TitleScene.instantiate()
+	root.add_child(title)
+	title.show_preferences(HudSettings.new(CONFIG))
+	await process_frame
+	_expect(_button_names(title) == ["Play", "Controls", "Options", "Quit"], "short title menu")
+	_pad(JOY_BUTTON_DPAD_DOWN)
+	_pad(JOY_BUTTON_DPAD_DOWN)
+	_pad(JOY_BUTTON_A)
+	var options: Control = title.options
+	_expect(options.visible and options.rows[&"size_index"].has_focus(), "title opens Options")
+	for direction: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT,
+			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]:
+		_pad(direction)
+		_pad(JOY_BUTTON_DPAD_DOWN)
+	_expect(options.back.has_focus(), "Back is reachable after the five settings")
+	await process_frame
+	await process_frame
+	_expect(options.back.text.contains("(B)"), "pad back prompt")
+	_pad(JOY_BUTTON_B)
+	_expect(title.options_button.has_focus() and not options.visible, "B returns to Options on the title")
+	title.free()
+
+	# Load a fresh instance from the same isolated file before RunHud.setup.
+	var main := MainScene.instantiate()
+	main.save_path = ""
+	main.get_node("HUD").settings = HudSettings.new(CONFIG)
+	root.add_child(main)
+	current_scene = main
+	await process_frame
+	var menu: Control = main.pause_menu
+	var saved: HudSettings = main.hud.settings
+	_expect(saved.size_index == 1 and saved.full and not main.hud.feedback.enabled
+		and not main.player.click_casting and not main.player.rumble_enabled, "title settings reach a new run")
+	_expect(saved.hints_seen == [&"controls"], "changing all five settings preserves seen tips")
+	_key(KEY_ESCAPE)
+	_expect(_button_names(menu) == ["Resume", "Controls", "Options", "Quit to title", "Quit game"], "short pause menu")
+	_key(KEY_DOWN)
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	options = menu.options
+	await process_frame
+	await process_frame
+	_expect(options.visible and options.back.text.contains("[Esc]"), "keyboard back prompt")
+	var expected := ["✓ Small", "✓ Full", "✓ Off", "✓ Quick", "✓ Off"]
+	for row: HBoxContainer in options.rows.values():
+		var marked: Array[String] = []
+		for button: Button in row.find_children("*", "Button", false, false):
+			if button.button_pressed:
+				marked.append(button.text)
+		_expect(marked == [expected.pop_front()], "exactly one persisted value marked in " + row.name)
+	_key(KEY_F10)
+	_expect(paused and not saved.full and options.rows[&"full"].get_child(1).button_pressed, "F10 updates open Options")
+	_click(options.rows[&"size_index"].get_child(4))
+	_expect(HudSettings.new(CONFIG).size_index == 3 and is_equal_approx(main.hud.ui_scale, 1.14),
+		"a click jumps to Large, saves and resizes behind the menu")
+	_click(options.rows[&"click_casting"].get_child(1))
+	_expect(main.player.click_casting and options.help.text.contains("click the target"), "mouse selects Click casting")
+	_click(options.rows[&"click_casting"].get_child(1))
+	_expect(main.player.click_casting and options.rows[&"click_casting"].get_child(1).button_pressed, "reselect keeps the mark")
+	_key(KEY_ESCAPE)
+	_expect(paused and menu.options_button.has_focus() and not options.visible, "Esc backs out without resuming")
+	_key(KEY_F10)
+	_key(KEY_ENTER)
+	_expect(paused and options.rows[&"full"].get_child(2).button_pressed, "Options reflects F10 from Pause")
+	_click(options.back)
+	_expect(paused and menu.options_button.has_focus(), "clicking Back restores focus")
+	_key(KEY_ESCAPE)
+	main.free()
+	paused = false
+	DirAccess.remove_absolute(CONFIG)
+
+
+func _test_five_sizes() -> void:
+	var title := TitleScene.instantiate()
+	title.get_node("Options").sizes = ["Auto", "Small", "Normal", "Large", "Extra large"]
+	root.add_child(title)
+	title.show_preferences(HudSettings.new(""))
+	title.options_button.pressed.emit()
+	_key(KEY_LEFT)
+	await process_frame
+	await process_frame
+	var row: HBoxContainer = title.options.rows[&"size_index"]
+	_expect(row.get_child_count() == 6 and row.get_child(5).text == "✓ Extra large", "left wraps to the fifth size")
+	var panel: Control = title.options.get_node("Panel")
+	_expect(Rect2(Vector2.ZERO, root.size).encloses(panel.get_global_rect()), "Options fits the viewport")
+	for child: Control in row.get_children():
+		_expect(panel.get_global_rect().encloses(child.get_global_rect())
+			and child.size.x >= child.get_combined_minimum_size().x, "size and its mark fit " + child.text)
+	_key(KEY_RIGHT)
+	_expect(row.get_child(1).button_pressed, "right wraps to Auto")
+	title.free()
 
 
 ## Esc and Start are the panel's way out while it is open: they close it without

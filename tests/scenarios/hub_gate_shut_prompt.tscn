@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/hub_scenario.gd" id="1_hub"]
+
+[node name="Hub_gate_shut_prompt" type="Node"]
+script = ExtResource("1_hub")
+view = &"marked"
+stand_at = &"gate"

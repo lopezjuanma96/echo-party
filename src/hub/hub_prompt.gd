@@ -15,10 +15,6 @@ func _ready() -> void:
 	theme = THEME
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	grow_horizontal = Control.GROW_DIRECTION_BOTH
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	offset_bottom = -14.0
 	custom_minimum_size = Vector2(560.0, 0.0)
 	var margin := MarginContainer.new()
 	for side in ["left", "right"]:
@@ -43,6 +39,7 @@ func _ready() -> void:
 	_action.theme_type_variation = &"Covered"
 	_action.add_theme_font_size_override(&"font_size", 17)
 	column.add_child(_action)
+	minimum_size_changed.connect(_place)
 
 
 ## `key_hint` names the interact key; an empty `action` shows information only.
@@ -57,8 +54,14 @@ func present(title: String, body: String, action: String, key_hint: String) -> v
 	_action.text = "[%s]  %s" % [key_hint, action] if not action.is_empty() else ""
 	_action.visible = not action.is_empty()
 	show()
+	_place()
+
+
+## Bottom edge fixed in the hub's free band, growing upward, so the card never covers
+## a station's name.
+func _place() -> void:
 	reset_size()
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 14)
+	position = Vector2(HubRules.BAND_LEFT, get_viewport_rect().size.y - 14.0 - size.y)
 
 
 func clear() -> void:

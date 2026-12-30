@@ -2,11 +2,12 @@ extends Control
 ## Shared controls page and menu focus trim. The pad reaches menus through the
 ## ui_* actions, which `InputBindings` completes with A and B.
 
-const GUIDE_NAME_WIDTH := 178
-const GUIDE_KEY_WIDTH := 194
+var _prompt_revision := -1
 
 @onready var menu: VBoxContainer = $Menu
 @onready var controls: Button = $Menu/Controls
+@onready var options_button: Button = $Menu/Options
+@onready var options: ColorRect = $Options
 @onready var guide: Control = $Guide
 @onready var columns: HBoxContainer = $Guide/Panel/Content/Columns
 @onready var back: Button = $Guide/Panel/Content/Back
@@ -16,11 +17,39 @@ const GUIDE_KEY_WIDTH := 194
 func _ready() -> void:
 	for button: Button in find_children("*", "Button"):
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		button.draw.connect(_draw_selection.bind(button))
+		if button.focus_mode != FOCUS_NONE:
+			button.draw.connect(_draw_selection.bind(button))
 	_link_column(menu)
 	controls.pressed.connect(_show_controls.bind(true))
 	back.pressed.connect(_show_controls.bind(false))
-	_build_guide()
+	options_button.pressed.connect(_show_options)
+	options.back.pressed.connect(_go_back)
+	_refresh_prompts()
+
+
+func _process(_delta: float) -> void:
+	if visible and _prompt_revision != InputPrompt.revision:
+		_refresh_prompts()
+
+
+func _refresh_prompts() -> void:
+	_prompt_revision = InputPrompt.revision
+	$Menu/Prompt.text = InputPrompt.for_action(&"ui_accept") + "  Select"
+	back.text = "Back  " + InputPrompt.for_action(&"ui_cancel")
+	var detail := InputPrompt.for_action(&"hud_detail") + "  Compact / Full HUD     ·     "
+	_hud_note.text = InputPrompt.by_device(detail, "") + "Options for HUD size, detail, screen shake, casting and rumble"
+	options.refresh_prompts()
+
+
+func show_preferences(settings: HudSettings) -> void:
+	options.settings = settings
+	if options.visible:
+		options.refresh()
+
+
+func _show_options() -> void:
+	menu.hide()
+	options.present()
 
 
 ## Up and down walk the buttons in order and wrap, whatever the layout has measured.
@@ -38,6 +67,7 @@ func _show_controls(open: bool) -> void:
 	menu.visible = not open
 	guide.visible = open
 	if open:
+		_build_guide()
 		back.grab_focus()
 	else:
 		controls.grab_focus()
@@ -53,6 +83,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _go_back() -> void:
 	if guide.visible:
 		_show_controls(false)
+	elif options.visible:
+		options.hide()
+		menu.show()
+		options_button.grab_focus()
 
 
 func _draw_selection(button: Button) -> void:
@@ -65,7 +99,8 @@ func _draw_selection(button: Button) -> void:
 
 
 func _build_guide() -> void:
-	columns.add_theme_constant_override("separation", 14)
+	for column in columns.get_children():
+		column.free()
 	var left := _column()
 	_section(left, "Combat", [
 		["Move", "WASD / Arrows", "Left stick"], ["Aim", "Mouse", "Right stick"],
@@ -76,47 +111,46 @@ func _build_guide() -> void:
 		["Use held item", &"use_item", &"use_item"], ["Pause or resume", &"pause", &"pause"],
 		["Interact", &"interact", &"interact"],
 	])
-	_section(left, "Casting", [
-		["Aim a spell", "Press its key", "Press its button"],
-		["Cast it", &"basic_attack", &"basic_attack"],
-		["Cancel", "RMB / Esc / same key", "LT / Start / same"],
+	var click: bool = options.settings.click_casting
+	_section(left, "Click casting" if click else "Quick casting", [
+		["Aim a spell", "Press its key" if click else "Hold its key", "Press its button" if click else "Hold its button"],
+		["Cast it", &"basic_attack" if click else "Release key", &"basic_attack" if click else "Release button"],
+		["Cancel", "RMB / Esc / same key" if click else "RMB / Esc", "LT / Start / same" if click else "LT / Start"],
 		["Self spells", "Cast on the press", "Cast on the press"],
 	])
 	var right := _column()
-	_section(right, "Echo commands", [
+	_section(right, "Echoes", [
 		["Address echoes", "Wheel", "D-Left / D-Right"],
 		["Focus enemy", &"echo_focus", &"echo_focus"], ["Regroup", &"echo_regroup", &"echo_regroup"],
 		["Hold / follow", &"echo_hold", &"echo_hold"], ["Strategy", &"echo_strategy", &"echo_strategy"],
 	])
-	_section(right, "Sheets and roster", [
+	_section(right, "Sheets", [
 		["Character sheets", &"level_up", &"level_up"],
 		["Move", "Arrows", "D-pad / stick"],
 		["Choose or select", "1 – 5", "A"], ["Undo / discard", "Z / X", "X"],
 		["Echo pages", "PgUp / PgDn", "LB / RB"],
 		["Close or cancel", "Esc", "B"], ["Start run", "Enter", "Start"],
 	])
-	_hud_note.text = "%s   Compact / Full HUD   ·   HUD size, casting and rumble in Pause" % InputPrompt.for_action(&"hud_detail")
 
 
-func _column() -> VBoxContainer:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 3)
+func _column() -> GridContainer:
+	var column := GridContainer.new()
+	column.columns = 3
+	column.add_theme_constant_override("h_separation", 18)
+	column.add_theme_constant_override("v_separation", 3)
 	columns.add_child(column)
 	return column
 
 
-func _section(column: VBoxContainer, heading: String, rows: Array) -> void:
-	var title := HBoxContainer.new()
-	column.add_child(title)
-	_label(title, heading, &"Heading").custom_minimum_size.x = GUIDE_NAME_WIDTH
-	_label(title, "Keys · Mouse", &"GuideText").custom_minimum_size.x = GUIDE_KEY_WIDTH
-	_label(title, "Controller", &"GuideText")
+func _section(column: GridContainer, heading: String, rows: Array) -> void:
+	var first := column.get_child_count() == 0
+	_label(column, heading, &"Heading")
+	_label(column, "Keys · Mouse" if first else "", &"GuideText")
+	_label(column, "Controller" if first else "", &"GuideText")
 	for entry: Array in rows:
-		var row := HBoxContainer.new()
-		column.add_child(row)
-		_label(row, entry[0], &"GuideText").custom_minimum_size.x = GUIDE_NAME_WIDTH
-		_label(row, _cell(entry[1], InputPrompt.Device.KEYBOARD_MOUSE), &"GuideKey").custom_minimum_size.x = GUIDE_KEY_WIDTH
-		_label(row, _cell(entry[2], InputPrompt.Device.GAMEPAD), &"GuideKey")
+		_label(column, entry[0], &"GuideText")
+		_label(column, _cell(entry[1], InputPrompt.Device.KEYBOARD_MOUSE), &"GuideKey")
+		_label(column, _cell(entry[2], InputPrompt.Device.GAMEPAD), &"GuideKey")
 
 
 ## An action is named from the live input map; any other text is shown as written.
@@ -127,9 +161,8 @@ func _cell(value: Variant, device: InputPrompt.Device) -> String:
 	return value
 
 
-func _label(parent: Container, text: String, variation: StringName) -> Label:
+func _label(parent: Container, text: String, variation: StringName) -> void:
 	var label := Label.new()
 	label.text = text
 	label.theme_type_variation = variation
 	parent.add_child(label)
-	return label

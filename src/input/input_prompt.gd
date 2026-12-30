@@ -111,7 +111,8 @@ static func event_label(event: InputEvent) -> String:
 		var code: Key = key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
 		# The key's name on the player's own layout; a headless server has none.
 		var shown := code if DisplayServer.get_name() == "headless" else DisplayServer.keyboard_get_keycode_from_physical(code)
-		return OS.get_keycode_string(shown if shown != KEY_NONE else code)
+		var text := OS.get_keycode_string(shown if shown != KEY_NONE else code)
+		return "Esc" if text == "Escape" else text
 	if event is InputEventMouseButton:
 		return MOUSE_NAMES.get((event as InputEventMouseButton).button_index, "Mouse")
 	if event is InputEventJoypadButton:

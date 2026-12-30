@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/hub_armoury_focus.gd" id="1_focus"]
+
+[node name="Hub_Pedestal_Pad" type="Node"]
+script = ExtResource("1_focus")
+view = &"pedestal"
+target = &"job"
+pad = true

@@ -169,7 +169,10 @@ $Hint.theme_type_variation = &"Caption"
   inherit square edges and the Bell Court palette. Set button size and focus
   order in the scene. Use `MenuButtonLarge` for the title menu and
   `DangerButton` with `LossNotice` for irreversible confirmations. Keep the
-  gold focus border visible. Use `show_percentage = false` on thin HUD bars.
+  gold focus border visible, except on cards where gold already means worn or
+  chosen (the Armoury and the Lending Pedestal): there focus is an ivory ring
+  with a gap outside the control, like the skill tree's, and gold stays for
+  worn and chosen. Use `show_percentage = false` on thin HUD bars.
 - The [roster card](../src/main/resolution_card.gd) reserves the left side for
   a number, zone and idle sprite. Gold marks the candidate, sea glass marks
   party slots and amethyst marks the memorial. Pair the loss cross with the
@@ -194,10 +197,13 @@ pickup cards with the HUD size setting. Leave the camera and modal screens alone
   strategy word with dots for Follow, forward chevrons for Press, backward
   chevrons for Keep back or bars for Hold. Keep focus and intent separate.
 - Give each attack a small [CourtIcon](../src/main/court_icon.gd) and an
-  independent readiness track. Keep the cast-breaking cue beside the weapon.
+  independent readiness track. Mark a weapon that breaks casts with the interrupt
+  icon from `assets/art/roster_icons.png`, after its name, and leave the right
+  edge of the slot for the shield and ward marks.
   Draw spell emblems inside square slots with a small key, a dark radial sweep
   and seconds while cooling, or a gold targeting edge. Empty slots have an
-  outline and locked slots have a padlock. Keep the F square in place when
+  outline, locked slots have a padlock and an unbought tree slot has only a dim
+  branch icon and its key, with no words. Keep the F square in place when
   spent and strike it through. Use a diamond for a held charm.
 - Reserve space for the party, action panel and Trial before placing notices,
   level prompt, world badges, tracks and pickup cards. Try the opposite end
@@ -209,10 +215,17 @@ pickup cards with the HUD size setting. Leave the camera and modal screens alone
 ## Pause menu
 
 Let Main open an always-processing HUD panel during live play only. Dim the
-court, show the run number and focus **Resume**. Offer **Controls**, **HUD
-detail**, **HUD size**, **Quit to title** and **Quit game** in that order.
-Going back from Controls restores the paused menu. Confirm both exits with a warning about losing unsaved run
-progress and keep initial focus on **Back**.
+court, show the run number and focus **Resume**. Follow it with **Controls**,
+**Options**, **Quit to title** and **Quit game**. Confirm both exits with a
+warning about losing unsaved run progress and keep initial focus on **Back**.
+
+Share Controls and Options with the title menu (**Play**, **Controls**,
+**Options**, **Quit**). Back returns focus to the button that opened the page.
+Give each half of Controls one set of column headings. In Options, group HUD
+size, HUD detail and screen shake under **Display**, casting and rumble under
+**Controls**. Mark the focused row with a gold chevron and each current value
+with a check. Explain the focused setting below the rows. Apply and save each
+change immediately, keeping the paused HUD visible behind the page.
 
 The level-up panel and roster resolution each keep exclusive focus. While the
 panel is open Esc, Start and `B` close it (nothing is chosen) instead of pausing;
@@ -223,7 +236,7 @@ before changing scenes.
 
 ## Character sheets
 
-Centre up to three 376 × 544 sheets at 1280 × 720 with 16 px between them.
+Centre up to three 376 × 568 sheets at 1280 × 720 with 16 px between them.
 Keep the player on the left in gold. Use sea glass and the original slot
 number for each living echo. On opening, put pending echoes first in slot
 order. Hold those positions until close so repeated clicks stay on one actor.
@@ -235,6 +248,18 @@ Empty. An echo shows the job and level it is replaying alongside its live
 stats. Light the focused border and put the numeric shortcuts beside its
 actions. At level 3 the three job buttons use the attribute area, keeping
 the Trial stars. The two tall attribute rows can compact to seven short rows.
+
+Sheets are 376 × 568. Nothing on them is smaller than 14 px, skill nodes included, so a
+node is 106 × 94 and the longest name (Battle Rhythm) fits on one line. Under the XP bar a
+**Covers** row shows what the weapons in hand answer, one small chip for each need with its
+icon from `roster_icons.png` and its word (Interrupt, Area), so two needs never read as one;
+the words alone remain if the icon sheet is missing. The sheet opens on its Skills page when
+points are all it has to spend, and on Build when an attribute waits; a page the player
+picks in a visit is never changed for them. The footer under the columns says what the
+focused sheet still asks: the attribute first, else "2 skill points · Tab opens Skills"
+(`(Y)` on a pad; on Skills just "2 skill points to spend"), and "No choices pending" only
+when both are zero. The Skills page tells every distance in steps and explains the unit
+once, quietly, under the description ("1 step = half a floor tile").
 
 Reserve the lower part of a future **expanded character view** for a scrolling
 spell list above a fixed hotkey bar. Selecting one sheet could open that view

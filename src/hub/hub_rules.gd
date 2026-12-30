@@ -10,6 +10,16 @@ const STATION_ARMOURY := &"armoury"
 const STATION_DUMMY := &"dummy"
 const STATION_PEDESTAL := &"pedestal"
 const STATION_BOARD := &"board"
+## Left edge of the free band at the foot of the hub: right of the training dummy and
+## its name, clear of the Echo Stones, the figures and the HUD. The summary, the station
+## card, the hub's line and the tips all sit in it, so none covers a station's name.
+const BAND_LEFT := 470.0
+## The one message the hub shows at a time, from most to least pressing.
+const MSG_NONE := &""
+const MSG_STATION := &"station"
+const MSG_SUMMARY := &"summary"
+const MSG_NEXT_STEP := &"next_step"
+const MSG_TIP := &"tip"
 ## Levels the pedestal lends, one per spell slot that opens.
 const LEND_LEVELS: Array[int] = [3, 6, 9, 12]
 
@@ -17,6 +27,48 @@ const LEND_LEVELS: Array[int] = [3, 6, 9, 12]
 ## A save with no hero in it yet: the first visit, or a first hero who left no echo.
 static func is_first_visit(roster: Roster) -> bool:
 	return roster.party.is_empty() and roster.memorial.is_empty() and roster.candidate == null
+
+
+## A first hero has fallen and nothing else is in the roster yet: the moment the idea
+## of echoes starts to mean something.
+static func is_first_fall(roster: Roster) -> bool:
+	return roster.candidate != null and roster.party.is_empty() and roster.memorial.is_empty()
+
+
+## Which single message the hub shows. The first true input wins: a station the hero
+## stands at, then the run summary, then the next step, then a tip. Nothing else in
+## the hub decides this.
+static func message(station: bool, summary: bool, next_step: bool, tip: bool) -> StringName:
+	if station:
+		return MSG_STATION
+	if summary:
+		return MSG_SUMMARY
+	if next_step:
+		return MSG_NEXT_STEP
+	if tip:
+		return MSG_TIP
+	return MSG_NONE
+
+
+## Where the hero should go now: the Echo Stones while someone waits for a place,
+## otherwise the Gate.
+static func next_target(roster: Roster) -> StringName:
+	return STATION_STONES if roster.candidate != null else STATION_GATE
+
+
+## What to do next, in one short line. A fallen hero without a place comes first; a
+## save with nobody in it yet only needs the Gate. `key` names the interact control.
+## Empty when there is nothing to say.
+static func next_step_line(roster: Roster, key: String) -> String:
+	if roster.candidate != null:
+		return needs_place(roster.candidate.display_name)
+	if is_first_visit(roster):
+		return "Walk east to the Gate and press %s to begin." % key
+	return ""
+
+
+static func needs_place(hero_name: String) -> String:
+	return "%s needs a place. Go to the Echo Stones." % hero_name
 
 
 ## Stations that exist now. A new player sees only what works: the Gate, the
@@ -38,7 +90,7 @@ static func gate(roster: Roster, encounter_id: StringName) -> Dictionary:
 	var coverage := party_coverage(roster.party, needs)
 	var reason := ""
 	if roster.candidate != null:
-		reason = "%s still needs a place. See the Echo Stones." % roster.candidate.display_name
+		reason = needs_place(roster.candidate.display_name)
 	var rows: Array[Dictionary] = []
 	var missing: Array[String] = []
 	for need_value: Variant in needs:
@@ -81,12 +133,16 @@ static func _provides(record: HeroRecord) -> Array:
 
 ## The words under the Gate: one line each for the Trial, the needs and the state.
 static func gate_text(info: Dictionary) -> String:
-	var lines: Array[String] = ["%s · %s Trial, Lv %d" % [info["zone"], info["trial"], int(info["trial_level"])]]
+	var lines: Array[String] = []
+	if not info["open"]:
+		lines.append("Shut. %s" % info["reason"])
+	lines.append("%s · %s Trial, Lv %d" % [info["zone"], info["trial"], int(info["trial_level"])])
 	var marks: Array[String] = []
 	for row: Dictionary in info["needs"]:
 		marks.append(("✓ %s (%s)" % [row["label"], row["by"]]) if row["covered"] else ("✗ %s" % row["label"]))
 	lines.append("The Trial tests: " + ("  ".join(marks) if not marks.is_empty() else "none"))
-	if not info["missing"].is_empty():
-		lines.append("Your job can cover a ✗, and you may go without. Nothing here is required.")
-	lines.append("Open — step through." if info["open"] else "Shut: %s" % info["reason"])
+	if info["open"]:
+		if not info["missing"].is_empty():
+			lines.append("Your job can cover a ✗, and you may go without. Nothing here is required.")
+		lines.append("Open — step through.")
 	return "\n".join(lines)

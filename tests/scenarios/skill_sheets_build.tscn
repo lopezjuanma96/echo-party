@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/skill_sheets.gd" id="1"]
+
+[node name="SkillSheetsBuildScenario" type="Node"]
+script = ExtResource("1")
+start_tab = 0

@@ -322,6 +322,7 @@ layout_mode = 2
 theme_type_variation = &"Heading"
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Echo" type="VBoxContainer" parent="HUD/RunStatus/Content"]
 layout_mode = 2
@@ -355,6 +356,7 @@ layout_mode = 2
 theme_type_variation = &"Covered"
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 0
+autowrap_mode = 3
 
 [node name="EchoCommandValue" type="Label" parent="HUD/RunStatus/Content/Echo/Details/Stats"]
 unique_name_in_owner = true
@@ -362,6 +364,7 @@ layout_mode = 2
 theme_type_variation = &"Caption"
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 0
+autowrap_mode = 3
 
 [node name="Intent" type="HBoxContainer" parent="HUD/RunStatus/Content/Echo/Details/Stats"]
 layout_mode = 2
@@ -376,8 +379,10 @@ mouse_filter = 2
 [node name="EchoIntentValue" type="Label" parent="HUD/RunStatus/Content/Echo/Details/Stats/Intent"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 0
+autowrap_mode = 3
 
 [node name="EchoCooldownsValue" type="Label" parent="HUD/RunStatus/Content/Echo"]
 unique_name_in_owner = true
@@ -385,6 +390,7 @@ layout_mode = 2
 theme_type_variation = &"GuideText"
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Echo2" type="VBoxContainer" parent="HUD/RunStatus/Content"]
 layout_mode = 2
@@ -418,6 +424,7 @@ layout_mode = 2
 theme_type_variation = &"Covered"
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 0
+autowrap_mode = 3
 
 [node name="Echo2CommandValue" type="Label" parent="HUD/RunStatus/Content/Echo2/Details/Stats"]
 unique_name_in_owner = true
@@ -425,6 +432,7 @@ layout_mode = 2
 theme_type_variation = &"Caption"
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 0
+autowrap_mode = 3
 
 [node name="Intent" type="HBoxContainer" parent="HUD/RunStatus/Content/Echo2/Details/Stats"]
 layout_mode = 2
@@ -439,8 +447,10 @@ mouse_filter = 2
 [node name="Echo2IntentValue" type="Label" parent="HUD/RunStatus/Content/Echo2/Details/Stats/Intent"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 0
+autowrap_mode = 3
 
 [node name="Echo2CooldownsValue" type="Label" parent="HUD/RunStatus/Content/Echo2"]
 unique_name_in_owner = true
@@ -448,6 +458,7 @@ layout_mode = 2
 theme_type_variation = &"GuideText"
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Trial" type="PanelContainer" parent="HUD"]
 anchor_left = 0.5
@@ -464,6 +475,7 @@ theme_type_variation = &"HudPanel"
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Content" type="VBoxContainer" parent="HUD/Trial"]
 layout_mode = 2

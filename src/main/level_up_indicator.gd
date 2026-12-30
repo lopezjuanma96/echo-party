@@ -14,6 +14,8 @@ var locked := false
 var _hint := ""
 var _owners := ""
 var _age := 0.0
+## Every string of the last draw; `HudLedger` lets a test measure them.
+var ledger := HudLedger.new()
 
 
 func _process(delta: float) -> void:
@@ -49,19 +51,39 @@ func place(notice_top: float, hero: Vector2, callout: Rect2, layout: HudLayout =
 		layout = HudLayout.new(get_viewport_rect())
 	layout.actors.append(Rect2(hero - Vector2.ONE * 44, Vector2.ONE * 88))
 	layout.actors.append(callout)
+	# A crowded large HUD can leave no gap for the scaled card. A normal-sized one then
+	# reads better than one lying over another panel.
+	for factor: float in ([scale.x, 1.0] if scale.x > 1.0 else [scale.x]):
+		scale = Vector2.ONE * factor
+		var spot := _free_spot(viewport, notice_top, layout)
+		if factor <= 1.0 or not layout.panels.any(func(panel: Rect2) -> bool: return panel.intersects(spot)):
+			position = spot.position
+			layout.panels.append(spot.grow(3))
+			return
+
+
+## The usual places first, then a sweep along the same row and the bottom edge, nearest
+## the middle first. Overlaps only when nothing is clear.
+func _free_spot(viewport: Vector2, notice_top: float, layout: HudLayout) -> Rect2:
 	var extent := size * scale
 	var y := minf(viewport.y - 10.0, notice_top - 8.0) - extent.y
 	var center := (viewport.x - extent.x) * 0.5
-	position = layout.choose(extent, [Vector2(center, y), Vector2(viewport.x - extent.x - 24, y),
-		Vector2(24, y), Vector2(center, 112)]).position
+	var spots: Array[Vector2] = [Vector2(center, y), Vector2(viewport.x - extent.x - 24, y),
+		Vector2(24, y), Vector2(center, 112)]
+	var sweep: Array[Vector2] = []
+	for row: float in [y, viewport.y - 10.0 - extent.y]:
+		for x in range(8, int(viewport.x - extent.x - 7), 24):
+			sweep.append(Vector2(x, row))
+	sweep.sort_custom(func(a: Vector2, b: Vector2) -> bool: return absf(a.x - center) < absf(b.x - center))
+	return layout.best(extent, spots + sweep)
 
 
 func _draw() -> void:
+	ledger.clear()
 	draw_style_box(get_theme_stylebox(&"panel", &"HudPanel"), Rect2(Vector2.ZERO, size))
-	var font := get_theme_default_font()
 	var color := STEEL if locked else GOLD
 	draw_rect(Rect2(53, 10, 42, 34), color)
-	draw_string(font, Vector2(53, 34), str(count), HORIZONTAL_ALIGNMENT_CENTER, 42, 20, INK)
+	ledger.text_centered(self, 74, 34, str(count), INK, 20, 42.0)
 	if has_echo:
 		# A tiny sea-glass diamond on the count identifies an echo extension.
 		for row in range(-3, 4):
@@ -72,8 +94,8 @@ func _draw() -> void:
 		draw_rect(Rect2(20, 12, 18, 22), STEEL, false, 4)
 		draw_rect(Rect2(15, 23, 28, 18), STEEL)
 		draw_rect(Rect2(27, 28, 4, 8), INK)
-		draw_string(font, Vector2(109, 24), _hint, HORIZONTAL_ALIGNMENT_CENTER, 192, 17, STEEL)
-		draw_string(font, Vector2(109, 43), _owners, HORIZONTAL_ALIGNMENT_CENTER, 192, 14, STEEL)
+		ledger.text_centered(self, 205, 24, _hint, STEEL, 17, 192.0)
+		ledger.text_centered(self, 205, 43, _owners, STEEL, 14, 192.0)
 		return
 	var pulse := 0.5 + 0.5 * cos(_age * TAU)
 	var bright := Color("b8a560").lerp(GOLD, pulse)
@@ -87,10 +109,10 @@ func _draw() -> void:
 		for x in [10, 46]:
 			draw_rect(Rect2(x - 4, 18 - rise, 10, 2), GOLD)
 			draw_rect(Rect2(x, 14 - rise, 2, 10), GOLD)
-	draw_string(get_theme_font(&"font", &"DisplayHeading"), Vector2(110, 27), "LEVEL UP",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
-	draw_string(font, Vector2(232, 25), _hint, HORIZONTAL_ALIGNMENT_CENTER, 80, 17, GOLD)
-	draw_string(font, Vector2(110, 45), _owners, HORIZONTAL_ALIGNMENT_CENTER, 198, 14, GLASS if has_echo else STEEL)
+	ledger.text(self, Vector2(110, 27), "LEVEL UP", GOLD, 24, -1.0, Rect2(), false,
+		get_theme_font(&"font", &"DisplayHeading"))
+	ledger.text_centered(self, 272, 25, _hint, GOLD, 17, 80.0)
+	ledger.text_centered(self, 209, 45, _owners, GLASS if has_echo else STEEL, 14, 198.0)
 
 
 static func text_for(count: int, key_hint: String, waiting_reason: String) -> String:

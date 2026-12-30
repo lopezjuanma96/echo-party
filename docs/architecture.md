@@ -327,9 +327,9 @@ Otherwise it presents `ResolutionScreen` and pauses the tree. The screen emits
 `roster.party` in slot order. `resolve_default()` is the headless shortcut.
 
 `ResolutionScreen` (`src/main/resolution_screen.gd/.tscn`, process mode always)
-is UI only. It reads and drives the `Roster` it is handed (`preview` before
-`move`, `discard_candidate` for Anchors) and holds only selection, pending
-confirmation, and the Anchor count; it never touches actors, files, or `Main`.
+is UI only. It calls `move` or `discard_candidate` on a copy of the `Roster`
+and evaluates that party with `PartyNeeds`. A move without a loss then runs on
+the live roster at once; a loss or discard runs there after confirmation. The screen never touches actors, files, or `Main`.
 Rows are the candidate, party slots, and memorial slots, capped at five. Its
 public methods (`select_row`, `confirm`, `discard`, `cancel`, `start`, `get_text`)
 drive the same paths as the mouse and the modal-only keys, and `_mcp_state()`

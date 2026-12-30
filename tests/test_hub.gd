@@ -4,6 +4,7 @@ extends SceneTree
 
 const MainScene := preload("res://src/main/main.tscn")
 const TEST_ROOT := "user://test_saves/"
+const HINTS_CONFIG := "user://test_hub_hints.cfg"
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -18,8 +19,12 @@ func _run_tests() -> void:
 	InputPrompt.set_device(InputPrompt.Device.GAMEPAD)
 	await _test_first_visit()
 	await _test_loop()
+	await _test_one_message()
+	await _test_first_fall_tip()
 	await _test_pending_survives_reload()
 	await _test_armoury_changes()
+	await _test_focus_marks()
+	await _test_prompts_follow_the_device()
 	await _test_dummy_and_lent_job()
 	await _test_hub_is_calm()
 	await _test_one_button_does_one_thing()
@@ -55,6 +60,9 @@ func _direct(path: String) -> Node:
 func _stand_at(main: Node, id: StringName) -> void:
 	main.player.global_position = HubWorld.POSITIONS[id] + Vector2(0.0, 40.0)
 	main.hub._update_near()
+	# Walking up to a station puts an open summary away and the spots are rebuilt, so
+	# the station is found on the second look.
+	main.hub._update_near()
 
 
 func _place(main: Node) -> void:
@@ -81,12 +89,25 @@ func _test_first_visit() -> void:
 		"a new save shows only what works yet: %s" % [ids])
 	_expect(main.progression.level == 1 and main.player.job_id == HeroProgression.JOB_NOVICE, "the new hero is a level 1 Novice")
 	_expect(hub._hint.visible and hub._hint.text.contains("Gate"), "an empty save points at the Gate")
+	_expect(not hub._hint.text.to_lower().contains("echo") and not hub._hint.text.to_lower().contains("dummy"),
+		"the first visit says only what the Gate needs: %s" % hub._hint.text)
+	_expect(not main.hud.hints.wants(&"premise"), "the idea of echoes waits until a hero has fallen")
+	_expect(hub.current_message() == HubRules.MSG_NEXT_STEP and not hub.prompt.visible, "one message: the Gate")
 	_expect(bool(hub.gate_info()["open"]), "with nothing to place the Gate is open")
 	_expect(main.room_runner.room_id.is_empty() and main._enemies_alive() == 1, "no room runs: the dummy is the only target")
 	_expect(not main.can_open_level_up(), "the sheets stay shut in the hub")
 	_expect(not FileAccess.file_exists(path), "arriving writes nothing")
 	var steps = main.player.global_position.distance_to(HubWorld.POSITIONS[&"gate"]) / main.player.move_speed
 	_expect(steps < 1.5, "the Gate is %.1f s from where the hero wakes" % steps)
+	for frame in 3:
+		await process_frame
+	var line_rect := hub._hint.get_global_rect()
+	_expect(_covered(hub, line_rect).is_empty(), "the Gate line covers %s" % [_covered(hub, line_rect)])
+	_stand_at(main, &"dummy")
+	await process_frame
+	var card_rect := hub.prompt.get_global_rect()
+	_expect(hub.prompt.visible and _covered(hub, card_rect).filter(func(name: String) -> bool: return name.begins_with("the name")).is_empty(),
+		"a station's card covers no station's name: %s" % [_covered(hub, card_rect)])
 	main.free()
 
 
@@ -117,6 +138,12 @@ func _test_loop() -> void:
 	_expect(not hub.interact() and main.in_hub, "the shut Gate does not open")
 	var saved: SaveDocument = _load(path)
 	_expect(saved != null and saved.pending and saved.roster.candidate != null and saved.next_hero_number == 2, "arrival saves the pending hero")
+	# Walking up to the Gate put the summary away: a station's prompt outranks it. The
+	# board brings it back; then it is dismissed from where the hero wakes.
+	_expect(not hub.summary_panel.visible, "walking up to a station puts the summary away")
+	main.player.global_position = HubWorld.SPAWN
+	hub._update_near()
+	hub._show_summary()
 	# Summary dismissal: ignored at first, then by a key.
 	hub.summary_panel.input_seen()
 	_expect(hub.summary_panel.visible, "the summary survives the moment of death")
@@ -148,6 +175,184 @@ func _test_loop() -> void:
 	_stand_at(main, &"gate")
 	_expect(hub.interact() and main.echoes.size() == 1 and is_instance_valid(main.echoes[0]), "the echo comes along")
 	main.free()
+
+
+func _hints(main: Node, seen: Array[StringName] = []) -> FirstHints:
+	if FileAccess.file_exists(HINTS_CONFIG):
+		DirAccess.remove_absolute(HINTS_CONFIG)
+	var hints: FirstHints = main.hud.hints
+	hints.settings = HudSettings.new(HINTS_CONFIG)
+	hints.settings.hints_seen.assign(seen)
+	return hints
+
+
+## What the rect covers in the hub: station names, and the figures and stations themselves.
+func _covered(hub: HubController, rect: Rect2) -> Array[String]:
+	var hit: Array[String] = []
+	for spot in hub.spots:
+		var label: Label = spot._name_label
+		# The label's box is wider than its centred words, which are what can be covered.
+		var words := Vector2(minf(label.get_minimum_size().x, label.size.x), label.size.y)
+		var label_rect: Rect2 = label.get_global_transform_with_canvas() * Rect2(Vector2((label.size.x - words.x) / 2.0, 0.0), words)
+		if rect.intersects(label_rect):
+			hit.append("the name of %s" % spot.spot_id)
+		var at: Vector2 = spot.get_global_transform_with_canvas().origin
+		if rect.intersects(Rect2(at - Vector2(36.0, 40.0), Vector2(72.0, 80.0))):
+			hit.append(String(spot.spot_id))
+	return hit
+
+
+func _long_summary(main: Node) -> RunSummary:
+	var report := RunSummary.new()
+	report.hero_name = "Hero 12"
+	report.job_name = "Arcanist"
+	report.level = 11
+	report.cause = "Choir Mother's resonance blast while the whole gallery chorus sang"
+	report.room_number = 4
+	report.room_count = 5
+	report.seconds = 1412.0
+	for index in 3:
+		report.echoes.append({"name": "Hero %d" % (index + 1), "job": "Vanguard", "level": 9, "survived": index == 0, "healing": 140.0, "casts": 9})
+	report.unlocked = ["Bell Crown", "Plate Coat", "a second party slot", "a Trial clear"]
+	return report
+
+
+## Only one thing is said at a time, in the order: station, summary, next step, tip.
+func _test_one_message() -> void:
+	_expect(HubRules.message(true, true, true, true) == HubRules.MSG_STATION, "a station's prompt comes first")
+	_expect(HubRules.message(false, true, true, true) == HubRules.MSG_SUMMARY, "then the run summary")
+	_expect(HubRules.message(false, false, true, true) == HubRules.MSG_NEXT_STEP, "then the next step")
+	_expect(HubRules.message(false, false, false, true) == HubRules.MSG_TIP, "then a tip")
+	_expect(HubRules.message(false, false, false, false) == HubRules.MSG_NONE, "and otherwise nothing")
+	var main := await _hub(_fresh("hub_message.json"))
+	var hub: HubController = main.hub
+	var hints := _hints(main)
+	hints.step(10.0)
+	_expect(hints.current.is_empty() and not hints.visible, "no tip starts over the Gate line")
+	_die_as(main, &"vanguard", 4)
+	for step in 3:
+		await process_frame
+	var fell := "Hero 1 needs a place. Go to the Echo Stones."
+	_expect(hub.summary_panel.visible and hub.current_message() == HubRules.MSG_SUMMARY, "back from a run the summary has the floor")
+	_expect(hub.summary_panel.get_text().ends_with(fell), "the summary ends with the next step: %s" % hub.summary_panel.get_text())
+	_expect(not hub._hint.visible and not hub.prompt.visible, "no second line while the summary shows")
+	hints.step(10.0)
+	_expect(hints.current.is_empty() and not hints.visible, "no tip starts over the summary")
+	for spot in hub.spots:
+		_expect(HubWorld.SPAWN.distance_to(spot.position) > spot.radius, "the hero wakes outside %s's reach, so no prompt competes with the summary" % spot.spot_id)
+	# Shortest and longest account: neither reaches the stones, the figures, any name or the HUD.
+	for report: RunSummary in [hub.summary, _long_summary(main)]:
+		hub.summary = report
+		hub._show_summary()
+		for step in 3:
+			await process_frame
+		var panel_rect := hub.summary_panel.get_global_rect()
+		_expect(_covered(hub, panel_rect).is_empty(), "the summary covers %s" % [_covered(hub, panel_rect)])
+		_expect(not panel_rect.intersects(main.hud.get_node("Weapon").get_global_rect()), "the summary leaves the HUD at the top right alone")
+		_expect(panel_rect.end.y <= main.get_viewport().get_visible_rect().size.y and panel_rect.position.x >= HubRules.BAND_LEFT,
+			"the summary stays on screen, in the free band: %s" % [panel_rect])
+	# Moving still dismisses it, after the same guard.
+	_expect(RunSummaryPanel.GUARD_SECONDS == 0.8, "the summary's guard time is as before")
+	hub.summary_panel._guard = 0.0
+	hub.summary_panel.input_seen()
+	_expect(not hub.summary_panel.visible, "a key still puts the summary away")
+	# Then the line keeps the next step, and the stones, not the Gate, are marked.
+	hub._refresh_spots()
+	hub.summary_panel.hide()
+	hub._refresh_spots()
+	_expect(hub.world.guide_stones and not hub.world.guide_gate, "the Echo Stones carry the arrows, not the Gate")
+	# Walking up to the shut Gate: its card names the Echo Stones too.
+	var gate_card := hub.describe(hub.get_spot(&"gate"))
+	_expect(String(gate_card["body"]).begins_with("Shut.") and String(gate_card["body"]).contains("Echo Stones"),
+		"the shut Gate's card says why and where: %s" % gate_card["body"])
+	main.free()
+
+
+## The idea of echoes shows once, when the first hero has fallen, after the summary,
+## and then the short line takes over.
+func _test_first_fall_tip() -> void:
+	var main := await _hub(_fresh("hub_premise.json"))
+	var hub: HubController = main.hub
+	var hints := _hints(main)
+	_die_as(main, &"vanguard", 4)
+	for step in 3:
+		await process_frame
+	var fell := "Hero 1 needs a place. Go to the Echo Stones."
+	_expect(hints.wants(&"premise") and HubRules.is_first_fall(main.roster), "the first fall is the moment for the idea")
+	hub.summary_panel._guard = 0.0
+	hub.summary_panel.input_seen()
+	_expect(hub.current_message() == HubRules.MSG_TIP and not hub._hint.visible, "after the summary the tip waits its turn, with no second line")
+	hints.step(2.0)
+	_expect(hints.current == &"premise" and hints.visible and FirstHints.text_for(&"premise").contains("Echo Stones"),
+		"the tip shows, reworded for the moment, and names the stones")
+	_expect(not hub._hint.visible and not hub.prompt.visible and not hub.summary_panel.visible, "and it is the only message")
+	for step in 4:
+		await process_frame
+	var tip_rect := hints.get_global_rect()
+	_expect(_covered(hub, tip_rect).is_empty() and tip_rect.position.x >= HubRules.BAND_LEFT, "the tip covers %s at %s" % [_covered(hub, tip_rect), tip_rect])
+	_expect(HudSettings.new(HINTS_CONFIG).hints_seen.has(&"premise"), "it is remembered, so it shows once on this computer")
+	for margins: MarginContainer in [hints._label.get_parent(), hub._hint._label.get_parent(), hub.summary_panel.get_child(0)]:
+		_expect(margins.get_theme_constant("margin_left") >= 16 and margins.get_theme_constant("margin_top") >= 8,
+			"tips, the hub line and the summary keep an inner margin")
+	# A station's prompt outranks it.
+	_stand_at(main, &"echo_stones")
+	hints.step(0.0)
+	_expect(hub.current_message() == HubRules.MSG_STATION and hub.prompt.visible and not hints.visible, "walking up to a station puts the tip aside")
+	main.player.global_position = HubWorld.SPAWN
+	hub._update_near()
+	hints.step(HubController.FADE_SECONDS + FirstHints.SHOW_SECONDS)
+	hub._update_near()
+	_expect(hints.current.is_empty() and not hints.visible, "the tip ends")
+	_expect(hub.current_message() == HubRules.MSG_NEXT_STEP and hub._hint.visible and hub._hint.text == fell,
+		"then a short line keeps saying what to do: %s" % hub._hint.text)
+	hints.step(20.0)
+	_expect(hints.current.is_empty(), "the idea is not shown twice")
+	# Placing the hero ends it: the mark goes back to the Gate.
+	_place(main)
+	hub._update_near()
+	_expect(not hub._hint.visible and hub.world.guide_gate and not hub.world.guide_stones and hub.current_message() == HubRules.MSG_TIP,
+		"with a place found the arrows go to the Gate and the line goes")
+	_expect(not HubRules.is_first_fall(main.roster), "a later fall is not the first one")
+	main.free()
+	# Someone who saw it already never sees it again.
+	main = await _hub(_fresh("hub_premise_seen.json"))
+	hub = main.hub
+	hints = _hints(main, [&"premise"] as Array[StringName])
+	_die_as(main, &"vanguard", 4)
+	for step in 3:
+		await process_frame
+	hub.summary_panel._guard = 0.0
+	hub.summary_panel.input_seen()
+	hints.step(10.0)
+	_expect(not hints.wants(&"premise") and hints.current.is_empty() and hub.current_message() == HubRules.MSG_NEXT_STEP and hub._hint.text == fell,
+		"a player who saw the idea goes straight to the short line")
+	main.free()
+	# Texts follow the device in use.
+	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
+	main = await _hub(_fresh("hub_device.json"))
+	hub = main.hub
+	await process_frame
+	var keyboard_line: String = hub._hint.text
+	InputPrompt.set_device(InputPrompt.Device.GAMEPAD)
+	await process_frame
+	await process_frame
+	_expect(keyboard_line.contains("[E]") and hub._hint.text != keyboard_line and not hub._hint.text.contains("[E]"),
+		"the Gate line follows the device: %s / %s" % [keyboard_line, hub._hint.text])
+	main.free()
+	main = await _hub(_fresh("hub_device_summary.json"))
+	_die_as(main, &"vanguard", 4)
+	hub = main.hub
+	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
+	await process_frame
+	await process_frame
+	var keys_text: String = hub.summary_panel._hint.text
+	InputPrompt.set_device(InputPrompt.Device.GAMEPAD)
+	await process_frame
+	await process_frame
+	_expect(keys_text.contains("any key") and hub.summary_panel._hint.text.contains("any button"), "the summary's note follows the device")
+	main.free()
+	if FileAccess.file_exists(HINTS_CONFIG):
+		DirAccess.remove_absolute(HINTS_CONFIG)
 
 
 func _test_pending_survives_reload() -> void:
@@ -241,6 +446,161 @@ func _test_armoury_changes() -> void:
 	armoury._unhandled_input(cancel)
 	_expect(not armoury.visible and not main.get_tree().paused, "the cancel button leaves the Armoury")
 	main.free()
+
+func _armoury_people() -> Array[Dictionary]:
+	var hero := HeroEquipment.new()
+	var echo := HeroEquipment.new()
+	var people: Array[Dictionary] = [
+		{"name": "You", "sub": "next hero", "job_id": &"", "equipment": hero},
+		{"name": "Hero 1", "sub": "Vanguard", "job_id": &"vanguard", "equipment": echo},
+	]
+	return people
+
+
+func _owned_set() -> Array[StringName]:
+	var owned: Array[StringName] = [&"iron_helm", &"bell_crown", &"sword_shield"]
+	return owned
+
+
+## Focus is an ivory ring outside the control; gold stays for worn and chosen. A worn card
+## in focus must differ from the same card without focus, and the ring needs room.
+func _test_focus_marks() -> void:
+	var armoury := ArmouryScreen.new()
+	root.add_child(armoury)
+	var people := _armoury_people()
+	(people[0]["equipment"] as HeroEquipment).set_armour(&"head", &"iron_helm")
+	armoury.present(people, _owned_set(), 0)
+	await process_frame
+	await process_frame
+	var worn: ArmouryScreen.Card = null
+	var owned_card: ArmouryScreen.Card = null
+	var locked_card: ArmouryScreen.Card = null
+	for card: ArmouryScreen.Card in armoury._cards:
+		if card.worn and worn == null:
+			worn = card
+		elif not card.worn and not card.locked and owned_card == null:
+			owned_card = card
+		elif card.locked and locked_card == null:
+			locked_card = card
+	_expect(worn != null and owned_card != null and locked_card != null, "the Armoury has a worn, an owned and a locked card")
+	var everything: Array[Button] = []
+	everything.append_array(armoury._cards)
+	everything.append_array(armoury._tabs)
+	everything.append(armoury._removers[&"head"])
+	everything.append(armoury._close)
+	for button in everything:
+		var ring := button.get_theme_stylebox(&"focus") as StyleBoxFlat
+		_expect(ring != null and not ring.draw_center and ring.border_color == ArmouryScreen.CREAM and ring.expand_margin_left >= ArmouryScreen.RING_OFFSET,
+			"%s has the ivory ring with a gap, outside the control" % button.name)
+		_expect(ring.border_color != ArmouryScreen.GOLD and (button.get_theme_stylebox(&"normal") as StyleBoxFlat).border_color != ring.border_color,
+			"the focus ring is not the colour of any card border (%s)" % button.name)
+	# A worn card in focus shows something its unfocused self does not: the ring is drawn
+	# beyond its own rectangle, and its own border is still gold.
+	_expect((worn.get_theme_stylebox(&"normal") as StyleBoxFlat).border_color == ArmouryScreen.GOLD, "a worn card keeps its gold border")
+	var worn_ring := worn.get_theme_stylebox(&"focus") as StyleBoxFlat
+	_expect(worn_ring.expand_margin_top >= ArmouryScreen.RING_OFFSET and worn_ring.expand_margin_bottom >= ArmouryScreen.RING_OFFSET
+		and worn_ring.expand_margin_right >= ArmouryScreen.RING_OFFSET, "the ring of a worn card lies outside it on every side")
+	# Neighbours leave room for the ring, across and down, so none hides another's.
+	var room := ArmouryScreen.RING_OFFSET
+	var tight := false
+	for column: Array in armoury._grid:
+		for row in column.size() - 1:
+			var above: Control = column[row]
+			var below: Control = column[row + 1]
+			if below.global_position.y - (above.global_position.y + above.size.y) < room:
+				tight = true
+	for index in armoury._grid.size() - 1:
+		var left: Control = armoury._grid[index][0]
+		var right: Control = armoury._grid[index + 1][0]
+		if right.global_position.x - (left.global_position.x + left.size.x) < room:
+			tight = true
+	_expect(not tight, "neighbouring cards are at least the ring's reach apart")
+	# Focus lands on a worn card for real, and the ring follows it.
+	worn.grab_focus()
+	_expect(armoury.get_viewport().gui_get_focus_owner() == worn, "focus can sit on a worn card")
+	var pedestal := PedestalPanel.new()
+	root.add_child(pedestal)
+	pedestal.present(false)
+	await process_frame
+	for button: Button in pedestal._job_buttons.values() + pedestal._level_buttons.values() + [pedestal._lend, pedestal._return, pedestal._close]:
+		var ring := button.get_theme_stylebox(&"focus") as StyleBoxFlat
+		_expect(ring != null and ring.border_color == ArmouryScreen.CREAM and not ring.draw_center, "the pedestal's %s has the same ring" % button.text)
+	armoury.free()
+	pedestal.free()
+
+
+## Every prompt names the device in use, also when it changes with the screen open, and
+## nothing the player chose is lost on the way.
+func _test_prompts_follow_the_device() -> void:
+	InputPrompt.set_device(InputPrompt.Device.GAMEPAD)
+	var armoury := ArmouryScreen.new()
+	root.add_child(armoury)
+	armoury.present(_armoury_people(), _owned_set(), 0)
+	await process_frame
+	await process_frame
+	var keys := ["Esc", "Enter", "click", "Q /", "[", "Left click", "Right click"]
+	var pad_text: String = armoury._close.text + armoury._status_label.text + armoury.get_text()
+	_expect(armoury._close.text == "Back (B)" and armoury._status_label.text.contains("A wears") and armoury._status_label.text.contains("LB / RB"),
+		"with a pad the Armoury says Back (B), A and LB / RB: %s | %s" % [armoury._close.text, armoury._status_label.text])
+	for key in keys:
+		_expect(not pad_text.contains(key), "with a pad no keyboard prompt shows in the Armoury (%s)" % key)
+	_expect(pad_text.contains("RT: ") and pad_text.contains("LT: "), "weapon cards say RT and LT with a pad: %s" % pad_text)
+	# Walk to an unworn weapon set, pick the echo and leave a status message, then switch.
+	armoury.select_person(1)
+	await process_frame
+	await process_frame
+	var other: ArmouryScreen.Card = null
+	for card: ArmouryScreen.Card in armoury._cards:
+		if card.slot == ArmouryScreen.WEAPONS and not card.worn and not card.locked:
+			other = card
+	_expect(other != null, "the echo has an owned weapon set that is not worn")
+	other.grab_focus()
+	await process_frame
+	var compare_before: String = armoury._compare.text
+	_expect(compare_before.contains("RT") or compare_before.contains("LT"), "the comparison names the pad's button: %s" % compare_before)
+	var locked: ArmouryScreen.Card = armoury._cards.filter(func(c: ArmouryScreen.Card) -> bool: return c.locked)[0]
+	armoury._pressed(locked)
+	_expect(not armoury.status.is_empty(), "pressing a locked piece leaves a status message")
+	var status_before: String = armoury.status
+	other.grab_focus()
+	await process_frame
+	armoury._status_label.text = armoury.status
+	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
+	await process_frame
+	var keyboard_text: String = armoury._close.text + armoury.get_text()
+	_expect(armoury._close.text == "Back [Esc]", "after a switch to the keyboard the button says Back [Esc]: %s" % armoury._close.text)
+	_expect(keyboard_text.contains("Left click: ") and not keyboard_text.contains("RT:"), "weapon cards follow the device while the screen is open")
+	_expect(armoury._compare.text.contains("Right click") and not armoury._compare.text.contains("LT"), "and so does the comparison: %s" % armoury._compare.text)
+	_expect(armoury.person == 1 and armoury.get_viewport().gui_get_focus_owner() == other, "the person and the focus stay put")
+	_expect(armoury.status == status_before and armoury._status_label.text == status_before, "the status message stays")
+	armoury.status = ""
+	InputPrompt.set_device(InputPrompt.Device.GAMEPAD)
+	await process_frame
+	_expect(armoury._status_label.text.contains("LB / RB") and not armoury._status_label.text.contains("Esc"), "the footer follows the device back to the pad")
+	_expect(armoury._compare.text.contains("LT") and not armoury._compare.text.contains("Right click") and armoury.person == 1 and armoury.get_viewport().gui_get_focus_owner() == other,
+		"the comparison and the focus survive the switch back")
+	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
+	await process_frame
+	_expect(armoury._status_label.text.contains("Enter or click wears") and armoury._status_label.text.contains("Q / E") and not armoury._status_label.text.contains("LB"),
+		"the keyboard footer names only keyboard keys: %s" % armoury._status_label.text)
+	armoury.free()
+	# The pedestal.
+	var pedestal := PedestalPanel.new()
+	root.add_child(pedestal)
+	InputPrompt.set_device(InputPrompt.Device.GAMEPAD)
+	pedestal.present(false)
+	await process_frame
+	_expect(pedestal._close.text == "Back (B)", "the pedestal says Back (B) with a pad: %s" % pedestal._close.text)
+	(pedestal._job_buttons[&"arcanist"] as Button).grab_focus()
+	pedestal._pick_job(&"arcanist")
+	(pedestal._level_buttons[9] as Button).grab_focus()
+	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
+	await process_frame
+	_expect(pedestal._close.text == "Back [Esc]", "the pedestal follows a switch to the keyboard: %s" % pedestal._close.text)
+	_expect(pedestal.visible and pedestal.job_id == &"arcanist" and pedestal.get_viewport().gui_get_focus_owner() == pedestal._level_buttons[9],
+		"the pedestal keeps its choice and its focus")
+	pedestal.free()
+	InputPrompt.set_device(InputPrompt.Device.GAMEPAD)
 
 
 func _test_dummy_and_lent_job() -> void:

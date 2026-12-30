@@ -403,13 +403,13 @@ Echo Stones station there. Its rules, unchanged by the hub:
 | party/memorial → empty slot of the other zone | moves |
 | discard candidate | costs one Echo Anchor; roster and memorial unchanged |
 
-A move that loses a hero shows that hero's name and needs a second confirming
-press; lost heroes are gone for good. Moves that lose nobody commit at once and
-can be undone by moving the heroes again. When both zones are full the screen
-says so up front (placing the candidate replaces someone for good), repeats it
-when the candidate is picked, and names the displaced hero in the confirmation.
-Refusing a candidate with a discard needs an Echo Anchor and a second confirming
-press.
+A move that loses a hero, and a discard, wait for a second confirming press:
+`Enter` or Start, the Confirm button, or the same destination again. A red
+warning names who will be lost for good, and a line above it says what the party
+would cover and still miss. Moves that lose nobody commit at once, say what the
+party covers now, and can be undone by moving the heroes again. When both zones
+are full, the screen warns about replacement on opening and again when the
+waiting hero is picked.
 
 **Echo Anchor.** A run-only preservation item (`anchor`) spent on the roster
 screen to discard the fallen hero. Each Trial clear grants one, up to a maximum
@@ -417,14 +417,15 @@ of one held. It is saved only as part of an open resolution's `pending` entry;
 an unspent Anchor is dropped when the next run begins. Later loot tables may
 replace the clear-award source without changing the item rules.
 
-The screen is kept short; the full roster is five calm rows. Each row reads
-`Hero N · Job · Lv L` (the recorded level; see below). One line names the next
-Trial with its needs as icons marked ✓ or ✗ for the party's jobs, and a
-`Missing INTERRUPT: Vanguard` line appears only when a need is open. The
-provider breakdown (`Roster covers: INTERRUPT ✓ Vanguard · …`) is behind the
-Details toggle (`D`). The next roster unlock is shown only while there is one.
-Keys sit on the buttons: `1`–`5` rows, `X` discard, `Enter` confirm or start,
-`Esc` cancel, `T` return to title, `D` details.
+The five rows show `Hero N · Job · Lv L` and any nonstarter weapon set.
+The next Trial's needs are marked ✓ or ✗ for the current party. Each row shows
+what the hero's worn set provides. Boxed capitals mark Trial needs and a ★ marks
+a missing need. Waiting and memorial heroes count only once they join the party.
+The next roster unlock appears while there is one.
+
+Pick rows with `1`–`5`, a click, arrows and `Space`, or the D-pad and A. At the
+Echo Stones, row 1 (WAITING) disappears when nobody waits. Party rows still
+start at 2. `Esc` or B cancels first, then closes the station when idle.
 
 The line under the title gives the death: `Hero 10 fell as an Arcanist. Killed by Slinger
 dart.` The cause is the enemy whose damage last landed on the hero (Slinger dart,
@@ -435,18 +436,18 @@ level 12 with the level-12 choice unspent is recorded at level 11, shown as
 (only levels with a chosen attribute or job count). A screen restored from a save
 cannot show that note.
 
-**Discard.** The button carries everything the player needs: `Discard Hero 7 ·
-needs 1 Echo Anchor · 0 held [X]`. With no Anchor it is disabled and says `Clear
-a Trial to earn one`. The first press arms it and Confirm takes its place; Esc
-cancels.
+**Discard.** Beside `Discard Hero 7 [X]`, the screen shows the cost and the
+number of Echo Anchors held. With none, the button is disabled and the note
+adds `Clear a Trial to earn one`. Press X to preview the discard and X again
+or Confirm to spend the Anchor.
 
 **Input guard.** The screen ignores clicks and keys until every combat input
 (both attacks, the four spells, dodge, item, focus) is released and 0.4 s have
 passed since it opened. Rapid attack clicks at the moment of death therefore
 cannot select or move a roster row.
 
-**Return to title.** `T`, the `Return to title` button, or `Esc` when there is
-nothing to cancel leaves for the title with the resolution still pending. Every
+**Return to title.** `T` or the `Return to title` button leaves the decision open.
+Outside the hub, `Esc` also returns to the title when there is nothing to cancel. Every
 committed move or discard is saved at once with `pending` and the current Anchor
 count, so Continue (or a closed window) reopens the same decision with the same
 candidate, Anchors and roster, including moves already made on the screen. A
@@ -620,7 +621,7 @@ belong to the spell, not to its keybinding, and every action is remappable.
 
 ### In-run HUD
 
-`hud_detail` (F10) and **HUD detail** in Pause switch between Compact
+`hud_detail` (F10) and **HUD detail** in Options switch between Compact
 (default) and Full. Compact keeps HP numbers, job portraits, level, XP
 progress, echo commands, room and exit state and a loot reminder when
 relevant. At or below 30% health the hero also shows HP in the world.
@@ -631,16 +632,22 @@ an actor turns see-through until it is clear. With no echo in the party the orde
 are hidden.
 
 Both modes show two attack slots (`LMB`, `RMB`) with independent cooldowns and
-mark interrupting attacks with “breaks casts”. The four spell slots (`1` to `4`)
-distinguish empty (the job has no spell there), locked (the job has one and the
-level is too low), ready, cooling and targeting (the key is held and aiming). The
+mark interrupting attacks with the interrupt icon from the roster screen, a gold
+bolt after the weapon name. The four spell slots (`1` to `4`) distinguish empty
+(the job has no spell there), locked (a padlock: the job has one and the level
+is too low), unbought (only a dim branch icon and its key: a skill point opens
+it), ready, cooling and targeting (the key is held and aiming). The
 hero reports them through `HeroActor.get_hotbar_entries()`: always four entries
 of `{id, name, icon, cooldown_fraction, seconds_left, state, unlock_level}`.
 
-**HUD size** in Pause cycles Auto (default), Small (82%), Normal (100%) and
-Large (114%). Auto uses the inverse square root of the actual canvas stretch
-clamped to 80–112%. The top row can shrink further to fit. These preferences
-affect the in-run HUD and pickup cards. World scale, sheets and roster stay
+**HUD size** in Options offers Auto (default), Small (82%), Normal (100%), Large
+(114%) and Extra large (140%). Auto uses the inverse square root of the actual
+canvas stretch clamped to 80–112%. No HUD text is under 13 px at Auto or Normal.
+At Extra large the Trial panel and banner narrow, and in Full they move under the
+weapon panel when the top band is too narrow; the notice, the Trial report and the
+Full readout wrap their text instead of growing. In Compact the centre of the court
+stays clear at every size. A saved size is stored by name, so older files still load.
+These preferences affect the in-run HUD and pickup cards. World scale, sheets and roster stay
 unchanged. Both settings persist in `user://settings.cfg` separately from
 progress. Headless runs use memory by default.
 
@@ -649,7 +656,7 @@ progress. Headless runs use memory by default.
 The `pause` action (Esc or controller Start) opens the menu during live play
 and resumes from its main page. Combat, movement and timers stop while the
 menu is open. Resume has initial focus. Controls shows the title menu guide.
-Esc, Start or controller B returns from the guide or a quit confirmation.
+Esc, Start or controller B returns from Controls, Options or a quit confirmation.
 Quit to title and Quit game each warn that unsaved progress will be lost
 and focus Back until the player chooses to leave.
 
@@ -812,7 +819,7 @@ Presentation only; no rule or timer reads any of it.
 - A hit of 30 or more, or an interrupting one, holds the target's sprite for 0.08 s and jolts
   it. The simulation never stops.
 - The camera shakes for 0.2 s when the hero is hurt (more for a fifth of maximum health or
-  over), a little for a hit of 60 or more, and when a heavy enemy dies. Pause turns it off.
+  over), a little for a hit of 60 or more, and when a heavy enemy dies. Options turns it off.
 - Enemies with 250 or more health, elites and hunted targets show a health bar once hurt.
 - With a mouse the pointer is a crosshair in play and an arrow in menus.
 

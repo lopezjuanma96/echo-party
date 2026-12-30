@@ -177,6 +177,7 @@ func _ready() -> void:
 	_trial_chip_covered_style = _make_trial_chip_style(Color("153347"), Color("188c9b"))
 	_trial_chip_uncovered_style = _make_trial_chip_style(Color("391e38"), Color("a12543"))
 	pause_menu.resume_requested.connect(_resume_run)
+	pause_menu.options.size_changed.connect(hud.refresh.bind(0.0))
 	pause_menu.exit_requested.connect(_quit_run)
 	resolution_screen.resolved.connect(_on_resolution_resolved)
 	resolution_screen.roster_changed.connect(_on_resolution_changed)

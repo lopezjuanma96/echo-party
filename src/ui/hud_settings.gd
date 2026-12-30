@@ -3,8 +3,9 @@ extends RefCounted
 ## Local display preferences never travel with a hero record or save slot.
 
 const PATH := "user://settings.cfg"
-const SIZES := ["Auto", "Small", "Normal", "Large"]
-const SCALES := [1.0, 0.82, 1.0, 1.14]
+## Names are what a settings file stores, so new sizes only ever go on the end.
+const SIZES := ["Auto", "Small", "Normal", "Large", "Extra large"]
+const SCALES := [1.0, 0.82, 1.0, 1.14, 1.4]
 
 var full := false
 var size_index := 0

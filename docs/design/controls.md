@@ -19,7 +19,7 @@ Part of [Game Design](../game-design.md). Numbers are provisional.
   - Death, a room change, any menu opening (the tree pausing: pause menu, sheets, resolution) and
     losing the spell disarm it.
 - **Quick casting** is the earlier rule: hold the key to aim, release to cast, right click or `Esc`
-  while held cancels (consumed, no attack). Pause setting `Casting: Click / Quick`, saved in
+  while held cancels (consumed, no attack). Options setting `Casting: Click / Quick`, saved in
   `settings.cfg` under `[input] casting = "click" | "quick"`, default Click.
 - **Press buffer**, 0.15 s (`Player.input_buffer`, `ClickCasting.BUFFER`):
   - A dodge pressed while on cooldown with at most 0.15 s left fires when ready, in the direction
@@ -61,16 +61,17 @@ Part of [Game Design](../game-design.md). Numbers are provisional.
   toward the stick, Sanctuary on the most wounded friend. Switching device mid-aim keeps the spell
   armed and starts the reticle where the mouse was.
 - **Rumble.** 0.12 s weak on any hit that lands, 0.28 s strong on one of 20% of maximum health or
-  more. Only while the pad is the device in use. Pause setting `Rumble: On / Off`, saved as
+  more. Only while the pad is the device in use. Options setting `Rumble: Off / On`, saved as
   `[input] rumble`.
 
 ## Menus
 
 Every menu works with a pad: D-pad or left stick moves focus, A accepts, B goes back, Start closes the
 pause menu. Godot lacks A and B on `ui_accept` and `ui_cancel`, so `InputBindings.install` adds them.
-Menu columns wrap (no dead end). The roster screen's buttons take focus only while the pad is in use
-(so Enter and the number keys keep their meaning); B cancels like `Esc`, X discards, Y shows details,
-Start confirms or starts the run. The 0.4 s input guard already covers the held triggers, A and the
+Menu columns wrap (no dead end). On the roster screen use the D-pad and A, arrows and
+`Space`, a click or the row number. A move that loses a hero needs the destination again, Start
+or `Enter` to confirm. X offers to discard the waiting hero. B cancels like `Esc`. With no preview, Start or
+`Enter` leaves the Echo Stones or starts a run outside the hub. The 0.4 s input guard already covers the held triggers, A and the
 spell buttons. The sheets: LB / RB turn pages (LB was forward only), A chooses, X undoes, B or Back
 closes.
 

@@ -9,6 +9,16 @@ extends CanvasLayer
 @onready var hero: HeroActor = $"../Player"
 
 const FADED := 0.45
+## The Trial panel and banner are 400 wide when there is room, never under this.
+const STACK_WIDTH := 400.0
+const STACK_MIN_WIDTH := 260.0
+## Above this scale (Large is 1.14) the full readout, the run notice and the Trial report
+## give up some width, so a 1.4 HUD still fits a 1280 px screen. Their text wraps instead.
+const WIDE_SCALE := 1.15
+const FULL_WIDTH := 358.0
+const FULL_WIDTH_WIDE := 328.0
+const NOTICE_TEXT_WIDTH := 456.0
+const REPORT_TEXT_WIDTH := 296.0
 const FADE_SPEED := 6.0
 
 var settings := HudSettings.new()
@@ -99,7 +109,7 @@ func _apply_settings() -> void:
 	# string available to inspection without drawing the empty slot twice.
 	main._loot_item_label.hide()
 	summary.visible = not settings.full
-	$RunStatus.custom_minimum_size.x = 358 if settings.full else PartyStrip.WIDTH + 14
+	$RunStatus.custom_minimum_size.x = _full_width() if settings.full else PartyStrip.WIDTH + 14
 	$Weapon.custom_minimum_size.x = 284 if settings.full else 270
 	$Trial.custom_minimum_size.x = 400 if settings.full else 0
 	for panel: Control in [$RunStatus, $Weapon, $Trial]:
@@ -107,6 +117,37 @@ func _apply_settings() -> void:
 			panel.remove_theme_stylebox_override(&"panel")
 		else:
 			panel.add_theme_stylebox_override(&"panel", _compact_panel)
+		panel.reset_size()
+
+
+func _full_width() -> float:
+	return FULL_WIDTH_WIDE if ui_scale > WIDE_SCALE else FULL_WIDTH
+
+
+## Widths that depend on the scale: refit each refresh, resizing only on a change.
+func _fit_widths(view: Vector2) -> void:
+	var wide := ui_scale > WIDE_SCALE
+	if settings.full:
+		for panel: Control in [$Health, $RunStatus]:
+			_set_width(panel, _full_width())
+	var notice := minf(NOTICE_TEXT_WIDTH, maxf(160.0, 0.22 * view.x / ui_scale - 24.0)) if wide else NOTICE_TEXT_WIDTH
+	_set_wrap(main.run_notice_text, notice, $RunNotice)
+	var report := minf(REPORT_TEXT_WIDTH, maxf(200.0, 0.3 * view.x / ui_scale - 24.0)) if wide else REPORT_TEXT_WIDTH
+	_set_wrap(main.trial_report_body, report, $TrialReport)
+
+
+## The notice and the report are as wide as their wrapping text, so main's startup width
+## for them is dropped and the label decides.
+func _set_wrap(label: Label, width: float, panel: Control) -> void:
+	panel.custom_minimum_size.x = 0.0
+	if not is_equal_approx(label.custom_minimum_size.x, width):
+		label.custom_minimum_size.x = width
+		panel.reset_size()
+
+
+func _set_width(panel: Control, width: float) -> void:
+	if not is_equal_approx(panel.custom_minimum_size.x, width):
+		panel.custom_minimum_size.x = width
 		panel.reset_size()
 
 
@@ -144,6 +185,9 @@ func refresh(delta: float) -> void:
 	_place_panels(delta)
 	_place_world_labels()
 	_place_loot()
+	# Last, so the cards and the panels have what they need and it takes what is left.
+	if $LevelUp.visible:
+		main.place_level_indicator(layout)
 
 
 func _obstacles() -> void:
@@ -168,7 +212,8 @@ func _obstacles() -> void:
 ## Panels never move out of the way: a readout is where the player last saw it. One
 ## that covers an actor turns see-through instead.
 func _pin(panel: Control, at: Vector2, delta: float) -> void:
-	var extent := panel.size * ui_scale
+	# Text that just wrapped grows its panel only at the end of the frame: reserve that now.
+	var extent := panel.size.max(panel.get_combined_minimum_size()) * ui_scale
 	var rect := Rect2(at.round().clamp(layout.screen.position, layout.screen.end - extent), extent)
 	panel.position = rect.position
 	layout.panels.append(rect.grow(3))
@@ -184,10 +229,11 @@ func _place_panels(delta: float) -> void:
 	var trial: Control = $Trial
 	var report: Control = $TrialReport
 	var notice: Control = $RunNotice
-	var indicator: LevelUpIndicator = $LevelUp
-	# The full readout must fit even with the longest simultaneous cooldowns.
+	# The two side columns always fit side by side. A scale that would not leave room
+	# for them is the only thing that shrinks the HUD; the Trial panel never does.
+	_fit_widths(view)
 	var width := maxf(health.size.x if settings.full else 0, party_panel.size.x)
-	ui_scale = minf(ui_scale, (view.x - 34) / (width + weapon.size.x + (trial.size.x if trial.visible else 0)))
+	ui_scale = minf(ui_scale, (view.x - 34) / (width + weapon.size.x))
 	for panel: Control in main._hud_panels:
 		panel.scale = Vector2.ONE * ui_scale
 	var dy := health.size.y * ui_scale + 12.0 if settings.full else 0.0
@@ -198,34 +244,71 @@ func _place_panels(delta: float) -> void:
 		_pin(health, Vector2(8, 8), delta)
 	_pin(party_panel, Vector2(8, 8 + dy), delta)
 	_pin(weapon, Vector2(x, 8), delta)
-	if trial.visible:
-		var extent := trial.size * ui_scale
-		var center := clampf((view.x - extent.x) / 2, left.x + 16, x - extent.x - 8)
-		_pin(trial, Vector2(center, 8), delta)
-	if $TrialBanner.visible:
-		var extent: Vector2 = $TrialBanner.size * ui_scale
-		var y := trial.get_global_rect().end.y + 16 if trial.visible else 8.0
-		var center := clampf((view.x - extent.x) / 2, left.x + 16, x - extent.x - 8)
-		_pin($TrialBanner, Vector2(center, y), delta)
-	var report_size := report.size * ui_scale
-	var top := weapon.get_global_rect().end.y + 8.0
-	report.position = Vector2(view.x - report_size.x - 8, top)
-	if report.visible:
-		report.position = layout.choose(report_size, [report.position,
-			Vector2(report.position.x, 8), Vector2(report.position.x, view.y - report_size.y - 8),
-			Vector2(8, view.y - report_size.y - 8), Vector2(8, 8),
-			Vector2((view.x - report_size.x) / 2, trial.get_global_rect().end.y + 8)]).position
+	_place_trial_stack(Vector2(left.x + 16, x - 8), Rect2(Vector2(x, 8) + Vector2(0, right.y + 8), right), delta)
 	if notice.visible:
 		var extent := notice.size * ui_scale
 		var center := (view.x - extent.x) / 2
 		_pin(notice, Vector2(center, view.y - extent.y - 8), delta)
+	var report_size := report.size * ui_scale
+	var top := weapon.get_global_rect().end.y + 8.0
+	report.position = Vector2(view.x - report_size.x - 8, top)
+	if report.visible:
+		var band_left := left.x + 16.0
+		report.position = layout.choose(report_size, [report.position,
+			Vector2(clampf((view.x - report_size.x) / 2, band_left, maxf(band_left, x - 8 - report_size.x)), 8),
+			Vector2(report.position.x, 8), Vector2(report.position.x, view.y - report_size.y - 8),
+			Vector2(8, view.y - report_size.y - 8), Vector2(8, 8),
+			Vector2((view.x - report_size.x) / 2, trial.get_global_rect().end.y + 8)]).position
 	if hints.visible:
 		hints.scale = Vector2.ONE * ui_scale
 		var extent := hints.size * ui_scale
 		var lift := notice.size.y * ui_scale + 8.0 if notice.visible else 0.0
-		_pin(hints, Vector2((view.x - extent.x) / 2, view.y - extent.y - 56.0 - lift), delta)
-	if indicator.visible:
-		main.place_level_indicator(layout)
+		var hint_x := HubRules.BAND_LEFT if main.in_hub else (view.x - extent.x) / 2
+		_pin(hints, Vector2(hint_x, view.y - extent.y - 56.0 - lift), delta)
+
+
+## The Trial panel and the banner stack under each other. They sit in the free band at
+## the top between the two side columns; when a large HUD leaves that band too narrow,
+## they narrow to it, and when even that is not enough they stack under the weapon panel
+## instead. `band` is the left and right edge of the free band, `column` the free space
+## under the weapon panel.
+func _place_trial_stack(band: Vector2, column: Rect2, delta: float) -> void:
+	var stack: Array[Control] = []
+	for panel: Control in [$Trial, $TrialBanner]:
+		if panel.visible:
+			stack.append(panel)
+	if stack.is_empty():
+		return
+	var room := (band.y - band.x) / ui_scale
+	# The narrowest each panel can be (its chips, its title); the band must hold the widest.
+	var need := STACK_MIN_WIDTH
+	for panel in stack:
+		need = maxf(need, panel.get_minimum_size().x)
+	var in_band := room >= need
+	var span := room if in_band else column.size.x / ui_scale
+	var y := 8.0 if in_band else column.position.y
+	for panel in stack:
+		_set_stack_width(panel, span, need)
+		var extent := panel.size * ui_scale
+		var center := clampf(get_viewport().get_visible_rect().size.x / 2.0, band.x + extent.x / 2.0,
+			band.y - extent.x / 2.0) if in_band else column.get_center().x
+		_pin(panel, Vector2(center - extent.x / 2.0, y), delta)
+		y += extent.y + 16.0
+
+
+## Sizes a stack panel inside `span` (unscaled), never under `need`. The Trial panel is
+## 400 wide in Full; in Compact it is as wide as its one line, which wraps when the
+## room runs out. The banner is 400 wide.
+func _set_stack_width(panel: Control, span: float, need: float) -> void:
+	var width := minf(span, STACK_WIDTH)
+	if panel == $Trial and not settings.full:
+		var font := summary.get_theme_default_font()
+		var text_width := font.get_string_size(summary.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		width = minf(span, text_width + panel.get_theme_stylebox(&"panel").get_minimum_size().x + 2.0)
+	width = maxf(width, need)
+	if not is_equal_approx(panel.custom_minimum_size.x, width):
+		panel.custom_minimum_size.x = width
+		panel.reset_size()
 
 
 func _place_world_labels() -> void:

@@ -340,6 +340,7 @@ func _test_sheets_open_with_nothing_pending() -> void:
 			disabled = disabled and button.disabled
 	_expect(disabled, "every choice button is disabled")
 	_expect(panel.title.text.ends_with("No choices pending"), "the title says so: %s" % panel.title.text)
+	_expect(panel.sheets[0]._build_note.text == "No choices pending", "and so does the Build page: %s" % panel.sheets[0]._build_note.text)
 	_expect(panel.get_node("Summary").text.contains("up to date"), "the summary says up to date")
 	# A stray number key spends nothing.
 	_key(KEY_1)

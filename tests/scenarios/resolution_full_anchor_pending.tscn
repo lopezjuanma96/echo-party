@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://tests/scenarios/resolution_full_anchor.tscn" id="1_full"]
+[ext_resource type="Script" path="res://tests/scenarios/resolution_preview.gd" id="2_preview"]
+
+[node name="ResolutionPreview" instance=ExtResource("1_full")]
+script = ExtResource("2_preview")

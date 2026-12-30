@@ -152,7 +152,7 @@ func animate(velocity: Vector2, facing: Vector2, pose: int = -1) -> void:
 	if not visible or _hold_left > 0.0:
 		return
 	if pose < 0 and _action_left > 0.0:
-		frame = release_pose(ACTION_TIME - _action_left, _contact_frame)
+		frame = release_pose(ACTION_TIME - _action_left, _contact_frame, 0)
 		_face_shield(facing)
 		return
 	if absf(facing.x) > 0.05:

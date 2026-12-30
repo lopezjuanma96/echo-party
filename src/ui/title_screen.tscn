@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/ui/title_logo.gd" id="3_logo"]
 [ext_resource type="Theme" path="res://assets/ui/echo_party_theme.tres" id="4_theme"]
 [ext_resource type="PackedScene" path="res://src/ui/controls_guide.tscn" id="5_guide"]
+[ext_resource type="PackedScene" path="res://src/ui/options_screen.tscn" id="6_options"]
 
 [node name="TitleScreen" type="Control"]
 anchors_preset = 15
@@ -25,23 +26,29 @@ script = ExtResource("3_logo")
 
 [node name="Menu" type="VBoxContainer" parent="."]
 offset_left = 106.0
-offset_top = 408.0
+offset_top = 383.0
 offset_right = 446.0
-offset_bottom = 616.0
-theme_override_constants/separation = 16
+offset_bottom = 668.0
+theme_override_constants/separation = 10
 
 [node name="Start" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(300, 60)
 theme_type_variation = &"MenuButtonLarge"
 layout_mode = 2
 focus_neighbor_top = NodePath("../Quit")
-text = "Start"
+text = "Play"
 
 [node name="Controls" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(300, 60)
 theme_type_variation = &"MenuButtonLarge"
 layout_mode = 2
 text = "Controls"
+
+[node name="Options" type="Button" parent="Menu"]
+custom_minimum_size = Vector2(300, 60)
+theme_type_variation = &"MenuButtonLarge"
+layout_mode = 2
+text = "Options"
 
 [node name="Quit" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(300, 60)
@@ -50,4 +57,11 @@ layout_mode = 2
 focus_neighbor_bottom = NodePath("../Start")
 text = "Quit"
 
+[node name="Prompt" type="Label" parent="Menu"]
+layout_mode = 2
+theme_type_variation = &"GuideText"
+horizontal_alignment = 1
+
 [node name="Guide" parent="." instance=ExtResource("5_guide")]
+
+[node name="Options" parent="." instance=ExtResource("6_options")]

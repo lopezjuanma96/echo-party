@@ -4,8 +4,10 @@ extends Button
 ## the mouse, the keyboard and a controller all reach it the same way. Hovering it also
 ## focuses it, which is what makes the description follow the pointer.
 
-const WIDTH := 100
-const HEIGHT := 92
+## Wide enough for the longest name (Battle Rhythm) at 14 px, the smallest text on a sheet.
+const WIDTH := 106
+const HEIGHT := 94
+const TEXT_SIZE := 14
 const GOLD := Color("ffe376")
 const GLASS := Color("4ce2dc")
 const STEEL := Color("adc7dc")
@@ -81,21 +83,21 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, WIDTH, HEIGHT), INK)
 	draw_rect(Rect2(2, 2, WIDTH - 4, HEIGHT - 4), fill)
 	draw_rect(Rect2(1, 1, WIDTH - 2, HEIGHT - 2), border, false, 3.0 if state == State.CAN_BUY else 2.0)
-	var center := Vector2(WIDTH * 0.5, 27)
+	var center := Vector2(WIDTH * 0.5, 25)
 	var faded := state == State.LOCKED
 	CourtIcon.draw_spell(self, skill_id, center, 2.0)
 	if faded:
 		draw_rect(Rect2(center - Vector2(18, 18), Vector2(36, 36)), Color(0.07, 0.07, 0.15, 0.62))
 	var display := SkillCatalog.get_display_name(skill_id)
-	draw_string(get_theme_default_font(), Vector2(4, 59), display,
-		HORIZONTAL_ALIGNMENT_CENTER, WIDTH - 8, 14 if display.length() <= 11 else 12, STEEL if faded else IVORY)
+	draw_string(get_theme_default_font(), Vector2(3, 57), display,
+		HORIZONTAL_ALIGNMENT_CENTER, WIDTH - 6, TEXT_SIZE, STEEL if faded else IVORY)
 	_pips()
 	var hint := SkillText.short_reason(reason) if state in [State.LOCKED, State.OWNED] and not reason.is_empty() else ""
 	if state == State.CAN_BUY:
 		hint = "Buy"
 	elif state == State.MAXED:
 		hint = "Max"
-	draw_string(get_theme_default_font(), Vector2(4, 87), hint, HORIZONTAL_ALIGNMENT_CENTER, WIDTH - 8, 12,
+	draw_string(get_theme_default_font(), Vector2(3, 88), hint, HORIZONTAL_ALIGNMENT_CENTER, WIDTH - 6, TEXT_SIZE,
 		GOLD if state == State.CAN_BUY else STEEL)
 	_corner_mark()
 	if has_focus():
@@ -109,7 +111,7 @@ func _pips() -> void:
 	var total := max_rank * 10 + (max_rank - 1) * gap
 	var x := (WIDTH - total) * 0.5
 	for index in max_rank:
-		var box := Rect2(x + index * (10 + gap), 65, 10, 10)
+		var box := Rect2(x + index * (10 + gap), 63, 10, 10)
 		draw_rect(box.grow(1), INK)
 		if index < rank:
 			draw_rect(box, GOLD)

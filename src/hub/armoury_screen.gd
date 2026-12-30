@@ -13,12 +13,18 @@ signal wear_requested(person: int, slot: StringName, item_id: StringName)
 
 const THEME := preload("res://assets/ui/echo_party_theme.tres")
 const CARD_SIZE := Vector2(190.0, 100.0)
-const GAP := 6
+## Room between neighbours for the focus ring (`RING_OFFSET` out, `RING_WIDTH` thick),
+## so a card's ring is never hidden by the card beside it.
+const GAP := 10
+const ROW_GAP := 6
+const RING_OFFSET := 5.0
+const RING_WIDTH := 3
 const GOLD := Color("ffe376")
 const CYAN := Color("4ce2dc")
 const MIST := Color("adc7dc")
 const INK := Color("101226")
 const CREAM := Color("fff4d6")
+const MINT := Color("c0ffef")
 const GOOD := Color("78e6a3")
 const BAD := Color("ff9a89")
 const WEAPONS := &"weapons"
@@ -43,6 +49,9 @@ var _status_label: Label
 var _close: Button
 var _focus_key := ""
 var _grid: Array = []
+var _prompt_revision := -1
+## What the text below the grid last described, so a device change can say it again.
+var _shown := Callable()
 
 
 ## A flat card style: `worn` is the gold-edged one, `locked` the dim one.
@@ -55,13 +64,42 @@ static func card_style(worn: bool, locked: bool) -> StyleBoxFlat:
 	return style
 
 
-## Gives a button the card look for its state, hover included.
+## Focus: an ivory ring with a gap, outside the control, like the skill tree's. Gold
+## belongs to worn and chosen, cyan to hover, so each mark means one thing.
+static func ring_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.draw_center = false
+	style.border_color = CREAM
+	style.set_border_width_all(RING_WIDTH)
+	style.set_expand_margin_all(RING_OFFSET)
+	return style
+
+
+## Gives a button the focus ring, and keeps its text from turning gold when focused.
+static func ring(button: Button) -> void:
+	button.add_theme_stylebox_override("focus", ring_style())
+	button.add_theme_color_override("font_focus_color", MINT)
+
+
+## Keeps a centred panel on whole pixels: an odd width or height puts its text on half
+## pixels, where this pixel font smears. The panel is held to the even size at or above
+## what its content needs.
+static func keep_even(panel: Control, content: Control) -> void:
+	var snap := func() -> void:
+		var need := content.get_combined_minimum_size() + panel.get_theme_stylebox(&"panel").get_minimum_size()
+		panel.custom_minimum_size = Vector2(ceilf(need.x / 2.0) * 2.0, ceilf(need.y / 2.0) * 2.0)
+	content.minimum_size_changed.connect(snap.call_deferred)
+	snap.call_deferred()
+
+
+## Gives a button the card look for its state, hover included, and the focus ring.
 static func dress(button: Button, worn: bool, locked: bool) -> void:
 	for state in ["normal", "pressed", "hover_pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, card_style(worn, locked))
 	var over := card_style(worn, locked)
 	over.border_color = CYAN
 	button.add_theme_stylebox_override("hover", over)
+	ring(button)
 
 
 class Card extends Button:
@@ -150,6 +188,7 @@ func _ready() -> void:
 	for side in ["top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12)
 	panel.add_child(margin)
+	keep_even(panel, margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
 	margin.add_child(column)
@@ -188,10 +227,11 @@ func _ready() -> void:
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_status_label)
 	_close = Button.new()
-	_close.text = "Back [Esc]"
 	_close.custom_minimum_size = Vector2(150.0, 40.0)
 	_close.pressed.connect(close)
+	ring(_close)
 	footer.add_child(_close)
+	_refresh_prompts()
 
 
 ## Opens on `start_person` with the party and what is owned. Focus lands on a piece
@@ -230,6 +270,30 @@ func select_person(index: int) -> void:
 	person = index
 	_focus_key = ""
 	_rebuild()
+
+
+func _process(_delta: float) -> void:
+	if visible and _prompt_revision != InputPrompt.revision:
+		_refresh_prompts()
+
+
+## Every prompt names the device used last. Nothing is rebuilt, so the focus, the person
+## on show, the comparison and a status message all stay as they are.
+func _refresh_prompts() -> void:
+	_prompt_revision = InputPrompt.revision
+	_close.text = "Back %s" % InputPrompt.by_device("[Esc]", "(B)")
+	if status.is_empty():
+		_status_label.text = "%s Changes apply and save at once." % InputPrompt.by_device(
+			"Enter or click wears · Q / E switch person · Esc back.", "A wears · LB / RB switch person · B back.")
+	for card in _cards:
+		card.lines.assign(_card_lines(card))
+		card.queue_redraw()
+	if _shown.is_valid():
+		_shown.call()
+
+
+func _card_lines(card: Card) -> Array[String]:
+	return EquipmentText.item_lines(card.item_id) if not card.locked else ["Found through", "doors, goals, Trials"]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -291,6 +355,7 @@ func _rebuild() -> void:
 	_cards.clear()
 	_removers.clear()
 	_grid.clear()
+	_shown = Callable()
 	for index in people.size():
 		var tab := Button.new()
 		tab.text = "%s · %s" % [people[index]["name"], people[index]["sub"]]
@@ -306,13 +371,14 @@ func _rebuild() -> void:
 	_link_focus()
 	_headline.text = "Wearing: %s" % EquipmentText.worn_summary(people[person]["equipment"]) if not people.is_empty() else ""
 	_compare.text = "Move to a piece to see what changes."
-	_status_label.text = status if not status.is_empty() else "Enter / A wears · Q E or LB RB switch person · Esc / B back. Changes apply and save at once."
+	_status_label.text = status
+	_refresh_prompts()
 	_restore_focus.call_deferred()
 
 
 func _make_column(column: Dictionary) -> VBoxContainer:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", GAP)
+	box.add_theme_constant_override(&"separation", ROW_GAP)
 	var heading := Label.new()
 	heading.text = String(column["title"]).to_upper()
 	heading.theme_type_variation = &"Heading"
@@ -330,6 +396,7 @@ func _make_column(column: Dictionary) -> VBoxContainer:
 		var remove := Button.new()
 		remove.text = "Take off"
 		remove.custom_minimum_size = Vector2(CARD_SIZE.x, 30.0)
+		ring(remove)
 		var bare := StringName(column["worn"]).is_empty()
 		remove.disabled = bare
 		remove.focus_mode = Control.FOCUS_NONE if bare else Control.FOCUS_ALL
@@ -352,7 +419,7 @@ func _make_card(column: Dictionary, item_id: StringName) -> Card:
 	card.worn = StringName(column["worn"]) == item_id
 	card.locked = not owned.has(item_id)
 	card.title_text = EquipmentCatalog.get_display_name(item_id)
-	card.lines.assign(EquipmentText.item_lines(item_id) if not card.locked else ["Found through", "doors, goals, Trials"])
+	card.lines.assign(_card_lines(card))
 	card.tag = "WORN ✓" if card.worn else ("LOCKED" if card.locked else "Owned")
 	dress(card, card.worn, card.locked)
 	card.accessibility_name = "%s, %s" % [card.title_text if not card.locked else "Locked piece", card.tag]
@@ -422,6 +489,7 @@ func _restore_focus() -> void:
 
 
 func _describe(card: Card, column: Dictionary) -> void:
+	_shown = _describe.bind(card, column)
 	var worn_id := StringName(column["worn"])
 	var lines: Array[String] = []
 	if card.locked:
@@ -441,6 +509,7 @@ func _describe(card: Card, column: Dictionary) -> void:
 
 
 func _describe_remove(column: Dictionary) -> void:
+	_shown = _describe_remove.bind(column)
 	var worn_id := StringName(column["worn"])
 	if worn_id.is_empty():
 		_headline.text = "Nothing worn on your %s" % String(column["title"]).to_lower()

@@ -163,7 +163,9 @@ rolls. Results are in [Game Design](docs/game-design.md#run-matrix).
 
 **Play** opens the hub. Walk to a station and press `E` (A on a controller). The Gate
 starts a run. When a hero falls, or goes home after the last Trial, you are back in the
-hub, where that hero can join your party as an echo.
+hub, where that hero can join your party as an echo. The hub shows one message at a
+time and ends each with what to do next; with a fallen hero waiting, arrows point at
+the Echo Stones until they have a place.
 
 ### Controls
 
@@ -186,16 +188,21 @@ The game shows the prompts of whichever device you used last.
 | Echoes hold / follow | `Q` | D-pad down |
 | Regroup | `R` | L3 |
 | Focus an enemy | middle button | R3 |
-| Compact or full HUD | `F10` | pause menu |
+| Compact or full HUD | `F10` | Options |
 
 - **Spells.** A spell key arms the spell and shows its range and area; then click to
   cast. The same key, right click or `Esc` cancels. Spells on or around yourself cast at
-  once. The pause menu can switch to **Quick** casting: hold to aim, release to cast.
+  once. Choose **Quick** casting in Options to hold to aim and release to cast.
 - **Character sheets** pause the game. `1` to `3` or a click picks, `Tab` (Y) switches
   between Build and Skills, `Z` (X) takes back a choice made since the sheets opened.
-- **Echo Stones.** `1` to `5` pick a row and then its destination, `D` shows details, `X`
-  discards the fallen hero for an Echo Anchor, `Esc` cancels or closes.
-- The pause menu also has screen shake, rumble, HUD detail and size.
+- **Echo Stones.** Pick a hero and a destination by clicking, pressing `1` to `5`, using
+  arrows and `Space`, or using the D-pad and A. Row 1 appears only when a hero waits.
+  A ★ marks a missing Trial need that hero could fill. If a hero would be lost, check
+  the preview, then pick the destination again or press `Enter` (Start) to confirm. `X`
+  offers to discard the waiting hero for one Echo Anchor. `Esc` (B) cancels or closes.
+- **Options** on the title and pause menus sets HUD size and detail, screen shake,
+  casting and rumble. Move up or down, then left or right to change a value, or
+  click it. Changes save immediately. `Esc` or B returns to the previous menu.
 
 Full rules: [casting and controller](docs/design/controls.md),
 [skills](docs/design/skills.md), [hub](docs/design/hub.md),

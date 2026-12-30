@@ -26,6 +26,11 @@ const FRAME := Color("0c0d20")
 const CourtProps := preload("res://src/main/court_props.gd")
 ## Centre of the gate-side lozenge in tools/art/hub_hall.gd.
 const GUIDE := Vector2(440, 0)
+## Where the marks that point at the Echo Stones sit: just east of them, pointing west.
+const STONES_GUIDE := Vector2(72, -226)
+## How far, in pixels, and how fast the stones' marks slide toward the stones.
+const GUIDE_SLIDE := 8.0
+const GUIDE_SPEED := 2.4
 const HALL_PATH := "res://assets/art/hub_hall.png"
 const FLOOR_WARM := Color("815451")
 const WALL_FACE := Color("23244a")
@@ -39,15 +44,28 @@ var guide_gate := false:
 	set(value):
 		guide_gate = value
 		queue_redraw()
+## True while someone waits for a place: the same marks, pointing at the Echo Stones.
+var guide_stones := false:
+	set(value):
+		guide_stones = value
+		set_process(value)
+		queue_redraw()
 var gate_open := true
 var _hall: Texture2D
+var _age := 0.0
 
 
 func _ready() -> void:
 	z_index = 0
+	set_process(guide_stones)
 	if ResourceLoader.exists(HALL_PATH):
 		_hall = load(HALL_PATH) as Texture2D
 	_build_walls()
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	queue_redraw()
 
 
 func _build_walls() -> void:
@@ -88,6 +106,8 @@ func _draw() -> void:
 		draw_rect(strip, CARPET_EDGE, false, 3.0)
 	if guide_gate:
 		_draw_guide()
+	if guide_stones:
+		_draw_stones_guide()
 
 
 func _draw_walls() -> void:
@@ -108,3 +128,16 @@ func _draw_guide() -> void:
 		draw_polyline(PackedVector2Array([
 			Vector2(x - 8, -16), Vector2(x + 8, 0), Vector2(x - 8, 16)
 		]), CARPET_EDGE, 6.0)
+
+
+## The Gate's chevrons turned to face west and sliding toward the stones, so the one
+## mark that moves in the hub is the one that says where to go.
+func _draw_stones_guide() -> void:
+	var slide := -roundf(fposmod(_age * GUIDE_SPEED, 1.0) * GUIDE_SLIDE)
+	draw_set_transform(STONES_GUIDE + Vector2(slide, 0.0), PI)
+	if not CourtProps.draw(self, &"gate_guide"):
+		for x in [-24, 0, 24]:
+			draw_polyline(PackedVector2Array([
+				Vector2(x - 8, -16), Vector2(x + 8, 0), Vector2(x - 8, 16)
+			]), CARPET_EDGE, 6.0)
+	draw_set_transform(Vector2.ZERO, 0.0)

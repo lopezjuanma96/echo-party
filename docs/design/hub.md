@@ -29,7 +29,7 @@ Distances are in pixels from the station's centre.
 | Station | Reach | What it does |
 | --- | --- | --- |
 | Gate | 120 | Names the zone, this run's Trial and its needs, and whether the party covers each one. Shut, with the reason, while a fallen hero has no place. |
-| Echo Stones | 118 | Opens the Echo Stones roster screen over the hub. Same rules, confirmations, undo and saving as before. Also opens with no candidate. Close it with Esc / controller B or "Back to the hub". |
+| Echo Stones | 118 | Opens the Echo Stones roster screen over the hub. A loss or a discard previews the party before you confirm. When nobody waits, rows start at 2. Close it with Esc / controller B or "Back to the hub". |
 | Armoury | 100 | Change armour and weapon sets for the hero and each echo. |
 | Training dummy | 96 | Takes hits, shows damage numbers and a rolling damage per second. Never dies, gives nothing. |
 | Lending pedestal | 84 | Lends a job at level 3, 6, 9 or 12 until you walk out. |
@@ -72,12 +72,31 @@ this coverage.
 
 On arriving after a death or victory a panel shows: cause, room reached, time,
 level, what each echo did (level, healing, casts, whether it stood to the
-end), and what was unlocked. Move or press any key to put it away; it ignores
-input for the first 0.8 s. The board by the Gate reopens it. It is kept for
-the session only, not saved.
+end), and what was unlocked. When someone waits for a place it ends with the
+next step ("Hero 4 needs a place. Go to the Echo Stones."). Move or press any
+key to put it away; it ignores input for the first 0.8 s. The board by the Gate
+reopens it. It is kept for the session only, not saved. It sits in the free band
+at the foot of the screen, right of the dummy's name, so it never covers the
+Echo Stones, the figures, a station's name or the HUD.
+
+## One message at a time
+
+The hub says one thing at once, decided in `HubRules.message`: the prompt of the
+station the hero stands at, then the run summary, then the next step, then a tip.
+Walking up to a station puts an open summary away (the board keeps it). The
+summary, the station card, the hub's own line and the tips all sit in the same
+band at the foot of the screen.
+
+The next step is a short line while it matters: with a fallen hero waiting it
+reads "Hero 4 needs a place. Go to the Echo Stones." and the same arrows that
+point to the Gate when it is open point at the Echo Stones, until the hero has a
+place. Then the arrows go back to the Gate.
 
 ## First visit
 
 With an empty save only what works yet is shown: the Gate and the Armoury. The
 Echo Stones, run board and statues appear once there is something to put on
-them. A hint points at the Gate.
+them. One line points at the Gate and says nothing else. The idea of echoes
+comes later, as the first-time tip "premise", when the first hero has fallen and
+waits in the hub: it shows once per computer, after the summary, and ends with
+the same next step, so the hub line gives way while it shows.

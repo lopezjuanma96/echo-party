@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/skill_sheets.gd" id="1"]
+
+[node name="SkillSheetsIdleScenario" type="Node"]
+script = ExtResource("1")
+hero_level = 3
+record_levels = Array[int]([3, 3])
+bought = 0

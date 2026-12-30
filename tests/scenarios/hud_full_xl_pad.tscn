@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/hud_sizes.gd" id="1_sizes"]
+
+[node name="HudFullXlPad" type="Node"]
+script = ExtResource("1_sizes")
+full = true
+size_name = "Extra large"
+pad = true

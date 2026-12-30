@@ -339,6 +339,7 @@ func _test_pending_owners_and_wording() -> void:
 			texts.append((child as Label).text)
 	_expect(not "Choices apply immediately." in texts, "the old wording is gone")
 	_expect("Final once you close the sheets." in texts, "the sheet says closing makes it final")
+	_expect(solo.choice_modal.title.text.ends_with("No choices pending"), "with no point earned either, the footer says nothing is left: %s" % solo.choice_modal.title.text)
 	_expect(solo.choice_modal.get_node("Hint").text.contains("Z / X   Undo"), "the hint lists the key")
 	solo.undo_choice(-1)
 	var again := PackedStringArray()
@@ -346,6 +347,7 @@ func _test_pending_owners_and_wording() -> void:
 		if child is Label:
 			again.append((child as Label).text)
 	_expect("Applies now · Undo until you close." in again, "pending choices say they apply now and can be undone")
+	_expect(solo.choice_modal.title.text == "LEVEL 2 — CHOOSE AN ATTRIBUTE", "undo brings the attribute back into the footer: %s" % solo.choice_modal.title.text)
 	_expect(not solo.choice_modal.get_node("Hint").text.contains("Undo"), "no Undo in the hint with nothing to undo")
 	_finish(solo)
 	_finish(main)

@@ -20,7 +20,8 @@ var sheets: Array[CharacterSheet] = []
 var active: CharacterSheet
 var page := 0
 var _page_count := 1
-## The tab each sheet last showed, by slot, so a sheet comes back as it was left.
+## The tab each sheet shows, by slot, for this visit: what it opened on, then what the
+## player picked. A rebuild keeps it, so nothing flips a page under the player.
 var _tabs: Dictionary = {}
 var _hint_choose := false
 var _hint_undo := false
@@ -57,6 +58,8 @@ func _refresh_hint() -> void:
 	$Close.text = "Close   %s" % InputPrompt.for_action(&"level_up")
 	for sheet in sheets:
 		sheet.refresh_prompts()
+	if active != null:
+		title.text = active.title
 
 
 func present(
@@ -66,7 +69,7 @@ func present(
 ) -> void:
 	var order: Array[int] = []
 	var preferred := next_slot
-	var row := 0
+	var row := -1
 	if visible and active != null:
 		for sheet in sheets:
 			if sheet.slot >= 0:
@@ -75,6 +78,7 @@ func present(
 		row = _focused_row()
 	else:
 		page = 0
+		_tabs.clear()
 		var replaying: Array[int] = []
 		for i in echoes.size():
 			if not is_instance_valid(echoes[i]) or echoes[i].is_defeated:
@@ -89,14 +93,16 @@ func present(
 		sheet.queue_free()
 	sheets.clear()
 	active = null
-	_add_sheet().present(player, build, hero_name, -1, build.get_pending_choice_levels(), needs,
-		can_choose, undoable.has(-1), skill_views.get(-1, {}), _tabs.get(-1, CharacterSheet.TAB_BUILD))
+	var hero_pending := build.get_pending_choice_levels()
+	_add_sheet().present(player, build, hero_name, -1, hero_pending, needs,
+		can_choose, undoable.has(-1), skill_views.get(-1, {}), _start_tab(-1, hero_pending, skill_views))
 	for slot in order:
 		var echo := echoes[slot]
 		if is_instance_valid(echo) and not echo.is_defeated:
+			var echo_pending := echo.get_pending_extension_levels()
 			_add_sheet().present(echo, echo.progression, echo.hero_record.display_name,
-				slot, echo.get_pending_extension_levels(), needs, can_choose, undoable.has(slot),
-				skill_views.get(slot, {}), _tabs.get(slot, CharacterSheet.TAB_BUILD))
+				slot, echo_pending, needs, can_choose, undoable.has(slot),
+				skill_views.get(slot, {}), _start_tab(slot, echo_pending, skill_views))
 	_page_count = maxi(1, ceili(float(sheets.size() - 1) / PER_PAGE))
 	pages.visible = _page_count > 1
 	var noun := "choice" if total == 1 else "choices"
@@ -105,7 +111,9 @@ func present(
 		points += SkillPoints.spendable(view["plan"])
 	var point_text := "" if points == 0 else "   ·   %d skill %s" % [points, "point" if points == 1 else "points"]
 	if total == 0:
-		$Summary.text = "Paused   ·   %s" % ("Everyone is up to date" if points == 0 else point_text.trim_prefix("   ·   "))
+		var blocked := points > 0 and not skill_views.is_empty() and not bool(skill_views[-1]["can_buy"])
+		var waiting := "   ·   Clear the room first" if blocked else ""
+		$Summary.text = "Paused   ·   %s%s" % ["Everyone is up to date" if points == 0 else point_text.trim_prefix("   ·   "), waiting]
 	elif can_choose:
 		$Summary.text = "Paused   ·   %d %s left%s%s" % [total, noun, _owners(), point_text]
 	else:
@@ -123,11 +131,16 @@ func present(
 			break
 	if target > 0:
 		page = floori(float(target - 1) / PER_PAGE)
-	if sheets[target].level > 0 and sheets[target].tab != CharacterSheet.TAB_BUILD:
-		sheets[target].set_tab(CharacterSheet.TAB_BUILD, false)
 	show()
 	_layout()
-	sheets[target].focus_option(row if sheets[target].slot == preferred else 0)
+	sheets[target].focus_option(row if sheets[target].slot == preferred else -1)
+
+
+## The page a sheet shows: what the player picked this visit, else what it opens on.
+func _start_tab(for_slot: int, pending: Array[int], skill_views: Dictionary) -> int:
+	if not _tabs.has(for_slot):
+		_tabs[for_slot] = CharacterSheet.default_tab(pending, skill_views.get(for_slot, {}))
+	return _tabs[for_slot]
 
 
 ## Who holds the waiting choices, only when more than one character does.
@@ -146,6 +159,9 @@ func _add_sheet() -> CharacterSheet:
 	sheet.undo_requested.connect(undo_requested.emit)
 	sheet.skill_requested.connect(skill_requested.emit)
 	sheet.tab_changed.connect(func(for_slot: int, value: int) -> void: _tabs[for_slot] = value)
+	sheet.retitled.connect(func(changed: CharacterSheet) -> void:
+		if changed == active:
+			title.text = changed.title)
 	sheet.selected.connect(_select)
 	sheets.append(sheet)
 	return sheet

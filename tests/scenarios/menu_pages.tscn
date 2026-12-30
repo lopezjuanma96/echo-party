@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/scenarios/menu_pages.gd" id="1_menu"]
+
+[node name="MenuPages" type="Node"]
+script = ExtResource("1_menu")

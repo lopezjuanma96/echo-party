@@ -12,7 +12,14 @@ func _init(view: Rect2) -> void:
 
 ## Prefer the first clear position. Never cover another panel to dodge an actor.
 func choose(extent: Vector2, candidates: Array[Vector2]) -> Rect2:
-	var best := Rect2()
+	var rect := best(extent, candidates)
+	panels.append(rect.grow(3))
+	return rect
+
+
+## The same choice without reserving the place.
+func best(extent: Vector2, candidates: Array[Vector2]) -> Rect2:
+	var found := Rect2()
 	var score := INF
 	for at in candidates:
 		var rect := Rect2(at.round().clamp(screen.position, screen.end - extent), extent)
@@ -24,9 +31,8 @@ func choose(extent: Vector2, candidates: Array[Vector2]) -> Rect2:
 			if actor.intersects(rect):
 				cost += actor.intersection(rect).get_area()
 		if cost < score:
-			best = rect
+			found = rect
 			score = cost
 		if cost == 0:
 			break
-	panels.append(best.grow(3))
-	return best
+	return found
