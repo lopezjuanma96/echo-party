@@ -128,11 +128,22 @@ Status (2026-12-29): implemented, with bot results in
 [Game Design](game-design.md#run-matrix). After a first look the user kept every
 decision for now, and finds the game much easier with the new spells.
 
-Next, in rough order:
+### After the playtest of 2026-12-30
 
-1. Raise the difficulty ([#8](https://github.com/lopezjuanma96/echo-party/issues/8)).
-2. Sound ([#11](https://github.com/lopezjuanma96/echo-party/issues/11)), then the boss.
-3. Open decisions: spell keys ([#9](https://github.com/lopezjuanma96/echo-party/issues/9))
+All of it is in [#19](https://github.com/lopezjuanma96/echo-party/issues/19), split into
+issues. In order:
+
+1. Fixes: Armoury tabs (#20), the training dummy (#21), equipment drawn on the hero (#22),
+   camera distance (#23).
+2. The Armoury as an equipment window with a figure (#24).
+3. More attributes (#25) with the class at level 5 (#26), in one go, because both reset the
+   old echoes.
+4. Difficulty ([#8](https://github.com/lopezjuanma96/echo-party/issues/8)), after 1 and 3,
+   since both change every number.
+5. Design, then build in small steps: the [class tree](design/class-tree.md) (#27) and
+   [occupations](design/occupations.md) (#28). Skins per class (#29) come after.
+6. Sound ([#11](https://github.com/lopezjuanma96/echo-party/issues/11)), then the boss.
+7. Open decisions: spell keys ([#9](https://github.com/lopezjuanma96/echo-party/issues/9))
    and discarding a fallen hero for free
    ([#10](https://github.com/lopezjuanma96/echo-party/issues/10)).
 
