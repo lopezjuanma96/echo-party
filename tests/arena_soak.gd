@@ -13,8 +13,8 @@ extends SceneTree
 ## `--level=N` (hero start level, default 6, the level a normal run leaves the
 ## Trial at), `--echo-level=N` (recorded level, default 5), `--leave-choices`
 ## (never answer level-ups; useful to watch the pending count grow).
-## Level choices alternate Might (even levels) and Vitality (odd) so XP cannot
-## stall the party; a level-3 job choice is not part of this tool.
+## Level choices alternate the job's primary attribute (even levels) and Vitality
+## (odd) so XP cannot stall the party; the job choice is not part of this tool.
 
 
 const RunMatrix := preload("res://tests/run_matrix.gd")
@@ -91,8 +91,19 @@ func _run() -> void:
 		if not _leave_choices:
 			var guard := 0
 			while not main._pending_choice_subjects().is_empty() and guard < 64:
-				# Alternate Might and Vitality by level, like a player who wants both.
-				main._apply_pending_choice(int(main._pending_choice_subjects()[0]["level"]) % 2)
+				# Alternate damage and Vitality by level, like a player who wants both.
+				var subject: Dictionary = main._pending_choice_subjects()[0]
+				var job: StringName = (
+					main.echoes[int(subject["slot"])].progression.get_job_id()
+					if subject["kind"] == &"echo"
+					else main.progression.get_job_id()
+				)
+				var attribute := (
+					JobCatalog.get_primary_attribute(job)
+					if int(subject["level"]) % 2 == 0
+					else HeroProgression.ATTRIBUTE_VITALITY
+				)
+				main._apply_pending_choice(HeroProgression.ATTRIBUTE_IDS.find(attribute))
 				guard += 1
 		if main.run_number != 1 or main._defeat_transition_pending:
 			died_at = frames * PHYSICS_STEP

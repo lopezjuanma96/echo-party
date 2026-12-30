@@ -30,12 +30,13 @@ static func choose_all(build: HeroProgression, job: StringName, attributes: Arra
 			next += 1
 
 
-## As `at_level`, taking Might at even levels and Vitality at odd ones.
+## As `at_level`, taking the job's primary attribute at even levels and Vitality at
+## odd ones, as the scenario builder does.
 static func by_parity(level: int, job: StringName) -> HeroProgression:
 	var attributes: Array = []
 	for choice_level in range(2, level + 1):
 		if choice_level != JOB_LEVEL:
-			attributes.append(&"might" if choice_level % 2 == 0 else &"vitality")
+			attributes.append(JobCatalog.get_primary_attribute(job) if choice_level % 2 == 0 else &"vitality")
 	return at_level(level, job, attributes)
 
 

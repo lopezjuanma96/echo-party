@@ -65,7 +65,7 @@ func _test_qualification_threshold() -> void:
 	main._start_next_run()
 	_expect(
 		not main.resolution_screen.visible and main.roster.candidate == null and main.run_number == 3,
-		"reaching level 3 without choosing a job does not qualify"
+		"reaching level 5 without choosing a job does not qualify"
 	)
 	main.progression = main._build_scenario_progression(&"mender", 5)
 	main._start_next_run()

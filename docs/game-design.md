@@ -41,7 +41,7 @@ does the party need me to leave behind?"
 2. Leave by the Gate as a level-one Novice with those echoes.
 3. Cross three zones of four rooms and a Trial, choosing doors by what the next room is
    and what it pays.
-4. Gain levels: attributes, a job at level 3, and skill points from level 4.
+4. Gain levels: attributes, a job at level 5, and skill points from there.
 5. Pick up charms and consumables for this run, and unlock equipment for good.
 6. Die, or win the third Trial and go home. Either way the hero becomes a candidate echo.
 7. Wake in the hub.
@@ -70,7 +70,12 @@ the third Trial. What stays true in every room:
 
 `tests/run_matrix.gd` plays whole runs with a deterministic bot: four parties, two hero
 numbers each. The bot walks out of slams and circles but never dodges, reads darts or uses
-charms, so a person should do better. With `--skills --spells`, recorded 2026-12-29:
+charms, so a person should do better. It takes its row's class, and for every attribute
+pick Might as a Vanguard and Intellect as an Arcanist or Mender. Both tables were run with
+`--skills --spells`.
+
+Before the four attributes and the class at level 5 (recorded 2026-12-29, Might for every
+pick):
 
 | Party (hero + echoes) | No. | Old Court | Sunken Cloister | Ember Foundry |
 | --- | --- | --- | --- | --- |
@@ -83,9 +88,26 @@ charms, so a person should do better. With `--skills --spells`, recorded 2026-12
 | Mender + Vanguard + Arcanist | 1 | cleared | cleared | home |
 | Mender + Vanguard + Arcanist | 2 | cleared | cleared | home |
 
-That is the intended shape: alone the first zone is winnable, two reach the second or third,
-and a covering party gets home. Open question for a playtest: the two solo Arcanist rows
-fall at once in zone two, which may be the bot standing still or may be a real wall.
+After (recorded 2026-12-30, echo records at level 6, which costs the XP level 5 did):
+
+| Party (hero + echoes) | No. | Old Court | Sunken Cloister | Ember Foundry |
+| --- | --- | --- | --- | --- |
+| Vanguard | 1 | cleared | died in the Trial | |
+| Vanguard | 2 | died in the Trial | | |
+| Arcanist | 1 | cleared | died in room 2 | |
+| Arcanist | 2 | cleared | died in room 1 | |
+| Vanguard + Mender | 1 | cleared | cleared | home |
+| Vanguard + Mender | 2 | cleared | cleared | home |
+| Mender + Vanguard + Arcanist | 1 | cleared | died in the Trial | |
+| Mender + Vanguard + Arcanist | 2 | cleared | cleared | home |
+
+Two rows got worse, so the intended shape (alone the first zone is winnable, two reach the
+second or third, a covering party gets home) holds less firmly than before. The trio rows
+are on an edge: with a Mender hero that picks Might instead, row 1 gets home and row 2
+dies in the Cloister. Nothing was tuned in answer; balance comes with
+[#8](https://github.com/lopezjuanma96/echo-party/issues/8). Open question for a playtest:
+the two solo Arcanist rows fall at once in zone two, which may be the bot standing still or
+may be a real wall.
 
 ## Run Loot
 
@@ -225,7 +247,7 @@ future runs. This is part of party progression, not a temporary run bonus.
 
 Extension is a live choice on the echo's character sheet (see Level-Ups).
 The sheet shows the live job, recorded job and recorded level. Only levels
-beyond the record offer Might or Vitality. An echo cannot change equipment,
+beyond the record offer an attribute. An echo cannot change equipment,
 reassign earlier choices or choose another job. Each new choice
 replaces the echo's record in the roster immediately and becomes durable at the
 next save point (until the sheets close it can still be undone, which restores
@@ -245,9 +267,8 @@ choice automatically at each level, deriving the same stats and loadout in order
 rather than restoring the fallen hero's terminal state immediately. Each enemy
 reward grants its full XP once to the active hero and `ECHO_XP_RATE` (half) of
 it to every living echo, so echoes reach each recorded choice later than the
-hero: the hero has a job after Gate Yard, while an echo gets its own only
-around the end of room 3 and meets the Trial at level 3 or 4 of a level-5
-record. The echo's AI and its replayed build are untouched; only the pace
+hero: the hero has a job early in the second room, while an echo gets its own
+only after the third and meets the Trial at about level 5. The echo's AI and its replayed build are untouched; only the pace
 changes, which keeps the living hero doing the work in the first rooms. Past
 the end of its record an echo keeps gaining levels, each one pending until the
 player chooses its attribute (see Echo Rules). In Full, a star follows
@@ -382,7 +403,7 @@ healed ally also gets a green ring and a floating amount, not only the caster.
 A run ends in the [hub](design/hub.md), by death or by going home. The roster screen is the
 Echo Stones station there. Its rules, unchanged by the hub:
 
-- **Who qualifies.** Only a hero who chose a job (level 3 or later) becomes the
+- **Who qualifies.** Only a hero who chose a job (level 5 or later) becomes the
   candidate. A hero that never advanced has no role, is not offered, and a
   one-line notice says so.
 - **When the screen opens.** At the Echo Stones, whenever the player wants. The Gate stays
@@ -485,43 +506,66 @@ lost within a run.
 
 ### Prototype Attribute Rules
 
-The current vertical slice uses stable attribute IDs `might` and `vitality`.
-Heroes begin at level 1 with 0 XP, 100 max health, 25 attack damage, and the
-`novice` job. Every level grants exactly one ordered build choice. Level 2
-offers Might or Vitality. Level 3 is the advancement level at 200 total XP and
-offers `vanguard`, `arcanist`, or `mender` instead of an attribute. Level 4 and
-every later level return to attributes; progression is temporarily unlimited in
-this prototype. Might adds 5 attack damage; Vitality adds 20 max health and
-raises current health by the same amount rather than fully healing. Derived
-stats and job state are replayed from the same ordered `choices` array.
+Four attributes, with stable IDs `might`, `intellect`, `vitality` and `quickness`.
+Heroes begin at level 1 with 0 XP, 100 max health, 25 weapon and magic damage, and the
+`novice` job. Every level grants exactly one ordered build choice: an attribute,
+except level 5, which offers `vanguard`, `arcanist`, or `mender`. So three picks come
+before the class. Progression is temporarily unlimited in this prototype. All numbers
+are provisional and live in `HeroStats`.
+
+| Attribute | Each point | Used by |
+| --- | --- | --- |
+| Might | +4 weapon and strike damage | Vanguard, Mender |
+| Intellect | +4 magic damage, spell effects +5% | Arcanist, Mender |
+| Vitality | +20 max health, Guard and Challenge +5% | all |
+| Quickness | attacks and spells 10% faster | all |
+
+- Each weapon and spell names the attribute it scales with. Sword, Lance, Shield,
+  Greatsword, Whirl, Mace, Sling, Bell Swing, Censer, Shield Bash and Bell Breaker use
+  Might damage. Wand, Staff, Storm Bolt, Storm Burst, Orb, Meteor, Chain Spark and
+  Ember Wall use magic damage. The Knife uses the higher of the two. Bell Toll uses
+  Might for its damage and Intellect for its healing. Ward and Censer Smoke use neither.
+- **Spell effects** are `0.8 + 0.05 × points`, so four points give the number a spell
+  is written with. Intellect multiplies the healing of Mend and Sanctuary, the bonus of
+  Blessing, and the duration of Frost Ring and Still Air. Vitality multiplies the
+  duration of Guard and Challenge.
+- **Quickness** divides every attack and spell cooldown by `1 + 0.1 × points`, on top
+  of passives and gear.
+- No attribute only heals. A card names the classes that use it, each class card says
+  how many of the picks made so far it would use, and after the class an attribute it
+  has no use for is marked "Not used by a Vanguard".
+- Vitality raises current health by the same amount rather than fully healing. Derived
+  stats and job state are replayed from the same ordered `choices` array.
 
 **Armour** is a job trait, so it covers a hero and an echo alike: a Vanguard takes
 20% less damage from every source. Other jobs have none. The character sheet
 states it on one line with the job's spells and the level any locked one opens.
 
-**Experience.** The first four levels cost 100 XP each, so a hero is level 5 at
-400 XP and the rooms' totals do not move. From level 5 each level costs more:
-leaving level `L` costs `100 + 25 × (L − 4)²`.
+**Experience.** The first levels are cheap, so the class arrives early in a run, and
+from level 8 leaving level `L` costs `100 + 25 × (L − 4)²`.
 
-| Level | 5 | 6 | 7 | 8 | 9 | 10 | 12 | 15 | 20 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| XP to the next level | 125 | 200 | 325 | 500 | 725 | 1,000 | 1,700 | 3,125 | 6,500 |
-| Total XP on reaching it | 400 | 525 | 725 | 1,050 | 1,550 | 2,275 | 4,600 | 11,025 | 32,900 |
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 12 | 15 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| XP to the next level | 40 | 45 | 60 | 65 | 190 | 250 | 400 | 500 | 725 | 1,000 | 1,700 | 3,125 | 6,500 |
+| Total XP on reaching it | 0 | 40 | 85 | 145 | 210 | 400 | 650 | 1,050 | 1,550 | 2,275 | 4,600 | 11,025 | 32,900 |
 
 Kill XP also fades for a recipient that out-levels the content: full up to level
 8, then falling in a straight line to nothing at level 20, for each hero or
 echo by its own level (never below 1 while the fade is above zero). The Full HUD
 shows the multiplier next to the XP (`XP 30 / 500 · ×0.83`). Rewards that are
-not kills are not faded. This replaces the earlier flat 100 XP per level, which
-let a party in the open arena climb from level 20 to 45 and become impossible to
-kill. Echoes earn half of each reward (see Current Echo Runtime), the hero all
-of it. Saves written under the flat curve are migrated by schema version 2: a
-record keeps its level and its choices.
+not kills are not faded. The curve keeps a party in the open arena from climbing
+without end. Echoes earn half of each reward (see Current Echo Runtime), the hero
+all of it.
+
+**Saves from before the class at level 5** (versions 1 to 3) cannot be replayed under
+these levels. Loading one releases its echoes, the memorial and any waiting hero, keeps
+the hero counter, unlocks, Trial and zone clears and all equipment, and the hub says so
+once. See [Persistence](architecture.md#persistence).
 
 ### Level-Ups
 
-A level gives an attribute, and from level 4 also a skill point, which arrives when
-that level's attribute is chosen and is spent on the sheet's Skills page (`Tab` or
+A level gives an attribute or, at level 5, the job. From level 5 it also gives a skill
+point, which arrives when that level's choice is made and is spent on the sheet's Skills page (`Tab` or
 `Y`). Points can be kept. See [Skills](design/skills.md).
 
 **Changes an established rule.** Level-ups, the job choice and echo extension
@@ -564,7 +608,7 @@ play) they are now deferred:
   everything final. Undo works with the "only between fights" rule on; only
   spending waits for a clear room. Reassigning a recorded history stays out of
   scope.
-  At hero level 3 the three jobs replace the attribute buttons. A sheet with
+  At hero level 5 the three jobs replace the attribute buttons. A sheet with
   no choice pending is read-only. The last choice does not close the sheets:
   they refresh in place, every badge reads "up to date" and they stay open until
   the player closes them.
@@ -690,8 +734,8 @@ quick melee arc; their right click therefore does nothing. Vanguards equip
 thrust. Arcanists equip `wand`, a shorter and quicker projectile, and `staff`,
 a longer and slower projectile. Menders equip `mace`, a wide melee arc, and
 `sling`, a medium-range projectile. Advancing changes the loadout immediately.
-Weapons use progression-derived attack damage
-multiplied by their `damage_multiplier`. These are the starter sets; see [Equipment](design/equipment.md) for the
+Weapons multiply the damage of the attribute they name (see
+[Prototype Attribute Rules](#prototype-attribute-rules)) by their `damage_multiplier`. These are the starter sets; see [Equipment](design/equipment.md) for the
 other six and for the numbers.
 
 Two weapons carry role flags:
@@ -712,12 +756,14 @@ cast range, area radius, icon, colour and the numbers of its effect. Every
 number below is provisional and lives in those resources.
 
 A job lists a spell for each of the four slots, and the hero's or echo's level
-decides whether it is known yet. Nothing is saved: the spells follow from job
+decides whether it is known yet. Attributes then scale its damage, healing, duration
+and cooldown (see [Prototype Attribute Rules](#prototype-attribute-rules)); the numbers
+below are the written ones. Nothing is saved: the spells follow from job
 and level, so undoing a job choice removes them. The level used is the live level
 (a level whose attribute is still waiting counts). Slots 3 and 4 hold spells learned in the
 job's [skill tree](design/skills.md); the numbers below are rank 1.
 
-| Job | Level 3, slot 1 | Level 6, slot 2 |
+| Job | Level 5, slot 1 | Level 7, slot 2 |
 |---|---|---|
 | Mender | `mend` | `sanctuary` |
 | Vanguard | `guard` | `shield_bash` |
@@ -725,12 +771,12 @@ job's [skill tree](design/skills.md); the numbers below are rank 1.
 
 | Spell | Targeting | Cooldown | Range | Area | Effect |
 |---|---|---|---|---|---|
-| `mend` | friend | 6 s | 240 | none | heals 60, or 30 on the caster |
-| `sanctuary` | ground | 14 s | 320 | 100 | a circle for 5 s that heals friendlies inside 8 per second |
+| `mend` | friend | 6 s | 240 | none | heals 50, or 25 on the caster |
+| `sanctuary` | ground | 14 s | 320 | 100 | a circle for 5 s that heals friendlies inside 7 per second |
 | `guard` | around_self | 10 s | none | 130 | 2.5 s: friendlies in the circle take 60% less damage |
-| `shield_bash` | enemy | 7 s | 90 | none | 1.5 times attack damage, interrupts, knocks back 90 px; freezes nothing |
+| `shield_bash` | enemy | 7 s | 90 | none | 1.5 times weapon damage, interrupts, knocks back 90 px; freezes nothing |
 | `frost_ring` | around_self | 12 s | none | 150 | freezes enemies inside for 1.5 s (a frozen cast pauses, it does not break) |
-| `meteor` | ground | 11 s | 480 | 110 | after a 0.9 s telegraph, 2.5 times attack damage to every enemy inside; never hurts friendlies |
+| `meteor` | ground | 11 s | 480 | 110 | after a 0.9 s telegraph, 2.5 times magic damage to every enemy inside; never hurts friendlies |
 
 Only Vanguard spells interrupt, so the roles stay interdependent (Design Pillar
 1): Meteor can break a cast only by damage, never by itself. Guard multiplies
@@ -914,6 +960,9 @@ it does not depend on colour alone.
 
 ## Trial: The Bell Court
 
+The Trial results recorded in this document (HP, times and echo levels) were measured
+before the four attributes and the class at level 5 and have not been measured again.
+
 A Trial is a scripted encounter that names the party needs it checks. The first
 is **The Bell Court** (`bell_court`), which needs **interrupt, area, and
 sustain**. Odd hero numbers face Bell Court and even hero numbers face
@@ -1063,7 +1112,7 @@ Testers must be able to see the need before they choose a job:
   replay their choices, because the panel is for planning the active hero's job. While resolution is
   open, the fallen hero's job does not count toward the next Trial's coverage;
   the roster screen updates its own coverage after each move.
-- **Job choice.** At level 3 each job button lists the uncovered needs it fills,
+- **Job choice.** At level 5 each job button lists the uncovered needs it fills,
   e.g. `Fills Trial need: SUSTAIN ★`. Every option that fills a need gets the ★.
 - **Trial report.** For 10 seconds after a clear or at the start of the next
   run after failure, F10 gives access to Full's report. A previous run is

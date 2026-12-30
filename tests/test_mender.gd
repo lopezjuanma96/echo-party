@@ -196,7 +196,8 @@ func _test_apply_scenario() -> void:
 		main.progression.level == 5
 		and main.progression.get_job_id() == HeroProgression.JOB_MENDER
 		and main.player.get_spell_slots()[0] == &"mend"
-		and main.player.attack_damage == 33.0
+		and main.player.stats.magic_power == 33.0
+		and main.player.attack_damage == 25.0
 		and main.player.max_health == 120.0,
 		"scenario player has deterministic level-5 progression and loadout"
 	)

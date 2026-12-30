@@ -21,8 +21,8 @@ Pre-production. The current version includes:
 - 25 rooms of different sizes with six kinds of goal (clear, survive, find, destroy,
   hunt, defend), optional timed goals, hazards, and exits that offer two doors;
 - eleven enemy types, four elite modifiers and four Trials;
-- a Novice who becomes a Vanguard, Arcanist or Mender at level 3, each with a skill
-  tree of four spells and two passives;
+- four attributes, and a Novice who becomes a Vanguard, Arcanist or Mender at level 5,
+  each class with a skill tree of four spells and two passives;
 - a walkable hub: the Echo Stones (your party), the Armoury, a training dummy, a
   pedestal that lends you a job to try, and the Gate;
 - armour and nine weapon sets that are kept between runs and also worn by echoes;
@@ -83,7 +83,7 @@ free memorial slot), `resolution_full_anchor` (everything full, one Anchor),
 `resolution_swap_only` (no candidate), and `resolution_two_slots` (all five rows
 and an Anchor). `vanguard_mender_6_extend` grants one level of XP at start so the
 hero and Mender sheets each show one choice. `vanguard_mender_arcanist_6_extend2`
-starts both echoes at level 4 (records at levels 4 and 6) and grants 225 XP.
+starts both echoes at level 6 (records at levels 6 and 8) and grants 650 XP.
 The hero and Echo 1 have two choices each, while Echo 2 is read-only.
 `character_sheets.tscn` opens a four-echo UI fixture with Echoes 2 and 4
 waiting to extend their histories. The live party limit remains two echoes.
@@ -92,13 +92,13 @@ waiting to extend their histories. The live party limit remains two echoes.
 the former resets it, while the latter loads it without scenario overrides.
 `vanguard_mender_5_court_clear_slot` uses isolated slot `pw2` and clears the
 Court immediately to expose the first unlock and Anchor award.
-`level_up_indicator` starts a level-4 Vanguard with a Mender echo and 225 XP of pending level-ups without opening the panel, so only the indicator shows (press `C`). `room_gate_yard_exit` starts in the Gate Yard with its door already open; hold
-`D` to walk through it. `room_gate_yard_loot` puts a level-3 Mender in the
+`level_up_indicator` starts a level-6 Vanguard with a Mender echo and 650 XP of pending level-ups without opening the panel, so only the indicator shows (press `C`). `room_gate_yard_exit` starts in the Gate Yard with its door already open; hold
+`D` to walk through it. `room_gate_yard_loot` puts a level-5 Mender in the
 cleared Gate Yard with the two charm pickups to the east, above and below the
-door's line; `room_loot_offer` does the same with a level-3 Arcanist and a
+door's line; `room_loot_offer` does the same with a level-5 Arcanist and a
 Vanguard echo. `room_trial_hall_items` brings a level-5 Arcanist and a Vanguard
 echo into the Trial Hall holding a Rally Flask. `room_slinger_walk` and `room_bell_vestry` start a
-level-3 Vanguard in those rooms, `room_skitter_pens` and `room_brute_yard`
+level-5 Vanguard in those rooms, `room_skitter_pens` and `room_brute_yard`
 start one with an Arcanist and a Mender echo, and `room_trial_hall_entry` starts a level-5
 Vanguard and Mender echo arriving at the Trial. Other scenarios that set up a
 party start in the open arena; the `persist_*` ones boot a normal run.

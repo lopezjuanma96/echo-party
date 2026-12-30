@@ -2111,7 +2111,7 @@ func _build_scenario_progression(job_id: StringName, level: int) -> HeroProgress
 			applied = scenario_progression.apply_job_choice(choice_level, job_id)
 		else:
 			var attribute_id := (
-				HeroProgression.ATTRIBUTE_MIGHT
+				JobCatalog.get_primary_attribute(job_id)
 				if choice_level % 2 == 0
 				else HeroProgression.ATTRIBUTE_VITALITY
 			)

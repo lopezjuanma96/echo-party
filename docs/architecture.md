@@ -161,7 +161,7 @@ Ownership is split deliberately:
   encounter, frees its enemies, restores spawning, and re-arms.
 
 `Main` asks the director to trigger, supplies the party's job IDs in slot order,
-and renders the Trial panel, banner, level-3 sheet annotations, and report from
+and renders the Trial panel, banner, job-card annotations, and report from
 director state and `report_ready`. `ZoneCatalog.trial_for(zone, n)` picks each
 zone's Trial; in the Old Court it selects
 `bell_court` for odd persisted hero numbers and `slinger_gallery` for even ones.
@@ -345,15 +345,18 @@ digit. The overlays and HUD only read echo state (`get_display_intent`,
 
 ### Persistence
 
-`SaveDocument` is the strict schema-v3 model for the hero counter, unlocks,
+`SaveDocument` is the strict schema-v4 model for the hero counter, unlocks,
 Trial clear counts, owned and worn equipment, slot-ordered roster and memorial
 records, and an optional pending resolution with its Anchor count. `SaveMigrations` applies the
-dictionary-only version chain and rejects missing or newer versions. Version 2
-replaced the flat 100 XP per level with the curve in `HeroProgression`: the
-1-to-2 step keeps every record's level and choices and rewrites its stored
-experience, and `SaveStore` keeps the old file beside the save as `<path>.v1`
-the first time it migrates one. Version 3 added skills and equipment to records: old
-heroes keep level and choices and have their points to spend.
+dictionary-only version chain and rejects missing or newer versions. Version 3 added
+skills and equipment. Version 4 moved the class to level 5 with a new XP curve, so a
+record made before it cannot be replayed: the 3-to-4 step empties the roster, the
+memorial and the pending hero and keeps everything else (hero counter, unlocks, Trial
+and zone clears, owned and worn equipment). The earlier steps therefore rewrite no
+records. `SaveStore` keeps the old file beside the save as `<path>.v<old version>`
+and writes the migrated one at once; if that copy cannot be made, the save is left
+untouched and the session is read-only. It reports `released` when heroes were let go,
+and the hub says so once.
 `SaveStore` owns injected-path file I/O, deterministic JSON, atomic replacement,
 corrupt-file backups, and read-only handling for newer saves. An empty path is
 memory-only. Run state, settings, and Anchors outside a pending resolution are
@@ -406,7 +409,9 @@ Stable content IDs are essential. Save data should reference `skill_id` and
 `job_id`, never scene paths or translated display names.
 
 The current prototype stores one strict choice per level: attribute entries use
-`attribute_id`, while the level-3 advancement entry uses `job_id`. Weapon
+`attribute_id`, while the level-5 advancement entry uses `job_id`. `HeroStats` derives
+every number from those attribute picks, and each weapon and spell definition names
+the attribute it scales with. Weapon
 definitions are Resources keyed by stable weapon IDs; display names are only
 resolved by presentation code.
 

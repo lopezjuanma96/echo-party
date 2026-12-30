@@ -22,6 +22,7 @@ const JOBS := {
 		"spells": [&"guard", &"shield_bash"],
 		"posture": &"frontline",
 		"provides": [&"interrupt", &"area"],
+		"primary_attribute": &"might",
 		"damage_reduction": VANGUARD_DAMAGE_REDUCTION,
 	},
 	&"arcanist": {
@@ -29,18 +30,26 @@ const JOBS := {
 		"spells": [&"frost_ring", &"meteor"],
 		"posture": &"ranged",
 		"provides": [&"area", &"range"],
+		"primary_attribute": &"intellect",
 	},
 	&"mender": {
 		"display_name": "Mender",
 		"spells": [&"mend", &"sanctuary"],
 		"posture": &"support",
 		"provides": [&"sustain"],
+		"primary_attribute": &"intellect",
 	},
 }
 
 
 static func get_display_name(job_id: StringName) -> String:
 	return JOBS.get(job_id, JOBS[&"novice"]).get("display_name", String(job_id))
+
+
+## The attribute a ready-made build of this class takes every other level, with
+## Vitality on the rest: scenarios, the pedestal's lent class and the balance bots.
+static func get_primary_attribute(job_id: StringName) -> StringName:
+	return JOBS.get(job_id, {}).get("primary_attribute", HeroStats.MIGHT)
 
 
 ## The spell a job lists for a slot (0 to 3) whatever the level, or empty.

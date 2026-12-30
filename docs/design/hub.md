@@ -32,7 +32,7 @@ Distances are in pixels from the station's centre.
 | Echo Stones | 118 | Opens the Echo Stones roster screen over the hub. A loss or a discard previews the party before you confirm. When nobody waits, rows start at 2. Close it with Esc / controller B or "Back to the hub". |
 | Armoury | 100 | Change armour and weapon sets for the hero and each echo. |
 | Training dummy | 96 | Takes hits, shows damage numbers and a rolling damage per second. Never dies, gives nothing. |
-| Lending pedestal | 84 | Lends a job at level 3, 6, 9 or 12 until you walk out. |
+| Lending pedestal | 84 | Lends a job at level 5, 7, 9 or 11 until you walk out. |
 | Run board | 84 | Reopens the last run's summary. |
 | Statues, echoes, fallen figure | 70–80 | Show who they were or are while you stand near. Using one opens the Echo Stones too, since they stand around them. |
 
@@ -64,8 +64,9 @@ this coverage.
 
 ## Lending pedestal
 
-- Choose a job and a level (3, 6, 9, 12). The hero fights as that job with the
-  spells and weapons it has by then.
+- Choose a job and a level (5, 7, 9, 11). The hero fights as that job with the
+  spells and weapons it has by then, its attribute picks alternating between the
+  class's primary attribute and Vitality.
 - It ends at the Gate, at "Give it back", or on leaving for the title. It never
   touches the real build or the save.
 
@@ -83,7 +84,8 @@ Echo Stones, the figures, a station's name or the HUD.
 ## One message at a time
 
 The hub says one thing at once, decided in `HubRules.message`: the prompt of the
-station the hero stands at, then the run summary, then the next step, then a tip.
+station the hero stands at, then the run summary, then a notice about the save, then
+the next step, then a tip.
 Walking up to a station puts an open summary away (the board keeps it). The
 summary, the station card, the hub's own line and the tips all sit in the same
 band at the foot of the screen.
@@ -92,6 +94,11 @@ The next step is a short line while it matters: with a fallen hero waiting it
 reads "Hero 4 needs a place. Go to the Echo Stones." and the same arrows that
 point to the Gate when it is open point at the Echo Stones, until the hero has a
 place. Then the arrows go back to the Gate.
+
+The one notice today is for a save migrated past the change of levels: "Levelling
+changed: your echoes were released. Gear and zones are kept." It takes the next
+step's line, comes back after a station's card, and is gone for good once the hero
+leaves the hub.
 
 ## First visit
 

@@ -67,7 +67,7 @@ func _test_pending_levels_at_and_past_the_record() -> void:
 		"further XP keeps the pending levels in order and loses nothing"
 	)
 	_expect(
-		echo.attack_damage == HeroProgression.BASE_ATTACK_DAMAGE + 3 * HeroProgression.MIGHT_ATTACK_BONUS
+		echo.stats.magic_power == HeroStats.BASE_ATTACK_DAMAGE + 3 * HeroStats.INTELLECT_ATTACK_BONUS
 		and echo.max_health == HeroProgression.BASE_MAX_HEALTH + HeroProgression.VITALITY_HEALTH_BONUS,
 		"stats come only from chosen levels: the pending levels 7 and 8 add nothing yet"
 	)

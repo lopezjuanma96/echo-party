@@ -8,8 +8,8 @@ Part of [Game Design](../game-design.md). Numbers are provisional.
   and the **Ember Foundry**. Each zone is four rooms and then its **Trial**. That is
   15 rooms; the 16th place is the open arena.
 - The Old Court keeps today's rooms in its pools: the Gate Yard first, and the
-  XP per slot is 200, 90, 150, 70, so level 3 still comes with the Gate Yard and level
-  5 by the end of the third room (440 XP; the fourth room brings 510).
+  XP per slot is 200, 90, 150, 70, so level 4 comes with the Gate Yard, the job early in
+  the second room and level 6 by the end of the third (440 XP; the fourth room brings 510).
 - The Cloister pays 100, 110, 120, 130 per slot, the Foundry 130, 140, 150, 160.
 - Rooms that fill the same slot of a zone pay the same XP, so the door a hero takes
   never changes how fast they level.
