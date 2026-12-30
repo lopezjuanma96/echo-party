@@ -44,10 +44,10 @@ const CAPTURE_DIR := "user://playtest_captures"
 ## Opens the roster resolution screen instead of a run: `fallen_job` at
 ## `fallen_level` is the hero who just died; `echo_jobs`/`echo_levels`/
 ## `party_slots` build the party, `memorial_jobs` the memorial (all at `level`).
-## An empty `fallen_job` is a Novice (keep `fallen_level` at 2 or below).
+## An empty `fallen_job` is a Novice (keep `fallen_level` below the job level).
 @export var start_at_resolution := false
 @export var fallen_job: StringName
-@export var fallen_level := 4
+@export var fallen_level := 6
 @export var memorial_jobs: Array[StringName] = []
 @export var memorial_slots := 1
 @export var anchors := 0

@@ -7,6 +7,7 @@ const MainScene := preload("res://src/main/main.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const HexcallerScene := preload("res://src/enemy/hexcaller.tscn")
 const DT := 1.0 / 60.0
+const Builds := preload("res://tests/support/builds.gd")
 
 var _failures: Array[String] = []
 var _world: Node2D
@@ -70,6 +71,7 @@ func _hero(job: StringName, level: int, at := Vector2.ZERO, label := "Caster") -
 	hero.spell_level = level
 	hero.global_position = at
 	hero.attack_damage = 25.0
+	Builds.cast_at_face_value(hero)
 	return hero
 
 
@@ -122,7 +124,7 @@ func _test_catalog_numbers() -> void:
 	var bash := SpellCatalog.get_spell(&"shield_bash")
 	var frost := SpellCatalog.get_spell(&"frost_ring")
 	var meteor := SpellCatalog.get_spell(&"meteor")
-	_expect(is_equal_approx(sanctuary.amount, 8.0) and is_equal_approx(sanctuary.duration, 5.0), "Sanctuary heals 8 per second for 5 s")
+	_expect(is_equal_approx(sanctuary.amount, 7.0) and is_equal_approx(sanctuary.duration, 5.0), "Sanctuary heals 7 per second for 5 s")
 	_expect(is_equal_approx(guard.duration, 2.5) and is_equal_approx(guard.reduction, 0.6), "Guard is 60% for 2.5 s")
 	_expect(is_equal_approx(bash.damage_multiplier, 1.5) and is_equal_approx(bash.knockback, 90.0) and bash.interrupts, "Shield Bash is 1.5x, knocks back 90 and interrupts")
 	_expect(is_equal_approx(frost.duration, 1.5) and not frost.interrupts, "Frost Ring freezes 1.5 s and interrupts nothing")
@@ -139,10 +141,10 @@ func _test_unlock_levels_and_hotbar() -> void:
 	}
 	for job: StringName in table:
 		var pair: Array = table[job]
-		_expect(JobCatalog.get_spell_ids(job, 2) == [&"", &"", &"", &""], "%s knows nothing at level 2" % job)
-		_expect(JobCatalog.get_spell_ids(job, 3) == [pair[0], &"", &"", &""], "%s gets slot 1 at level 3" % job)
-		_expect(JobCatalog.get_spell_ids(job, 5) == [pair[0], &"", &"", &""], "%s waits for level 6 at level 5" % job)
-		_expect(JobCatalog.get_spell_ids(job, 6) == [pair[0], pair[1], &"", &""], "%s gets slot 2 at level 6" % job)
+		_expect(JobCatalog.get_spell_ids(job, 4) == [&"", &"", &"", &""], "%s knows nothing at level 4" % job)
+		_expect(JobCatalog.get_spell_ids(job, 5) == [pair[0], &"", &"", &""], "%s gets slot 1 at level 5" % job)
+		_expect(JobCatalog.get_spell_ids(job, 6) == [pair[0], &"", &"", &""], "%s waits for level 7 at level 6" % job)
+		_expect(JobCatalog.get_spell_ids(job, 7) == [pair[0], pair[1], &"", &""], "%s gets slot 2 at level 7" % job)
 		_expect(JobCatalog.get_spell_ids(job, 40) == [pair[0], pair[1], &"", &""], "slots 3 and 4 stay empty for %s" % job)
 	_expect(JobCatalog.get_spell_ids(&"novice", 12) == [&"", &"", &"", &""], "a Novice never has spells")
 	_begin()
@@ -151,18 +153,18 @@ func _test_unlock_levels_and_hotbar() -> void:
 	_expect(entries.size() == 4, "the hotbar always has four entries")
 	_expect(
 		entries[0].state == &"ready" and entries[0].id == &"guard" and entries[0].name == "Guard"
-		and entries[0].icon == &"guard" and entries[1].state == &"locked" and entries[1].unlock_level == 6
+		and entries[0].icon == &"guard" and entries[1].state == &"locked" and entries[1].unlock_level == 7
 		and entries[2].state == &"tree" and entries[3].state == &"tree"
 		and entries[2].name == "Skill tree" and entries[2].unlock_level == 0,
-		"level 5: Guard ready, Shield Bash locked until 6, slots 3 and 4 say Skill tree: %s" % [entries]
+		"level 5: Guard ready, Shield Bash locked until 7, slots 3 and 4 say Skill tree: %s" % [entries]
 	)
-	hero.spell_level = 6
+	hero.spell_level = 7
 	hero.spell_cooldowns[&"guard"] = 5.0
 	entries = hero.get_hotbar_entries()
 	_expect(
 		entries[0].state == &"cooling" and is_equal_approx(entries[0].seconds_left, 5.0)
 		and is_equal_approx(entries[0].cooldown_fraction, 0.5) and entries[1].state == &"ready",
-		"level 6 with Guard half cooled: %s" % [entries]
+		"level 7 with Guard half cooled: %s" % [entries]
 	)
 	for entry in entries:
 		_expect(
@@ -179,10 +181,10 @@ func _test_unlock_levels_and_hotbar() -> void:
 
 func _test_friend_targeting_and_mend() -> void:
 	_begin()
-	var caster := _hero(&"mender", 3, Vector2.ZERO, "Mender")
-	var near_friend := _hero(&"vanguard", 3, Vector2(150, 0), "Near")
-	var worst_friend := _hero(&"vanguard", 3, Vector2(-150, 0), "Worst")
-	var far_friend := _hero(&"vanguard", 3, Vector2(600, 0), "Far")
+	var caster := _hero(&"mender", 5, Vector2.ZERO, "Mender")
+	var near_friend := _hero(&"vanguard", 5, Vector2(150, 0), "Near")
+	var worst_friend := _hero(&"vanguard", 5, Vector2(-150, 0), "Worst")
+	var far_friend := _hero(&"vanguard", 5, Vector2(600, 0), "Far")
 	near_friend.health = 70.0
 	worst_friend.health = 20.0
 	far_friend.health = 5.0
@@ -199,12 +201,12 @@ func _test_friend_targeting_and_mend() -> void:
 	var self_aim := SpellCasting.resolve(caster, mend, Vector2(10, 10))
 	_expect(self_aim.valid and self_aim.target == caster, "aiming at yourself works")
 	_expect(caster.cast_spell(&"mend", Vector2(10, 10)), "the self cast goes through")
-	_expect(is_equal_approx(caster.health, 70.0) and is_equal_approx(caster.total_healing_done, 30.0), "Mend heals the caster for half: 30")
+	_expect(is_equal_approx(caster.health, 65.0) and is_equal_approx(caster.total_healing_done, 25.0), "Mend heals the caster for half: 25")
 	_expect(is_equal_approx(caster.get_spell_cooldown_left(&"mend"), 6.0), "and costs only the 6 s cooldown")
 	caster.spell_cooldowns.clear()
 	_expect(caster.cast_spell(&"mend", Vector2(150, 0)), "an aimed Mend casts")
-	_expect(is_equal_approx(near_friend.health, 100.0) and worst_friend.health == 20.0, "it healed the friend under the cursor by 60 (capped at full)")
-	_expect(is_equal_approx(caster.total_healing_done, 30.0 + 30.0), "healing done counts what was actually restored: %s" % caster.total_healing_done)
+	_expect(is_equal_approx(near_friend.health, 100.0) and worst_friend.health == 20.0, "it healed the friend under the cursor by 50 (capped at full)")
+	_expect(is_equal_approx(caster.total_healing_done, 25.0 + 30.0), "healing done counts what was actually restored: %s" % caster.total_healing_done)
 	caster.spell_cooldowns.clear()
 	var chosen := SpellCasting.resolve(caster, mend, worst_friend)
 	_expect(chosen.valid and chosen.target == worst_friend, "an echo can name its target")
@@ -215,7 +217,7 @@ func _test_friend_targeting_and_mend() -> void:
 
 func _test_enemy_targeting_and_shield_bash() -> void:
 	_begin()
-	var caster := _hero(&"vanguard", 6, Vector2.ZERO, "Vanguard")
+	var caster := _hero(&"vanguard", 7, Vector2.ZERO, "Vanguard")
 	caster.attack_damage = 30.0
 	var close := _enemy(Vector2(60, 0), 200.0, 1)
 	var cursor_one := _enemy(Vector2(0, 80), 200.0, 2)
@@ -256,7 +258,7 @@ func _test_enemy_targeting_and_shield_bash() -> void:
 
 func _test_ground_targeting_clamps() -> void:
 	_begin()
-	var caster := _hero(&"arcanist", 6, Vector2(0, 0), "Arcanist")
+	var caster := _hero(&"arcanist", 7, Vector2(0, 0), "Arcanist")
 	var meteor := SpellCatalog.get_spell(&"meteor")
 	var inside := SpellCasting.resolve(caster, meteor, Vector2(300, 0))
 	_expect(inside.valid and inside.point.is_equal_approx(Vector2(300, 0)) and is_equal_approx(inside.radius, 110.0), "a cursor inside range is used as it is")
@@ -275,7 +277,7 @@ func _test_ground_targeting_clamps() -> void:
 
 func _test_self_modes() -> void:
 	_begin()
-	var caster := _hero(&"mender", 3, Vector2(40, 60), "Mender")
+	var caster := _hero(&"mender", 5, Vector2(40, 60), "Mender")
 	var own := SpellDefinition.new()
 	own.id = &"test_self"
 	own.targeting = SpellDefinition.TARGET_SELF
@@ -301,9 +303,9 @@ func _test_self_modes() -> void:
 
 func _test_guard_and_armour_maths() -> void:
 	_begin()
-	var vanguard := _hero(&"vanguard", 3, Vector2.ZERO, "Vanguard")
-	var friend := _hero(&"arcanist", 3, Vector2(100, 0), "Friend")
-	var distant := _hero(&"arcanist", 3, Vector2(131, 0), "Distant")
+	var vanguard := _hero(&"vanguard", 5, Vector2.ZERO, "Vanguard")
+	var friend := _hero(&"arcanist", 5, Vector2(100, 0), "Friend")
+	var distant := _hero(&"arcanist", 5, Vector2(131, 0), "Distant")
 	_expect(vanguard.cast_spell(&"guard"), "Guard casts at once")
 	_expect(
 		is_equal_approx(vanguard.guard_reduction, 0.6) and is_equal_approx(friend.guard_reduction, 0.6)
@@ -342,7 +344,7 @@ func _test_guard_and_armour_maths() -> void:
 
 func _test_frost_ring() -> void:
 	_begin()
-	var caster := _hero(&"arcanist", 3, Vector2.ZERO, "Arcanist")
+	var caster := _hero(&"arcanist", 5, Vector2.ZERO, "Arcanist")
 	var inside := _enemy(Vector2(140, 0), 200.0, 1)
 	var outside := _enemy(Vector2(160, 0), 200.0, 2)
 	var casting := _enemy(Vector2(0, -100), 200.0, 3, HexcallerScene)
@@ -366,10 +368,10 @@ func _test_frost_ring() -> void:
 
 func _test_sanctuary() -> void:
 	_begin()
-	var caster := _hero(&"mender", 6, Vector2.ZERO, "Mender")
-	var inside := _hero(&"vanguard", 3, Vector2(300, 0), "Inside")
-	var edge := _hero(&"vanguard", 3, Vector2(399, 0), "Edge")
-	var outside := _hero(&"vanguard", 3, Vector2(401, 0), "Outside")
+	var caster := _hero(&"mender", 7, Vector2.ZERO, "Mender")
+	var inside := _hero(&"vanguard", 5, Vector2(300, 0), "Inside")
+	var edge := _hero(&"vanguard", 5, Vector2(399, 0), "Edge")
+	var outside := _hero(&"vanguard", 5, Vector2(401, 0), "Outside")
 	for actor: HeroActor in [inside, edge, outside, caster]:
 		actor.health = 50.0
 	_expect(caster.cast_spell(&"sanctuary", Vector2(300, 0)), "Sanctuary casts on the ground")
@@ -377,12 +379,12 @@ func _test_sanctuary() -> void:
 	var zones := get_nodes_in_group(HeroActor.TRANSIENT_COMBAT_GROUP).filter(func(n: Node) -> bool: return n is SanctuaryZone)
 	_expect(zones.size() == 1 and zones[0].global_position.is_equal_approx(Vector2(300, 0)), "one zone sits where it was aimed")
 	_step(1.0)
-	_expect(is_equal_approx(inside.health, 58.0) and is_equal_approx(edge.health, 58.0), "friendlies inside heal 8 per second (%s)" % inside.health)
+	_expect(is_equal_approx(inside.health, 57.0) and is_equal_approx(edge.health, 57.0), "friendlies inside heal 7 per second (%s)" % inside.health)
 	_expect(outside.health == 50.0 and caster.health == 50.0, "those outside the 100 px circle do not")
 	_step(4.1)
-	_expect(is_equal_approx(inside.health, 90.0), "for the whole 5 s: 8 x 5 = 40 (%s)" % inside.health)
+	_expect(is_equal_approx(inside.health, 85.0), "for the whole 5 s: 7 x 5 = 35 (%s)" % inside.health)
 	_expect(not is_instance_valid(zones[0]) or zones[0].is_queued_for_deletion(), "and then it is gone")
-	_expect(is_equal_approx(caster.total_healing_done, 80.0), "the caster is credited with the healing: %s" % caster.total_healing_done)
+	_expect(is_equal_approx(caster.total_healing_done, 70.0), "the caster is credited with the healing: %s" % caster.total_healing_done)
 	caster.spell_cooldowns.clear()
 	inside.health = 50.0
 	edge.health = edge.max_health
@@ -390,19 +392,19 @@ func _test_sanctuary() -> void:
 	var counted := inside.total_healing_done
 	caster.free()
 	_step(1.0)
-	_expect(is_equal_approx(inside.health, 58.0), "the circle outlives its caster")
-	_expect(is_equal_approx(inside.total_healing_done - counted, 8.0), "and its healing still counts for the party")
+	_expect(is_equal_approx(inside.health, 57.0), "the circle outlives its caster")
+	_expect(is_equal_approx(inside.total_healing_done - counted, 7.0), "and its healing still counts for the party")
 	_end()
 
 
 func _test_meteor() -> void:
 	_begin()
-	var caster := _hero(&"arcanist", 6, Vector2.ZERO, "Arcanist")
+	var caster := _hero(&"arcanist", 7, Vector2.ZERO, "Arcanist")
 	caster.attack_damage = 40.0
 	var inside := _enemy(Vector2(400, 0), 300.0, 1)
 	var rim := _enemy(Vector2(400, 109), 300.0, 2)
 	var outside := _enemy(Vector2(400, 125), 300.0, 3)
-	var friendly := _hero(&"vanguard", 3, Vector2(405, 0), "Friend")
+	var friendly := _hero(&"vanguard", 5, Vector2(405, 0), "Friend")
 	var graced := _enemy(Vector2(380, 20), 300.0, 4)
 	graced.spawn_grace = 5.0
 	_expect(caster.cast_spell(&"meteor", Vector2(400, 0)), "Meteor casts on the ground")
@@ -433,7 +435,7 @@ func _test_meteor() -> void:
 
 func _test_spells_are_not_basic_hits() -> void:
 	_begin()
-	var caster := _hero(&"vanguard", 6, Vector2.ZERO, "Vanguard")
+	var caster := _hero(&"vanguard", 7, Vector2.ZERO, "Vanguard")
 	caster.take_loot(&"splinter_bead")
 	var target := _enemy(Vector2(50, 0), 400.0, 1)
 	var neighbour := _enemy(Vector2(110, 0), 400.0, 2)
@@ -451,16 +453,16 @@ func _test_spells_are_not_basic_hits() -> void:
 
 func _test_invalid_casts_spend_nothing() -> void:
 	_begin()
-	var mender := _hero(&"mender", 3, Vector2.ZERO, "Mender")
+	var mender := _hero(&"mender", 5, Vector2.ZERO, "Mender")
 	var messages: Array[String] = []
 	mender.spell_feedback.connect(func(text: String) -> void: messages.append(text))
 	_expect(not mender.cast_spell(&"mend"), "nobody needs healing")
 	_expect(mender.spell_cooldowns.is_empty() and messages == ["No one needs healing"], "nothing spent, and it says why: %s" % [messages])
-	var arcanist := _hero(&"arcanist", 3, Vector2(900, 0), "Arcanist")
+	var arcanist := _hero(&"arcanist", 5, Vector2(900, 0), "Arcanist")
 	arcanist.spell_feedback.connect(func(text: String) -> void: messages.append(text))
 	_expect(not arcanist.cast_spell(&"frost_ring"), "Frost Ring with nobody near")
 	_expect(arcanist.spell_cooldowns.is_empty() and messages[-1] == "No enemies in range", "spends nothing: %s" % [messages])
-	var vanguard := _hero(&"vanguard", 6, Vector2(-900, 0), "Vanguard")
+	var vanguard := _hero(&"vanguard", 7, Vector2(-900, 0), "Vanguard")
 	vanguard.spell_feedback.connect(func(text: String) -> void: messages.append(text))
 	_expect(not vanguard.cast_spell(&"shield_bash"), "Shield Bash with nobody in reach")
 	_expect(vanguard.spell_cooldowns.is_empty() and messages[-1] == "No enemy in range", "spends nothing and says so")
@@ -471,8 +473,8 @@ func _test_invalid_casts_spend_nothing() -> void:
 
 func _scripted_run() -> Array:
 	_begin()
-	var caster := _hero(&"vanguard", 6, Vector2.ZERO, "Vanguard")
-	var mender := _hero(&"mender", 6, Vector2(-80, 0), "Mender")
+	var caster := _hero(&"vanguard", 7, Vector2.ZERO, "Vanguard")
+	var mender := _hero(&"mender", 7, Vector2(-80, 0), "Mender")
 	var enemies: Array[EnemyActor] = []
 	for index in 5:
 		enemies.append(_enemy(Vector2(60 + index * 30, index * 20 - 40), 150.0, index))
@@ -498,7 +500,7 @@ func _player_main() -> Node:
 	var main := MainScene.instantiate()
 	root.add_child(main)
 	current_scene = main
-	main.apply_scenario(&"mender", &"vanguard", 6, &"")
+	main.apply_scenario(&"mender", &"vanguard", 7, &"")
 	# These tests are the hold-to-aim rules, which the Quick casting setting keeps.
 	main.player.click_casting = false
 	for enemy in main.get_node("Enemies").get_children():
@@ -524,7 +526,7 @@ func _test_player_tap_aim_and_cancel() -> void:
 	ally.global_position = player.global_position + Vector2(120, 0)
 	ally.health = 20.0
 	player.health = 60.0
-	_expect(player.get_spell_slots().slice(0, 2) == [&"mend", &"sanctuary"], "setup: a level-6 Mender knows Mend and Sanctuary")
+	_expect(player.get_spell_slots().slice(0, 2) == [&"mend", &"sanctuary"], "setup: a level-7 Mender knows Mend and Sanctuary")
 	# Hold: the slot is targeting and nothing is spent until release.
 	Input.action_press(&"spell_1")
 	await physics_frame
@@ -535,7 +537,8 @@ func _test_player_tap_aim_and_cancel() -> void:
 	Input.action_release(&"spell_1")
 	await physics_frame
 	await physics_frame
-	_expect(player.targeting_slot == -1 and ally.health == 80.0, "releasing casts where the cursor is: the friend under it healed by 60")
+	var mended: float = player.get_spell_definition(&"mend").amount
+	_expect(player.targeting_slot == -1 and ally.health == 20.0 + mended, "releasing casts where the cursor is: the friend under it healed")
 	_expect(player.get_spell_cooldown_left(&"mend") > 5.0, "and the cooldown started")
 	# A quick tap casts at once.
 	player.spell_cooldowns.clear()
@@ -543,7 +546,7 @@ func _test_player_tap_aim_and_cancel() -> void:
 	player.health = 30.0
 	ally.health = 100.0
 	_expect(player.begin_spell_targeting(0) and player.release_spell_targeting(), "a tap (press then release in one go) casts at once")
-	_expect(player.health == 60.0, "with no one under the cursor it healed the most wounded in range: you, by 30")
+	_expect(player.health == 30.0 + mended * 0.5, "with no one under the cursor it healed the most wounded in range: you, by half")
 	# Cancel: nothing spent, nothing cast.
 	player.spell_cooldowns.clear()
 	player.health = 30.0

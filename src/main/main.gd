@@ -10,6 +10,8 @@ const FOCUS_CLICK_RADIUS := 96.0
 const WEAPON_READY_FILL_COLOR := Color(0.72, 0.78, 0.88, 1.0)
 const TRIAL_REPORT_SECONDS := 10.0
 const RUN_NOTICE_SECONDS := 6.0
+## Said once in the hub, after an older save gave up its heroes to the new levelling.
+const LEVELLING_NOTICE := "Levelling changed: your echoes were released. Gear and zones are kept."
 const DEFAULT_SAVE_PATH := "user://echo_party_save.json"
 ## Rooms are seeded from the persisted hero number, so a run can be replayed.
 const RUN_SEED_BASE := 1000
@@ -68,6 +70,8 @@ var save_path := DEFAULT_SAVE_PATH
 var document := SaveDocument.new_default()
 var roster_store := SaveStore.new()
 var save_status := "new"
+## What the hub still has to say about the save, until the hero leaves it.
+var hub_notice := ""
 var roster := Roster.new(RosterCapacity.BASE_PARTY_SLOTS, RosterCapacity.BASE_MEMORIAL_SLOTS)
 var party_slots := RosterCapacity.BASE_PARTY_SLOTS
 var run_anchors := 0
@@ -235,6 +239,10 @@ func _load_progress() -> void:
 		_show_run_notice("Save unreadable — backed up to %s.corrupt" % save_path)
 	elif save_status == "too_new":
 		_show_run_notice("Save is from a newer version — progress this session will not be saved")
+	elif save_status == "migrated" and roster_store.read_only:
+		_show_run_notice("Save could not be backed up — progress this session will not be saved")
+	if loaded.get("released", false):
+		hub_notice = LEVELLING_NOTICE
 
 
 func _restore_pending_resolution() -> void:
@@ -1451,7 +1459,7 @@ func _apply_pending_choice(option_index: int, slot := QUEUE_HEAD, level := 0) ->
 	player.suppress_combat_input_until_released()
 	if subject["kind"] == &"hero":
 		_remember_undo(-1, {})
-		player.apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
+		player.apply_stats(progression.get_stats())
 	_update_progression_hud()
 	_update_run_hud()
 	_update_ability_hud()
@@ -2106,7 +2114,7 @@ func _build_scenario_progression(job_id: StringName, level: int) -> HeroProgress
 			applied = scenario_progression.apply_job_choice(choice_level, job_id)
 		else:
 			var attribute_id := (
-				HeroProgression.ATTRIBUTE_MIGHT
+				JobCatalog.get_primary_attribute(job_id)
 				if choice_level % 2 == 0
 				else HeroProgression.ATTRIBUTE_VITALITY
 			)

@@ -12,5 +12,7 @@ radius = 130.0
 icon = &"guard"
 color = Color(1, 0.89, 0.46, 1)
 effect = &"guard"
+scaling = &"vitality"
+factor_property = &"duration"
 duration = 2.5
 reduction = 0.6

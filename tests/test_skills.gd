@@ -3,6 +3,7 @@ extends SceneTree
 ## what ranks change, and that skills survive a save. Echo and sheet behaviour are in
 ## test_skill_sheets.gd and test_echo_skill_spells.gd.
 
+const Builds := preload("res://tests/support/builds.gd")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const HexcallerScene := preload("res://src/enemy/hexcaller.tscn")
 const ShotScene := preload("res://src/enemy/enemy_shot.tscn")
@@ -58,13 +59,7 @@ func _end() -> void:
 
 
 func _build(job: StringName, level: int, skills: Array[StringName] = []) -> HeroProgression:
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			build.apply_job_choice(choice_level, job)
-		else:
-			build.apply_attribute_choice(choice_level, &"might")
+	var build := Builds.at_level(level, job)
 	for skill_id in skills:
 		if not build.learn_skill(skill_id):
 			push_error("test build cannot learn %s" % skill_id)
@@ -79,6 +74,7 @@ func _hero(build: HeroProgression, at := Vector2.ZERO, label := "Caster") -> Her
 	hero.apply_progression(build, true)
 	hero.global_position = at
 	hero.attack_damage = 20.0
+	Builds.cast_at_face_value(hero)
 	return hero
 
 
@@ -126,8 +122,8 @@ func _test_catalog_matches_spell_files() -> void:
 
 func _test_challenge() -> void:
 	_begin()
-	var tank := _hero(_build(&"vanguard", 5, [&"guard", &"challenge"]))
-	var friend := _hero(_build(&"mender", 4), Vector2(90, 0), "Friend")
+	var tank := _hero(_build(&"vanguard", 6, [&"guard", &"challenge"]))
+	var friend := _hero(_build(&"mender", 5), Vector2(90, 0), "Friend")
 	var near := _enemy(Vector2(140, 0))
 	var far := _enemy(Vector2(600, 0))
 	_expect(tank.get_spell_slots()[2] == &"challenge", "Challenge fills slot three once bought")
@@ -161,7 +157,7 @@ func _test_challenge() -> void:
 
 func _test_bell_breaker() -> void:
 	_begin()
-	var tank := _hero(_build(&"vanguard", 7, [&"shield_bash", &"bell_breaker"]))
+	var tank := _hero(_build(&"vanguard", 8, [&"shield_bash", &"bell_breaker"]))
 	var a := _enemy(Vector2(80, 0))
 	var b := _enemy(Vector2(0, 100))
 	var out := _enemy(Vector2(400, 0))
@@ -180,8 +176,8 @@ func _test_bell_breaker() -> void:
 
 func _test_ember_wall() -> void:
 	_begin()
-	var mage := _hero(_build(&"arcanist", 6, [&"frost_ring", &"ember_wall"]))
-	var friend := _hero(_build(&"mender", 4), Vector2(250, 0), "Friend")
+	var mage := _hero(_build(&"arcanist", 7, [&"frost_ring", &"ember_wall"]))
+	var friend := _hero(_build(&"mender", 5), Vector2(250, 0), "Friend")
 	var inside := _enemy(Vector2(250, 20))
 	var outside := _enemy(Vector2(250, 300))
 	_expect(mage.cast_spell(&"ember_wall", Vector2(250, 0)), "Ember Wall casts on the ground")
@@ -198,7 +194,7 @@ func _test_ember_wall() -> void:
 
 func _test_chain_spark() -> void:
 	_begin()
-	var mage := _hero(_build(&"arcanist", 7, [&"meteor", &"chain_spark"]))
+	var mage := _hero(_build(&"arcanist", 8, [&"meteor", &"chain_spark"]))
 	var first := _enemy(Vector2(200, 0))
 	var second := _enemy(Vector2(200, 120))
 	var third := _enemy(Vector2(200, 240))
@@ -216,8 +212,8 @@ func _test_chain_spark() -> void:
 
 func _test_blessing() -> void:
 	_begin()
-	var healer := _hero(_build(&"mender", 5, [&"mend", &"blessing"]))
-	var friend := _hero(_build(&"vanguard", 4), Vector2(100, 0), "Friend")
+	var healer := _hero(_build(&"mender", 6, [&"mend", &"blessing"]))
+	var friend := _hero(_build(&"vanguard", 5), Vector2(100, 0), "Friend")
 	friend.health = 40.0
 	friend.attack_damage = 30.0
 	_expect(healer.get_spell(2).id == &"blessing", "Blessing is the Mender's third spell")
@@ -246,7 +242,7 @@ func _test_blessing() -> void:
 
 func _test_still_air() -> void:
 	_begin()
-	var healer := _hero(_build(&"mender", 7, [&"sanctuary", &"still_air"]))
+	var healer := _hero(_build(&"mender", 8, [&"sanctuary", &"still_air"]))
 	_expect(healer.cast_spell(&"still_air", Vector2(200, 0)), "Still Air casts on the ground")
 	var zone: StillAirZone
 	for node in _world.get_children():
@@ -272,8 +268,8 @@ func _test_still_air() -> void:
 
 func _test_ranks_change_the_cast() -> void:
 	_begin()
-	var low := _hero(_build(&"vanguard", 5, [&"guard", &"challenge"]), Vector2.ZERO, "Low")
-	var high := _hero(_build(&"vanguard", 8, [&"guard", &"challenge", &"challenge", &"challenge"]), Vector2.ZERO, "High")
+	var low := _hero(_build(&"vanguard", 6, [&"guard", &"challenge"]), Vector2.ZERO, "Low")
+	var high := _hero(_build(&"vanguard", 9, [&"guard", &"challenge", &"challenge", &"challenge"]), Vector2.ZERO, "High")
 	_expect(low.get_spell_definition(&"challenge").radius == 200.0 and high.get_spell_definition(&"challenge").radius == 240.0, "rank sets the radius")
 	_expect(high.get_spell_definition(&"challenge").cooldown == 10.0 and low.get_spell_definition(&"challenge").cooldown == 12.0, "and the cooldown")
 	_expect(SpellCatalog.get_spell(&"challenge").radius == 200.0, "the shared file is untouched")
@@ -282,8 +278,8 @@ func _test_ranks_change_the_cast() -> void:
 
 func _test_brittle() -> void:
 	_begin()
-	var plain := _hero(_build(&"arcanist", 6, [&"frost_ring"]), Vector2.ZERO, "Plain")
-	var brittle := _hero(_build(&"arcanist", 6, [&"brittle", &"brittle"]), Vector2(0, 500), "Brittle")
+	var plain := _hero(_build(&"arcanist", 7, [&"frost_ring"]), Vector2.ZERO, "Plain")
+	var brittle := _hero(_build(&"arcanist", 7, [&"brittle", &"brittle"]), Vector2(0, 500), "Brittle")
 	var cold := _enemy(Vector2(400, 0))
 	var warm := _enemy(Vector2(400, 100))
 	cold.apply_freeze(5.0)
@@ -297,8 +293,8 @@ func _test_brittle() -> void:
 	# Through the real hits: a swing at a frozen and a warm enemy.
 	brittle.global_position = Vector2(340, 0)
 	brittle.set_aim_direction(Vector2.RIGHT)
-	var knight := _hero(_build(&"vanguard", 6), Vector2(0, -400), "Knight")
-	var arc := _hero(_build(&"arcanist", 6, [&"brittle", &"brittle"]), Vector2(0, 700), "Arc")
+	var knight := _hero(_build(&"vanguard", 7), Vector2(0, -400), "Knight")
+	var arc := _hero(_build(&"arcanist", 7, [&"brittle", &"brittle"]), Vector2(0, 700), "Arc")
 	var bolt_scene := preload("res://src/combat/bolt.tscn")
 	for target: EnemyActor in [warm, cold]:
 		var bolt := bolt_scene.instantiate()
@@ -318,10 +314,10 @@ func _test_brittle() -> void:
 
 func _test_mend_spill() -> void:
 	_begin()
-	var healer := _hero(_build(&"mender", 6, [&"warm_light", &"warm_light"]))
-	var patient := _hero(_build(&"vanguard", 4), Vector2(100, 0), "Patient")
-	var other := _hero(_build(&"vanguard", 4), Vector2(0, 100), "Other")
-	var third := _hero(_build(&"vanguard", 4), Vector2(-100, 0), "Third")
+	var healer := _hero(_build(&"mender", 7, [&"warm_light", &"warm_light"]))
+	var patient := _hero(_build(&"vanguard", 5), Vector2(100, 0), "Patient")
+	var other := _hero(_build(&"vanguard", 5), Vector2(0, 100), "Other")
+	var third := _hero(_build(&"vanguard", 5), Vector2(-100, 0), "Third")
 	patient.health = 20.0
 	other.health = 50.0
 	third.health = 80.0
@@ -333,9 +329,9 @@ func _test_mend_spill() -> void:
 	_expect(is_equal_approx(healer.total_healing_done, amount + amount * 0.35), "healing done counts both")
 	_end()
 	_begin()
-	var bare := _hero(_build(&"mender", 6))
-	var hurt := _hero(_build(&"vanguard", 4), Vector2(100, 0), "Hurt")
-	var spare := _hero(_build(&"vanguard", 4), Vector2(0, 100), "Spare")
+	var bare := _hero(_build(&"mender", 7))
+	var hurt := _hero(_build(&"vanguard", 5), Vector2(100, 0), "Hurt")
+	var spare := _hero(_build(&"vanguard", 5), Vector2(0, 100), "Spare")
 	hurt.health = 20.0
 	spare.health = 50.0
 	bare.cast_spell(&"mend", hurt)
@@ -345,8 +341,8 @@ func _test_mend_spill() -> void:
 
 func _test_defence_and_haste_passives() -> void:
 	_begin()
-	var plain := _hero(_build(&"vanguard", 6), Vector2.ZERO, "Plain")
-	var skilled := _hero(_build(&"vanguard", 6, [&"iron_hide", &"iron_hide", &"battle_rhythm"]), Vector2.ZERO, "Skilled")
+	var plain := _hero(_build(&"vanguard", 7), Vector2.ZERO, "Plain")
+	var skilled := _hero(_build(&"vanguard", 7, [&"iron_hide", &"iron_hide", &"battle_rhythm"]), Vector2.ZERO, "Skilled")
 	plain.health = 100.0
 	skilled.health = 100.0
 	plain.take_damage(50.0)
@@ -354,16 +350,16 @@ func _test_defence_and_haste_passives() -> void:
 	_expect(plain.health - skilled.health < 0.0 and is_equal_approx(100.0 - skilled.health, 50.0 * (1.0 - 0.28)), "Iron Hide takes more off every hit: %s" % skilled.health)
 	var sword := WeaponCatalog.get_weapon(skilled.weapon_loadout[0])
 	_expect(is_equal_approx(skilled.get_attack_cooldown(sword), sword.cooldown * 0.94), "Battle Rhythm shortens attack cooldowns")
-	var quick := _hero(_build(&"arcanist", 6, [&"brittle", &"quick_study", &"quick_study"]), Vector2.ZERO, "Quick")
+	var quick := _hero(_build(&"arcanist", 7, [&"brittle", &"quick_study", &"quick_study"]), Vector2.ZERO, "Quick")
 	_expect(is_equal_approx(quick.get_spell_definition(&"frost_ring").cooldown, 12.0 * 0.9), "Quick Study shortens spell cooldowns")
-	var prayers := _hero(_build(&"mender", 6, [&"warm_light", &"swift_prayers"]), Vector2.ZERO, "Prayers")
+	var prayers := _hero(_build(&"mender", 7, [&"warm_light", &"swift_prayers"]), Vector2.ZERO, "Prayers")
 	_expect(is_equal_approx(prayers.get_spell_definition(&"mend").cooldown, 6.0 * 0.95), "so do Swift Prayers")
 	_end()
 
 
 func _test_hotbar_shows_tree_slots() -> void:
 	_begin()
-	var tank := _hero(_build(&"vanguard", 5, [&"guard", &"challenge"]))
+	var tank := _hero(_build(&"vanguard", 6, [&"guard", &"challenge"]))
 	var entries := tank.get_hotbar_entries()
 	_expect(entries[2].state == &"ready" and entries[2].id == &"challenge" and entries[2].icon == &"challenge", "a learned tree spell shows on the hotbar")
 	_expect(entries[3].state == &"tree" and entries[3].name == "Skill tree", "an unlearned slot says Skill tree, not a level")
@@ -375,7 +371,7 @@ func _test_hotbar_shows_tree_slots() -> void:
 
 
 func _test_save_round_trip() -> void:
-	var build := _build(&"arcanist", 8, [&"frost_ring", &"ember_wall", &"brittle"])
+	var build := _build(&"arcanist", 9, [&"frost_ring", &"ember_wall", &"brittle"])
 	var record := HeroRecord.capture("hero-1", "Hero 1", build)
 	var restored := HeroRecord.from_dict(JSON.parse_string(JSON.stringify(record.to_dict())))
 	_expect(restored != null and restored.replay_progression().get_skills() == build.get_skills(), "a skilled hero survives a save in order")

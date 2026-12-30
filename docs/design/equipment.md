@@ -24,7 +24,10 @@ The hero and every echo wear the equipment on their record. Each stat is read th
 ## Nine weapon sets
 
 `apply_job_loadout` equips the worn set for the job. Starter weapons: Sword x1.15, Lance x1.0, Wand x1.0, Staff x1.0, Mace x1.0, Sling x0.9.
-Each weapon below lists cooldown (s), reach (px) and damage as a multiple of attack.
+Each weapon below lists cooldown (s), reach (px) and damage as a multiple of the
+weapon or magic damage it scales with (see
+[Prototype Attribute Rules](../game-design.md#prototype-attribute-rules)). Wand and Staff,
+Storm Rod and Orb use magic damage; the rest use weapon damage.
 
 | Set | Primary | Secondary |
 |---|---|---|
@@ -35,7 +38,7 @@ Each weapon below lists cooldown (s), reach (px) and damage as a multiple of att
 | Storm Rod | Storm Bolt: 0.3 s, range 520, x0.55, pierces | Storm Burst: 3.0 s, 108 px, 100 deg, x1.0, knocks back 120 |
 | Orb and Ward | Orb: 0.7 s, range 480, slow shot (260), x1.5, hits everything it passes | Ward: 8 s cooldown, soaks the next 2 hits for up to 4 s |
 | Mace and Sling (starter) | Mace | Sling |
-| Bell Staff | Bell Swing: 0.65 s, 90 px, 160 deg, x1.2 | Bell Toll: 5 s, ring of 120 px, x0.7 damage, heals friends in the ring by 16 |
+| Bell Staff | Bell Swing: 0.65 s, 90 px, 160 deg, x1.2 | Bell Toll: 5 s, ring of 120 px, x0.7 damage, heals friends in the ring by 14 |
 | Censer | Censer Swing: 0.3 s, 54 px, 80 deg, x0.65 | Censer Smoke: 7 s, thrown up to 280 px, cloud radius 90 for 5 s, enemies inside deal 40% less damage |
 
 Rules in detail:

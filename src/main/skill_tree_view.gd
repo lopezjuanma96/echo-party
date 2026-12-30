@@ -28,6 +28,8 @@ const DIM_TEXT := Color("8ea3bd")
 var nodes: Array[SkillNode] = []
 var points := 0
 var _plan: HeroProgression
+## The attributes the words are told with: those of the build that casts now.
+var _stats: HeroStats
 var _can_buy := false
 var _accent := GLASS
 var _heading: Label
@@ -46,6 +48,7 @@ func _init() -> void:
 ## same for a hero, behind the record for an echo below its recorded level).
 func present(plan: HeroProgression, live: HeroProgression, can_buy: bool, accent: Color, note: String) -> void:
 	_plan = plan
+	_stats = live.get_stats()
 	_can_buy = can_buy
 	_accent = accent
 	points = SkillPoints.spendable(plan)
@@ -53,7 +56,7 @@ func present(plan: HeroProgression, live: HeroProgression, can_buy: bool, accent
 	_ids = SkillCatalog.for_job(job)
 	_heading = _label(Rect2(20, 0, 220, 26), "%s tree" % JobCatalog.get_display_name(job) if not _ids.is_empty() else "No tree yet", 19, accent)
 	_points_label = _label(Rect2(226, 0, 132, 26), "Points  %d" % points, 19, GOLD if points > 0 else STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
-	_note = _label(Rect2(20, 25, 336, 20), note if not _ids.is_empty() else "Choose a job at level 3 to open its tree.", TEXT_SIZE, STEEL)
+	_note = _label(Rect2(20, 25, 336, 20), note if not _ids.is_empty() else "Choose a job at level %d to open its tree." % HeroProgression.ADVANCEMENT_LEVEL, TEXT_SIZE, STEEL)
 	for id in _ids:
 		var node := SkillNode.new()
 		node.position = ORIGIN + Vector2(SkillCatalog.get_skill(id)["cell"]) * CELL_STRIDE
@@ -90,7 +93,7 @@ func _label(rect: Rect2, text: String, pixels: int, color: Color, align := HORIZ
 
 
 func _describe(node: SkillNode) -> void:
-	var lines := SkillText.describe(node.skill_id, node.rank + node.queued, node.reason if not node.reason.is_empty() else ("" if _can_buy else "Clear the room first"))
+	var lines := SkillText.describe(node.skill_id, node.rank + node.queued, node.reason if not node.reason.is_empty() else ("" if _can_buy else "Clear the room first"), _stats)
 	if node.queued > 0:
 		lines["now"] = "%s (recorded; %d more live at its level)" % [lines["now"], node.queued]
 	_title.text = lines["title"]

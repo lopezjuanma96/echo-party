@@ -27,13 +27,17 @@ const BODY_REACH := 18.0
 @export var spawn_invulnerability := 1.0
 
 var health := max_health
-var _base_attack_damage := 25.0
-## The attack damage in force: the build's, with a Blessing on top.
+## What the build's attributes are worth. `apply_stats` is how it changes.
+var stats := HeroStats.new()
+## The damage behind the first weapon in hand, a Blessing included. Setting it, as a
+## fixture does, sets both powers.
 var attack_damage: float:
 	get:
-		return _base_attack_damage * BlessingBuff.multiplier(self)
+		var first := WeaponCatalog.get_weapon(weapon_loadout[0]) if not weapon_loadout.is_empty() else null
+		return get_power(first.scaling if first != null else HeroStats.MIGHT)
 	set(value):
-		_base_attack_damage = value
+		stats.might_power = value
+		stats.magic_power = value
 var invulnerability_time_left := 0.0
 var aim_direction := Vector2.RIGHT
 var job_id := HeroProgression.JOB_NOVICE
@@ -166,18 +170,23 @@ func get_weapon_cooldown_fraction(weapon_id: StringName = &"") -> float:
 
 
 ## A weapon as this hero wields it: the catalog's definition with the hero's reach
-## applied. The catalog's own resource is never changed.
+## and healing applied. The catalog's own resource is never changed.
 func get_weapon_definition(weapon_id: StringName) -> WeaponDefinition:
 	var base := WeaponCatalog.get_weapon(weapon_id)
+	if base == null:
+		return null
 	var reach := get_stat_multiplier(&"attack_range")
-	if base == null or is_equal_approx(reach, 1.0):
+	var healing := get_effect_factor(base.heal_scaling)
+	if is_equal_approx(reach, 1.0) and is_equal_approx(healing, 1.0):
 		return base
+	var key := [reach, healing]
 	var cached: Array = _weapon_cache.get(weapon_id, [])
-	if not cached.is_empty() and cached[0] == reach:
+	if not cached.is_empty() and cached[0] == key:
 		return cached[1]
 	var weapon := base.duplicate() as WeaponDefinition
 	weapon.attack_range *= reach
-	_weapon_cache[weapon_id] = [reach, weapon]
+	weapon.heal_amount *= healing
+	_weapon_cache[weapon_id] = [key, weapon]
 	return weapon
 
 
@@ -201,7 +210,17 @@ func set_equipment(worn: HeroEquipment) -> void:
 	_weapon_cache.clear()
 	apply_job_loadout(job_id)
 	if _build != null:
-		apply_progression_stats(_build.get_max_health(), _build.get_attack_damage())
+		apply_stats(_build.get_stats())
+
+
+## The damage a weapon or spell of this attribute multiplies, a Blessing included.
+func get_power(scaling: StringName) -> float:
+	return stats.get_power(scaling) * BlessingBuff.multiplier(self)
+
+
+## What an amount or a duration of this attribute is multiplied by.
+func get_effect_factor(scaling: StringName) -> float:
+	return stats.get_effect_factor(scaling)
 
 
 func get_attack_point() -> Vector2:
@@ -221,10 +240,13 @@ func get_skill_rank(skill_id: StringName) -> int:
 	return get_build().get_skill_rank(skill_id) if get_build() != null else 0
 
 
-## Every multiplier on one stat combined: equipment times passive skills. This is
-## the only place they meet, so a new source is added here and nowhere else.
+## Every multiplier on one stat combined: equipment times passive skills, and
+## Quickness on the cooldowns. This is the only place they meet, so a new source is
+## added here and nowhere else.
 func get_stat_multiplier(stat: StringName) -> float:
 	var result := equipment.get_multiplier(stat)
+	if stat == &"attack_cooldown" or stat == &"spell_cooldown":
+		result *= stats.get_cooldown_scale()
 	for skill_id in SkillCatalog.for_job(job_id):
 		if not SkillCatalog.is_spell(skill_id):
 			result *= float(SkillCatalog.get_rank_values(skill_id, get_skill_rank(skill_id)).get(String(stat), 1.0))
@@ -250,7 +272,8 @@ func get_spell_definition(spell_id: StringName) -> SpellDefinition:
 	var area := get_stat_multiplier(&"spell_area")
 	var reach := get_stat_multiplier(&"cast_range")
 	var cooldown := get_stat_multiplier(&"spell_cooldown")
-	var key := [rank, area, reach, cooldown]
+	var factor := get_effect_factor(base.scaling)
+	var key := [rank, area, reach, cooldown, factor]
 	var cached: Array = _spell_cache.get(spell_id, [])
 	if not cached.is_empty() and cached[0] == key:
 		return cached[1]
@@ -261,6 +284,8 @@ func get_spell_definition(spell_id: StringName) -> SpellDefinition:
 	spell.radius *= area
 	spell.cast_range *= reach
 	spell.cooldown *= cooldown
+	if not spell.factor_property.is_empty():
+		spell.set(spell.factor_property, float(spell.get(spell.factor_property)) * factor)
 	_spell_cache[spell_id] = [key, spell]
 	return spell
 
@@ -537,7 +562,7 @@ func _swing_melee(weapon: WeaponDefinition) -> void:
 	slash.configure(weapon.attack_range, weapon.arc_degrees, weapon.id)
 
 	var half_arc := deg_to_rad(weapon.arc_degrees / 2.0)
-	var damage := attack_damage * weapon.damage_multiplier
+	var damage := get_power(weapon.scaling) * weapon.damage_multiplier
 	var direct_hits: Array[Node2D] = []
 	for enemy: Node2D in get_tree().get_nodes_in_group(&"enemies"):
 		var to_enemy := enemy.global_position - global_position
@@ -566,7 +591,7 @@ func _fire_projectile(weapon: WeaponDefinition) -> void:
 	bolt.launch(
 		global_position + aim_direction * 34.0,
 		aim_direction,
-		attack_damage * weapon.damage_multiplier,
+		get_power(weapon.scaling) * weapon.damage_multiplier,
 		weapon.projectile_speed,
 		weapon.attack_range,
 		weapon.projectile_color,
@@ -579,11 +604,13 @@ func _fire_projectile(weapon: WeaponDefinition) -> void:
 	)
 
 
-func apply_progression_stats(new_max_health: float, new_attack_damage: float) -> void:
-	new_max_health = maxf(new_max_health + equipment.get_max_health_bonus(), 1.0)
+## Takes on a build's stats, with the worn armour's health on top. A higher maximum
+## adds the difference to current health; a lower one only caps it.
+func apply_stats(new_stats: HeroStats) -> void:
+	var new_max_health := maxf(new_stats.max_health + equipment.get_max_health_bonus(), 1.0)
 	var health_increase := new_max_health - max_health
 	max_health = new_max_health
-	attack_damage = new_attack_damage
+	stats = new_stats
 	if health_increase > 0.0:
 		health = minf(health + health_increase, max_health)
 	else:
@@ -595,9 +622,10 @@ func apply_progression_stats(new_max_health: float, new_attack_damage: float) ->
 ## current health (never below 1, never above what it was), so picking and undoing
 ## Vitality cannot heal. Loadout and cooldowns stay as they are.
 func revert_progression_stats(progression: HeroProgression) -> void:
-	var health_drop := maxf(max_health - maxf(progression.get_max_health() + equipment.get_max_health_bonus(), 1.0), 0.0)
+	var new_stats := progression.get_stats()
+	var health_drop := maxf(max_health - maxf(new_stats.max_health + equipment.get_max_health_bonus(), 1.0), 0.0)
 	var before := health
-	apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
+	apply_stats(new_stats)
 	if health_drop > 0.0:
 		health = clampf(before - health_drop, minf(1.0, before), max_health)
 		health_changed.emit(health, max_health)
@@ -608,7 +636,7 @@ func apply_progression(progression: HeroProgression, full_heal: bool = false) ->
 		return false
 	_build = progression
 	spell_level = progression.level
-	apply_progression_stats(progression.get_max_health(), progression.get_attack_damage())
+	apply_stats(progression.get_stats())
 	if full_heal:
 		health = max_health
 		health_changed.emit(health, max_health)

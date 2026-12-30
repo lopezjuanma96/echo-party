@@ -18,12 +18,12 @@ const SKILLS := {
 	# --- Vanguard ---
 	&"guard": {
 		"job": &"vanguard", "name": "Guard", "kind": KIND_SPELL, "slot": 0,
-		"innate_level": 3, "cell": Vector2i(0, 0), "requires": {},
+		"innate_level": 5, "cell": Vector2i(0, 0), "requires": {},
 		"ranks": [{}, {"duration": 3.0, "radius": 150.0}, {"duration": 3.5, "radius": 170.0, "cooldown": 9.0}],
 	},
 	&"shield_bash": {
 		"job": &"vanguard", "name": "Shield Bash", "kind": KIND_SPELL, "slot": 1,
-		"innate_level": 6, "cell": Vector2i(1, 0), "requires": {},
+		"innate_level": 7, "cell": Vector2i(1, 0), "requires": {},
 		"ranks": [{}, {"damage_multiplier": 2.0, "cooldown": 6.5}, {"damage_multiplier": 2.5, "cooldown": 6.0, "knockback": 120.0}],
 	},
 	&"challenge": {
@@ -49,12 +49,12 @@ const SKILLS := {
 	# --- Arcanist ---
 	&"frost_ring": {
 		"job": &"arcanist", "name": "Frost Ring", "kind": KIND_SPELL, "slot": 0,
-		"innate_level": 3, "cell": Vector2i(0, 0), "requires": {},
+		"innate_level": 5, "cell": Vector2i(0, 0), "requires": {},
 		"ranks": [{}, {"duration": 1.9, "radius": 165.0}, {"duration": 2.3, "radius": 180.0, "cooldown": 11.0}],
 	},
 	&"meteor": {
 		"job": &"arcanist", "name": "Meteor", "kind": KIND_SPELL, "slot": 1,
-		"innate_level": 6, "cell": Vector2i(1, 0), "requires": {},
+		"innate_level": 7, "cell": Vector2i(1, 0), "requires": {},
 		"ranks": [{}, {"damage_multiplier": 3.0, "radius": 120.0}, {"damage_multiplier": 3.5, "radius": 130.0, "cooldown": 10.0}],
 	},
 	&"ember_wall": {
@@ -80,12 +80,12 @@ const SKILLS := {
 	# --- Mender ---
 	&"mend": {
 		"job": &"mender", "name": "Mend", "kind": KIND_SPELL, "slot": 0,
-		"innate_level": 3, "cell": Vector2i(0, 0), "requires": {},
-		"ranks": [{}, {"amount": 72.0, "cast_range": 265.0}, {"amount": 85.0, "cast_range": 290.0, "cooldown": 5.5}],
+		"innate_level": 5, "cell": Vector2i(0, 0), "requires": {},
+		"ranks": [{}, {"amount": 60.0, "cast_range": 265.0}, {"amount": 70.0, "cast_range": 290.0, "cooldown": 5.5}],
 	},
 	&"sanctuary": {
 		"job": &"mender", "name": "Sanctuary", "kind": KIND_SPELL, "slot": 1,
-		"innate_level": 6, "cell": Vector2i(1, 0), "requires": {},
+		"innate_level": 7, "cell": Vector2i(1, 0), "requires": {},
 		"ranks": [{}, {"duration": 6.0, "radius": 112.0}, {"duration": 7.0, "radius": 124.0, "cooldown": 13.0}],
 	},
 	&"blessing": {

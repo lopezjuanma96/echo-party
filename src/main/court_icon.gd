@@ -17,6 +17,8 @@ const EMBLEMS := [
 	&"charm", &"consumable", &"equipment", &"healing", &"echo_xp",
 	&"clear", &"survive", &"find", &"destroy", &"hunt", &"defend",
 ]
+## Attributes with no drawing of their own borrow an emblem.
+const ATTRIBUTE_EMBLEMS := {&"quickness": &"swift_boots"}
 const EMBLEM_SHEET := "res://assets/art/depth_icons.png"
 static var _emblems: Texture2D
 const SPELL_SHEET := "res://assets/art/spell_icons.png"
@@ -48,6 +50,9 @@ func _draw() -> void:
 	if _id in SPELLS or _id in EMBLEMS:
 		draw_spell(self, _id, (size * 0.5).floor(), maxf(1, floorf(side / 16.0)))
 		return
+	if ATTRIBUTE_EMBLEMS.has(_id):
+		draw_spell(self, ATTRIBUTE_EMBLEMS[_id], (size * 0.5).floor(), maxf(1, floorf(side / 16.0)))
+		return
 	draw_set_transform(origin, 0, Vector2.ONE * maxf(1, floorf(side / 16.0)))
 	match _id:
 		&"vitality":
@@ -57,6 +62,15 @@ func _draw() -> void:
 				_box(x, 4, 5, 4, "e64345")
 				_box(x + 1, 3, 3, 2, "ff8471")
 			_box(3, 5, 2, 2, "fff4d6")
+		&"intellect":
+			# A four-pointed spark, big enough to read at one art pixel each.
+			_box(7, 1, 2, 14, "c9a1ff")
+			_box(1, 7, 14, 2, "c9a1ff")
+			_box(5, 5, 6, 6, "c9a1ff")
+			_box(6, 6, 4, 4, "8056cd")
+			_box(7, 7, 2, 2, "fff4d6")
+			for corner in [Vector2i(2, 2), Vector2i(12, 2), Vector2i(2, 12), Vector2i(12, 12)]:
+				_box(corner.x, corner.y, 2, 2, "8056cd")
 		&"sling":
 			for i in 7:
 				_box(2 + i, 12 - i, 2, 2, "ad592f")

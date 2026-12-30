@@ -1,6 +1,7 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const HexcallerScene := preload("res://src/enemy/hexcaller.tscn")
@@ -36,7 +37,7 @@ func _run_tests() -> void:
 func _test_cooldown_fractions() -> void:
 	var actor := HeroActor.new()
 	actor.apply_job_loadout(HeroProgression.JOB_MENDER)
-	actor.spell_level = 3
+	actor.spell_level = 5
 	_expect(
 		actor.get_weapon_cooldown_fraction() == 0.0 and actor.get_spell_cooldown_fraction(&"mend") == 0.0,
 		"ready weapon and spell report a 0 cooldown fraction"
@@ -226,7 +227,7 @@ func _test_target_heal_feedback() -> void:
 	_clear_transient_combat()
 	var caster := _friendly_actor("Mender")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
-	caster.spell_level = 3
+	caster.spell_level = 5
 	var ally := _friendly_actor("Ally")
 	ally.position = Vector2(80.0, 0.0)
 	ally.health = 20.0
@@ -238,9 +239,9 @@ func _test_target_heal_feedback() -> void:
 	_expect(
 		target_effects.size() == 1
 		and target_effects[0].target == ally
-		and target_effects[0].amount_text == "+60"
+		and target_effects[0].amount_text == "+50"
 		and target_effects[0].global_position == ally.global_position,
-		"Mend spawns a +60 heal effect on the target as well as the caster pulse"
+		"Mend spawns a +50 heal effect on the target as well as the caster pulse"
 	)
 	_clear_transient_combat()
 	caster.free()
@@ -330,17 +331,14 @@ func _enemy(parent: Node, enemy_position: Vector2) -> EnemyActor:
 
 
 func _echo_with_job(job_id: StringName, active: Node2D, parent: Node) -> EchoActor:
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	progression.apply_job_choice(3, job_id)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, job_id)
 	var echo := EchoScene.instantiate() as EchoActor
 	echo.set_physics_process(false)
 	parent.add_child(echo)
 	if active.get_parent() == null:
 		parent.add_child(active)
 	echo.configure(HeroRecord.capture("feedback-test", "Feedback Test", progression), active)
-	echo.grant_shared_experience(200)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	return echo
 
 
@@ -350,6 +348,7 @@ func _friendly_actor(actor_name: String) -> HeroActor:
 	actor.set_physics_process(false)
 	root.add_child(actor)
 	actor.add_to_group(&"friendly_actors")
+	Builds.cast_at_face_value(actor)
 	return actor
 
 

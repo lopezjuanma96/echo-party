@@ -2,11 +2,14 @@ extends SceneTree
 ## Skill points, equipment and zones as plain data: buying, replaying, saving and
 ## migrating them. What a skill or a piece does in a fight is tested elsewhere.
 
+const Builds := preload("res://tests/support/builds.gd")
+
 var _failures := 0
 
 
 func _init() -> void:
 	_test_catalog_is_consistent()
+	_test_everything_names_its_attribute()
 	_test_points_arrive_with_choices()
 	_test_learning_rules()
 	_test_undo_order()
@@ -22,14 +25,7 @@ func _init() -> void:
 
 
 func _build(job: StringName, level: int) -> HeroProgression:
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			build.apply_job_choice(choice_level, job)
-		else:
-			build.apply_attribute_choice(choice_level, &"might")
-	return build
+	return Builds.at_level(level, job)
 
 
 func _test_catalog_is_consistent() -> void:
@@ -52,20 +48,39 @@ func _test_catalog_is_consistent() -> void:
 		_expect(EquipmentCatalog.default_weapon_set(job) != &"", "%s has a starter weapon set" % job)
 
 
+## A weapon or spell that forgot its attribute would deal nothing or never grow.
+func _test_everything_names_its_attribute() -> void:
+	var seen: Array[StringName] = []
+	for set_id: StringName in EquipmentCatalog.WEAPON_SETS:
+		seen.append_array(EquipmentCatalog.WEAPON_SETS[set_id]["weapons"])
+	seen.append(&"knife")
+	for id in seen:
+		var weapon := WeaponCatalog.get_weapon(id)
+		var deals := weapon.is_attack() or weapon.attack_kind in [WeaponDefinition.AttackKind.BLOCK, WeaponDefinition.AttackKind.TOLL]
+		_expect(deals == (weapon.scaling != HeroStats.NONE), "%s scales exactly when it deals damage" % id)
+		_expect((weapon.heal_amount > 0.0) == (weapon.heal_scaling != HeroStats.NONE), "%s scales its healing exactly when it heals" % id)
+	for skill_id: StringName in SkillCatalog.SKILLS:
+		if not SkillCatalog.is_spell(skill_id):
+			continue
+		var spell := SpellCatalog.get_spell(skill_id)
+		_expect(spell.scaling != HeroStats.NONE, "%s names an attribute" % skill_id)
+		_expect((spell.damage_multiplier > 0.0) == spell.factor_property.is_empty(), "%s raises its damage or one other number" % skill_id)
+
+
 func _test_points_arrive_with_choices() -> void:
-	_expect(_build(&"mender", 3).get_skill_points() == 0, "no point at level 3")
-	_expect(_build(&"mender", 4).get_skill_points() == 1, "one point at level 4")
-	_expect(_build(&"mender", 10).get_skill_points() == 7, "seven points at level 10")
-	var waiting := _build(&"mender", 5)
+	_expect(_build(&"mender", 4).get_skill_points() == 0, "no point before the job")
+	_expect(_build(&"mender", 5).get_skill_points() == 1, "one point with the job at level 5")
+	_expect(_build(&"mender", 10).get_skill_points() == 6, "six points at level 10")
+	var waiting := _build(&"mender", 6)
 	waiting.grant_experience(HeroProgression.xp_to_reach(9))
 	_expect(waiting.level >= 9 and waiting.get_skill_points() == 2, "an unchosen level gives no point yet")
 
 
 func _test_learning_rules() -> void:
-	var build := _build(&"mender", 5)
+	var build := _build(&"mender", 6)
 	_expect(build.get_skill_rank(&"mend") == 1, "the job spell starts at rank 1")
 	_expect(build.get_skill_rank(&"sanctuary") == 0, "a later job spell is not known yet")
-	_expect(build.get_skill_block(&"sanctuary") == "Opens at level 6", "and says when it opens")
+	_expect(build.get_skill_block(&"sanctuary") == "Opens at level 7", "and says when it opens")
 	_expect(build.get_skill_block(&"blessing") == "Needs Mend 2", "a requirement is named")
 	_expect(not build.learn_skill(&"guard"), "another job's skill is refused")
 	_expect(build.learn_skill(&"mend") and build.get_skill_rank(&"mend") == 2, "a point raises a rank")
@@ -78,7 +93,7 @@ func _test_learning_rules() -> void:
 
 
 func _test_undo_order() -> void:
-	var build := _build(&"vanguard", 5)
+	var build := _build(&"vanguard", 6)
 	build.learn_skill(&"guard")
 	build.learn_skill(&"challenge")
 	_expect(build.undo_last_choice().is_empty(), "a level whose point is spent cannot be undone first")
@@ -91,9 +106,9 @@ func _test_replay_waits_for_levels() -> void:
 	var recorded := _build(&"vanguard", 8)
 	recorded.learn_skill(&"shield_bash")
 	recorded.learn_skill(&"guard")
-	var echo := _build(&"vanguard", 5)
+	var echo := _build(&"vanguard", 6)
 	_expect(echo.replay_skills(recorded.get_skills()) == 0, "a skill that opens later holds the order")
-	echo = _build(&"vanguard", 6)
+	echo = _build(&"vanguard", 7)
 	_expect(echo.replay_skills(recorded.get_skills()) == 2, "both arrive once the first one opens")
 	_expect(echo.replay_skills(recorded.get_skills()) == 0, "replaying again changes nothing")
 
@@ -166,8 +181,7 @@ func _test_v2_save_migrates() -> void:
 	_expect(document != null, "and validates")
 	if document == null:
 		return
-	var candidate := document.roster.candidate.replay_progression()
-	_expect(candidate.level == 5 and candidate.get_skill_points() == 2, "its heroes keep their level and gain the points it earned")
+	_expect(document.roster.candidate == null and document.roster.party.is_empty(), "its heroes, levelled by older rules, are released")
 	_expect(document.owned_equipment == EquipmentCatalog.starter_ids(), "the party owns the starter equipment")
 
 
@@ -175,11 +189,12 @@ func _test_hero_combines_ranks_and_equipment() -> void:
 	var hero := HeroActor.new()
 	var build := _build(&"mender", 8)
 	hero.apply_progression(build)
+	Builds.cast_at_face_value(hero)
 	var base := SpellCatalog.get_spell(&"mend")
 	_expect(is_equal_approx(hero.get_spell(0).amount, base.amount), "rank 1 is the spell as shipped")
 	build.learn_skill(&"mend")
-	_expect(is_equal_approx(hero.get_spell(0).amount, 72.0), "a bought rank changes the hero's spell at once")
-	_expect(is_equal_approx(base.amount, 60.0), "and never the shared resource")
+	_expect(is_equal_approx(hero.get_spell(0).amount, 60.0), "a bought rank changes the hero's spell at once")
+	_expect(is_equal_approx(base.amount, 50.0), "and never the shared resource")
 	build.learn_skill(&"warm_light")
 	build.learn_skill(&"swift_prayers")
 	hero.equipment.set_armour(&"head", &"bell_crown")

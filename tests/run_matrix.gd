@@ -31,7 +31,8 @@ extends SceneTree
 ## or sidesteps darts. For objectives it stands in for a player: it tours the hiding
 ## places of lost clappers nearest-first when nothing is near, stays by the bell and
 ## fights what comes at it, and otherwise hits the nearest monster, totems included.
-## Level choices take the row's job, then Might. Exits 1 if a solo row does not reach
+## Level choices take the row's job, and each class's primary attribute: Might for a
+## Vanguard, Intellect for an Arcanist or Mender (`JobCatalog.get_primary_attribute`). Exits 1 if a solo row does not reach
 ## the first Trial Hall or a room times out. Not a substitute for playtesting.
 
 
@@ -48,13 +49,13 @@ const PARTIES := [
 	[&"mender", &"vanguard", &"arcanist"],
 ]
 const HERO_NUMBERS := [1, 2]
-const ECHO_RECORD_LEVEL := 5
+const ECHO_RECORD_LEVEL := 6
 const COMBAT_ROOM_SECONDS := 150.0
 ## Active Trial seconds allowed after the 3 s warning, as in court_matrix.gd.
 const TRIAL_SECONDS := 64.0
 const PHYSICS_STEP := 1.0 / 60.0
 ## The level a hero has on reaching a room: by slot in the first zone, then by zone.
-const PROBE_COURT_LEVELS := [1, 3, 3, 5]
+const PROBE_COURT_LEVELS := [1, 5, 5, 6]
 const PROBE_LEVELS := {&"sunken_cloister": 6, &"ember_foundry": 7}
 const COLUMN_WIDTHS := [26, 4, 17, 6, 8, 6, 8, 6, 20]
 const LOOT_NONE := &"none"
@@ -466,7 +467,12 @@ func _play(party: Array, hero_number: int) -> Dictionary:
 				if not granted and _loot != LOOT_NONE and _loot != LOOT_SEEDED:
 					granted = player.take_loot(_loot)
 				cleared_frames += 1
+				# A sidestep that ends against a second wall starts the next one, so from a
+				# corner the bot can swap between the two for ever. A player would walk out,
+				# so before giving the row up it tries without sidesteps.
 				if cleared_frames * PHYSICS_STEP > CLEARED_ROOM_SECONDS:
+					bot._sidestep_left = 0.0
+				if cleared_frames * PHYSICS_STEP > CLEARED_ROOM_SECONDS * 1.5:
 					zone["result"] = "STUCK in %s" % runner.room_id
 					result["timed_out"] = true
 					finished = "stuck"
@@ -570,8 +576,8 @@ func _probe_room(room_id: StringName) -> Array:
 	return cells
 
 
-## The job at level 3 for the hero; option 1 (Might) for everything else. Level-ups
-## queue without a panel, so the bot answers the queue directly.
+## The row's job for the hero, and the class's primary attribute for everything else.
+## Level-ups queue without a panel, so the bot answers the queue directly.
 func _resolve_choices(main: Node, hero_job: StringName) -> void:
 	var guard := 0
 	while not main._pending_choice_subjects().is_empty() and guard < 32:
@@ -579,7 +585,15 @@ func _resolve_choices(main: Node, hero_job: StringName) -> void:
 		var is_job: bool = (
 			subject["kind"] == &"hero" and int(subject["level"]) == HeroProgression.ADVANCEMENT_LEVEL
 		)
-		main._apply_pending_choice(HeroProgression.JOB_IDS.find(hero_job) if is_job else 0)
+		var job: StringName = (
+			main.echoes[int(subject["slot"])].progression.get_job_id()
+			if subject["kind"] == &"echo"
+			else hero_job
+		)
+		main._apply_pending_choice(
+			HeroProgression.JOB_IDS.find(hero_job) if is_job
+			else HeroProgression.ATTRIBUTE_IDS.find(JobCatalog.get_primary_attribute(job))
+		)
 		guard += 1
 
 

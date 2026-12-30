@@ -3,6 +3,7 @@ extends SceneTree
 ## quiet in the near misses, uses the echo's ranked numbers, and gives the same answer
 ## every time. The cast it chooses must also be one the echo can really make.
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const BruteScene := preload("res://src/enemy/brute.tscn")
@@ -58,13 +59,7 @@ func _begin(job: StringName, level: int, skills: Array[StringName], hero_job := 
 	_echo = EchoScene.instantiate() as EchoActor
 	_echo.set_physics_process(false)
 	_scene.add_child(_echo)
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			build.apply_job_choice(choice_level, job)
-		else:
-			build.apply_attribute_choice(choice_level, HeroProgression.ATTRIBUTE_MIGHT)
+	var build := Builds.at_level(level, job)
 	for skill_id in skills:
 		build.learn_skill(skill_id)
 	_echo.configure(HeroRecord.capture("echo-skill", "Echo", build), _hero)

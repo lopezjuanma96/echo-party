@@ -5,7 +5,7 @@ extends Node
 const MAIN := preload("res://src/main/main.tscn")
 const ECHO := preload("res://src/echo/echo.tscn")
 const JOBS := [&"mender", &"arcanist", &"vanguard", &"mender"]
-const RECORD_LEVELS := [7, 4, 6, 3]
+const RECORD_LEVELS := [9, 6, 8, 5]
 
 ## False leaves nothing pending, to show the sheets as a plain look at the party.
 @export var grant_pending_levels := true
@@ -14,7 +14,7 @@ const RECORD_LEVELS := [7, 4, 6, 3]
 ## Spends this many queued choices (the second option each) once the sheets are open,
 ## so Undo shows on the sheets that spent one.
 @export var spend_choices := 0
-## True puts the hero one level short of 3, so the sheets open on the job choice.
+## True puts the hero one level short of the job, so the sheets open on the job choice.
 @export var job_choice := false
 
 
@@ -23,7 +23,7 @@ func _ready() -> void:
 	main.save_path = ""
 	add_child(main)
 	main.document.next_hero_number = 5
-	main.apply_scenario(&"vanguard", &"", 2 if job_choice else 4, &"")
+	main.apply_scenario(&"vanguard", &"", HeroProgression.ADVANCEMENT_LEVEL - 1 if job_choice else 6, &"")
 	main.get_node("Enemies").set_population(0)
 	main.player.take_loot(&"clapper_charm")
 	main.player.take_loot(&"rally_flask")
@@ -35,15 +35,16 @@ func _ready() -> void:
 		echo.slot_index = i
 		main.add_child(echo)
 		echo.configure(record, main.player)
-		# The last echo's record ends at level 3, so level 4 leaves it a pending extension.
-		var echo_level := 4 if grant_pending_levels else mini(4, RECORD_LEVELS[i])
+		# The last echo's record ends at level 5, so a later level leaves it pending.
+		var past := 7 if job_choice else 6
+		var echo_level: int = past if grant_pending_levels else mini(past, RECORD_LEVELS[i])
 		echo.grant_shared_experience(HeroProgression.xp_to_reach(echo_level))
 		main.roster.party.append(record)
 		main.echoes.append(echo)
 	if job_choice:
-		main.debug_grant_experience(HeroProgression.xp_to_next(2))
+		main.debug_grant_experience(HeroProgression.xp_to_next(HeroProgression.ADVANCEMENT_LEVEL - 1))
 	elif grant_pending_levels:
-		main.debug_grant_experience(155)
+		main.debug_grant_experience(HeroProgression.xp_to_next(6) + 55)
 	if require_clear:
 		var enemy := (load("res://src/enemy/enemy.tscn") as PackedScene).instantiate() as EnemyActor
 		enemy.position = Vector2(900.0, 0.0)

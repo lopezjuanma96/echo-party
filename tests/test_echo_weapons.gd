@@ -5,6 +5,7 @@ extends SceneTree
 ## and that range and interrupt choices work with any set.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 const BruteScene := preload("res://src/enemy/brute.tscn")
@@ -68,15 +69,13 @@ func _begin(set_id: StringName, physics := false) -> void:
 	_scene.add_child(_echo)
 	var worn := HeroEquipment.new()
 	worn.set_weapon_set(set_id)
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(3))
-	build.apply_attribute_choice(2, &"might")
-	build.apply_job_choice(3, EquipmentCatalog.WEAPON_SETS[set_id]["job"])
+	var build := Builds.at_level(Builds.JOB_LEVEL, EquipmentCatalog.WEAPON_SETS[set_id]["job"])
 	_echo.configure(HeroRecord.capture("echo-w", "Echo", build, worn), _hero)
-	_echo.grant_shared_experience(HeroProgression.xp_to_reach(3))
+	_echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	_echo.position = Vector2.ZERO
 	_echo.invulnerability_time_left = 0.0
 	_echo.attack_damage = 30.0
+	Builds.cast_at_face_value(_echo)
 	_echo.set_aim_direction(Vector2.RIGHT)
 
 

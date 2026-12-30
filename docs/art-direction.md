@@ -270,8 +270,9 @@ Read down each column from the pending badge and live portrait to XP, weapons,
 run loot or recorded build, HP and base attack. The player's empty slots say
 Empty. An echo shows the job and level it is replaying alongside its live
 stats. Light the focused border and put the numeric shortcuts beside its
-actions. At level 3 the three job buttons use the attribute area, keeping
-the Trial stars. The two tall attribute rows can compact to seven short rows.
+actions. The four attributes are rows in one area, each with its icon, what a point
+gives and which classes use it; at level 5 the three class cards take that area,
+keeping the Trial stars and saying how many of the picks so far each would use.
 
 Sheets are 376 × 568. Nothing on them is smaller than 14 px, skill nodes included, so a
 node is 106 × 94 and the longest name (Battle Rhythm) fits on one line. Under the XP bar a

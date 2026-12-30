@@ -62,7 +62,7 @@ static func uncovered(job_ids: Array, needs: Array) -> Array[StringName]:
 	return result
 
 
-## Choosable jobs that provide `need`, in level-3 choice order.
+## Choosable jobs that provide `need`, in job choice order.
 static func providers(need: StringName) -> Array[StringName]:
 	var result: Array[StringName] = []
 	for job_id in HeroProgression.JOB_IDS:
@@ -85,7 +85,7 @@ static func need_label(need: StringName) -> String:
 	return String(need).to_upper()
 
 
-## Level-3 modal annotation, e.g. "Fills Trial need: SUSTAIN ★"; empty when the
+## Job card annotation, e.g. "Fills Trial need: SUSTAIN ★"; empty when the
 ## job covers none of the uncovered needs.
 static func fill_annotation(job_id: StringName, uncovered_needs: Array, equipment: HeroEquipment = null) -> String:
 	var labels: Array[String] = []

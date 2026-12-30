@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = &"mace"
 display_name = "Mace"
+scaling = &"might"
 cooldown = 0.5
 attack_range = 70.0
 arc_degrees = 100.0

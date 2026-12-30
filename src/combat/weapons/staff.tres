@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = &"staff"
 display_name = "Staff"
 attack_kind = 1
+scaling = &"intellect"
 cooldown = 0.72
 attack_range = 760.0
 projectile_speed = 500.0

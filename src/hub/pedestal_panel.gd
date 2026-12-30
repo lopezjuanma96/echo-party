@@ -11,7 +11,8 @@ signal return_requested
 signal closed
 
 var job_id: StringName = HeroProgression.JOB_VANGUARD
-var level := 6
+## Starts where a class has both its first spells.
+var level := HubRules.LEND_LEVELS[1]
 var lent := false:
 	set(value):
 		lent = value

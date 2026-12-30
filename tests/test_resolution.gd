@@ -59,15 +59,15 @@ func _test_qualification_threshold() -> void:
 		"the notice path begins the next run immediately"
 	)
 	var unchosen := HeroProgression.new()
-	unchosen.grant_experience(HeroProgression.xp_to_reach(3))
-	_expect(unchosen.level == 3 and unchosen.get_job_id() == HeroProgression.JOB_NOVICE, "level 3 with the job choice pending is still a Novice")
+	unchosen.grant_experience(HeroProgression.xp_to_reach(HeroProgression.ADVANCEMENT_LEVEL))
+	_expect(unchosen.level == HeroProgression.ADVANCEMENT_LEVEL and unchosen.get_job_id() == HeroProgression.JOB_NOVICE, "level 5 with the job choice pending is still a Novice")
 	main.progression = unchosen
 	main._start_next_run()
 	_expect(
 		not main.resolution_screen.visible and main.roster.candidate == null and main.run_number == 3,
-		"reaching level 3 without choosing a job does not qualify"
+		"reaching level 5 without choosing a job does not qualify"
 	)
-	main.progression = main._build_scenario_progression(&"mender", 3)
+	main.progression = main._build_scenario_progression(&"mender", 5)
 	main._start_next_run()
 	_expect(
 		main.resolution_screen.visible
@@ -75,7 +75,7 @@ func _test_qualification_threshold() -> void:
 		and main.roster.candidate.runtime_id == "hero-3"
 		and main.roster.candidate.display_name == "Hero 3"
 		and main.run_number == 4,
-		"a level-3 death after choosing a job opens the screen with that hero as candidate"
+		"a level-5 death after choosing a job opens the screen with that hero as candidate"
 	)
 	_expect(paused and main.echoes.is_empty(), "the open screen pauses the tree and no run is spawned yet")
 	main.free()
@@ -616,7 +616,7 @@ func _test_clear_unlock_applies_at_next_resolution() -> void:
 		and main.echoes.is_empty(),
 		"a clear changes capacity without spawning an echo into the current run"
 	)
-	main.progression = main._build_scenario_progression(&"mender", 3)
+	main.progression = main._build_scenario_progression(&"mender", 5)
 	main._start_next_run()
 	_expect(
 		main.resolution_screen.visible

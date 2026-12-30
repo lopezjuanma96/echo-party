@@ -13,6 +13,7 @@ radius = 90.0
 icon = &"ember_wall"
 color = Color(0.85, 0.5, 1, 1)
 effect = &"ember_wall"
+scaling = &"intellect"
 duration = 5.0
 damage_multiplier = 0.3
 tick_interval = 0.5

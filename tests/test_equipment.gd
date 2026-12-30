@@ -4,6 +4,7 @@ extends SceneTree
 ## covers, the words for each piece, and the save that keeps them.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const MainScene := preload("res://src/main/main.tscn")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
@@ -55,14 +56,7 @@ func _wearing(items: Array) -> HeroEquipment:
 
 
 func _build(job: StringName, level: int, attribute := &"might") -> HeroProgression:
-	var build := HeroProgression.new()
-	build.grant_experience(HeroProgression.xp_to_reach(level))
-	for choice_level in range(2, level + 1):
-		if choice_level == HeroProgression.ADVANCEMENT_LEVEL:
-			build.apply_job_choice(choice_level, job)
-		else:
-			build.apply_attribute_choice(choice_level, attribute)
-	return build
+	return Builds.at_level(level, job, [attribute])
 
 
 func _hero(items: Array, job := &"novice", level := 1) -> HeroActor:
@@ -118,7 +112,9 @@ func _test_health_bonus() -> void:
 	_expect(is_equal_approx(strong.max_health, 135.0) and is_equal_approx(strong.health, 115.0), "putting it on again adds 15 to both: %f/%f" % [strong.health, strong.max_health])
 	var tiny := _hero([&"bell_crown"])
 	tiny.equipment = _wearing([&"bell_crown", &"swift_boots", &"traveler_coat"])
-	tiny.apply_progression_stats(1.0, 25.0)
+	var one_health := HeroStats.new()
+	one_health.max_health = 1.0
+	tiny.apply_stats(one_health)
 	_expect(tiny.max_health >= 1.0, "the maximum never falls below 1")
 	tiny.free()
 	strong.free()
@@ -135,17 +131,17 @@ func _test_undo_with_bonus() -> void:
 	build.undo_last_choice()
 	build.grant_experience(0)
 	var vit := _build(&"novice", 2, &"vitality")
-	hero.apply_progression_stats(vit.get_max_health(), vit.get_attack_damage())
+	hero.apply_stats(vit.get_stats())
 	_expect(is_equal_approx(hero.max_health, 135.0) and is_equal_approx(hero.health, 135.0), "Vitality adds 20 to both: %f/%f" % [hero.health, hero.max_health])
 	hero.health = 60.0
 	hero.revert_progression_stats(_build(&"novice", 1))
 	_expect(is_equal_approx(hero.max_health, 115.0) and is_equal_approx(hero.health, 40.0), "undoing it takes the same 20 off a wounded hero, bonus kept: %f/%f" % [hero.health, hero.max_health])
 	hero.health = 115.0
-	hero.apply_progression_stats(vit.get_max_health(), vit.get_attack_damage())
+	hero.apply_stats(vit.get_stats())
 	hero.revert_progression_stats(_build(&"novice", 1))
 	_expect(is_equal_approx(hero.max_health, 115.0) and is_equal_approx(hero.health, 115.0), "pick and undo at full health heals nothing")
 	hero.health = 1.0
-	hero.apply_progression_stats(vit.get_max_health(), vit.get_attack_damage())
+	hero.apply_stats(vit.get_stats())
 	hero.revert_progression_stats(_build(&"novice", 1))
 	_expect(hero.health >= 1.0, "and never kills")
 	hero.free()
@@ -191,7 +187,7 @@ func _test_hero_stats() -> void:
 
 
 func _test_attack_range() -> void:
-	var hero := _hero([&"scout_hood"], &"vanguard", 3)
+	var hero := _hero([&"scout_hood"], &"vanguard", Builds.JOB_LEVEL)
 	var sword := hero.get_weapon_definition(&"sword")
 	_expect(is_equal_approx(sword.attack_range, 82.0 * 1.12), "a Scout Hood stretches the Sword to %f" % sword.attack_range)
 	_expect(is_equal_approx(WeaponCatalog.get_weapon(&"sword").attack_range, 82.0), "the catalog's Sword is untouched")
@@ -214,7 +210,7 @@ func _test_attack_range() -> void:
 	hero.attack_cooldowns[&"sword"] = 0.0
 	hero.attack_slot(0)
 	_expect(enemy.health == enemy.max_health, "and a bare hero does not")
-	var staff_hero := _hero([&"scout_hood"], &"arcanist", 3)
+	var staff_hero := _hero([&"scout_hood"], &"arcanist", Builds.JOB_LEVEL)
 	_expect(is_equal_approx(staff_hero.get_weapon_definition(&"wand").attack_range, 430.0 * 1.12), "bolts fly farther too")
 	staff_hero.free()
 	scene.free()
@@ -280,13 +276,13 @@ func _test_echo_stats() -> void:
 
 func _test_record_capture_and_replay() -> void:
 	var worn := _wearing([&"plate_coat", &"anchor_greaves", &"storm_rod"])
-	var record := HeroRecord.capture("hero-9", "Hero 9", _build(&"arcanist", 4), worn)
+	var record := HeroRecord.capture("hero-9", "Hero 9", _build(&"arcanist", Builds.JOB_LEVEL + 1), worn)
 	_expect(record.get_equipment().to_dict() == worn.to_dict(), "capture keeps what was worn")
 	worn.set_armour(&"body", &"")
 	_expect(record.get_equipment().get_armour(&"body") == &"plate_coat", "and not by reference")
 	var again := HeroRecord.from_dict(record.to_dict())
 	_expect(again != null and again.get_equipment().get_weapon_set(&"arcanist") == &"storm_rod", "a saved record replays its set")
-	var plain := HeroRecord.capture("hero-10", "Hero 10", _build(&"arcanist", 4))
+	var plain := HeroRecord.capture("hero-10", "Hero 10", _build(&"arcanist", Builds.JOB_LEVEL + 1))
 	_expect(plain.get_equipment().get_weapon_set(&"arcanist") == &"wand_staff", "a record with no outfit wears the starter set")
 	var swapped := record.with_equipment(_wearing([&"orb_ward"]))
 	_expect(swapped.get_equipment().get_weapon_set(&"arcanist") == &"orb_ward" and record.get_equipment().get_weapon_set(&"arcanist") == &"storm_rod", "changing a stored record's gear gives a new record")
@@ -300,7 +296,7 @@ func _test_run_wears_document_and_capture() -> void:
 	_expect(main.player.equipment.get_armour(&"feet") == &"swift_boots" and main.player.equipment.get_armour(&"head") == &"iron_helm", "a new run wears the stored outfit")
 	_expect(is_equal_approx(main.player.max_health, 100.0 + 15.0 - 10.0) and is_equal_approx(main.player.health, main.player.max_health), "with its health bonus, at full health")
 	_expect(main.player.weapon_loadout == [&"knife"], "a Novice still holds the Knife")
-	main.progression = _build(&"vanguard", 3)
+	main.progression = _build(&"vanguard", Builds.JOB_LEVEL)
 	main.player.apply_progression(main.progression, true)
 	_expect(main.player.weapon_loadout == [&"greatsword_slash", &"greatsword_whirl"], "choosing Vanguard takes the stored set")
 	main.player.equipment.set_armour(&"head", &"scout_hood")
@@ -338,8 +334,8 @@ func _test_coverage_follows_the_worn_set() -> void:
 	_expect(PartyNeeds.fill_annotation(&"vanguard", [&"interrupt"]) == "Fills Trial need: INTERRUPT ★", "and as before with no outfit given")
 
 	var roster := Roster.new(2, 1)
-	roster.party.append(HeroRecord.capture("hero-1", "Hero 1", _build(&"vanguard", 4), _wearing([&"greatsword"])))
-	roster.party.append(HeroRecord.capture("hero-2", "Hero 2", _build(&"mender", 4)))
+	roster.party.append(HeroRecord.capture("hero-1", "Hero 1", _build(&"vanguard", Builds.JOB_LEVEL + 1), _wearing([&"greatsword"])))
+	roster.party.append(HeroRecord.capture("hero-2", "Hero 2", _build(&"mender", Builds.JOB_LEVEL + 1)))
 	_expect(roster.party_provider_ids() == [&"greatsword", &"mender"], "the roster counts what its records wear")
 	_expect(roster.party_job_ids() == [&"vanguard", &"mender"], "and still lists their jobs")
 
@@ -361,7 +357,7 @@ func _test_save_keeps_equipment() -> void:
 	document.next_hero_number = 2
 	document.hero_equipment = _wearing([&"iron_helm", &"tumbler_boots", &"bell_staff", &"storm_rod"])
 	document.owned_equipment = EquipmentCatalog.all_ids()
-	document.roster.party.append(HeroRecord.capture("hero-1", "Hero 1", _build(&"vanguard", 4), _wearing([&"plate_coat", &"greatsword"])))
+	document.roster.party.append(HeroRecord.capture("hero-1", "Hero 1", _build(&"vanguard", Builds.JOB_LEVEL + 1), _wearing([&"plate_coat", &"greatsword"])))
 	var loaded := SaveDocument.from_dict(JSON.parse_string(JSON.stringify(document.to_dict())))
 	_expect(loaded != null, "the document loads back")
 	if loaded == null:

@@ -338,7 +338,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF) -> void:
 
 func reset_for_new_run(spawn_position: Vector2) -> void:
 	max_health = HeroProgression.BASE_MAX_HEALTH
-	attack_damage = HeroProgression.BASE_ATTACK_DAMAGE
+	stats = HeroStats.new()
 	job_id = HeroProgression.JOB_NOVICE
 	weapon_loadout = WeaponCatalog.get_loadout(HeroProgression.JOB_NOVICE)
 	selected_weapon_id = weapon_loadout[0]

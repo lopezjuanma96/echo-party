@@ -220,7 +220,7 @@ static func apply(caster: HeroActor, spell: SpellDefinition, resolution: Diction
 			_scene_for(caster).add_child(strike)
 			strike.add_to_group(HeroActor.TRANSIENT_COMBAT_GROUP)
 			strike.global_position = point
-			strike.configure(spell, caster.attack_damage * spell.damage_multiplier, caster)
+			strike.configure(spell, caster.get_power(spell.scaling) * spell.damage_multiplier, caster)
 		SpellDefinition.EFFECT_CHALLENGE:
 			var taunt := TAUNT.new()
 			_scene_for(caster).add_child(taunt)
@@ -310,7 +310,7 @@ static func pose_for(spell_id: StringName) -> StringName:
 
 
 static func _bell_breaker(caster: HeroActor, spell: SpellDefinition) -> void:
-	var damage := caster.attack_damage * spell.damage_multiplier
+	var damage := caster.get_power(spell.scaling) * spell.damage_multiplier
 	for enemy in enemies_within(caster.global_position, spell.radius, caster):
 		var direction := caster.global_position.direction_to(enemy.global_position)
 		if direction.is_zero_approx():
@@ -355,7 +355,7 @@ static func chain_targets(caster: Node, spell: SpellDefinition, first: EnemyActo
 static func _chain_spark(caster: HeroActor, spell: SpellDefinition, first: EnemyActor) -> void:
 	var chain := chain_targets(caster, spell, first)
 	var path := PackedVector2Array([caster.global_position])
-	var damage := caster.attack_damage * spell.damage_multiplier
+	var damage := caster.get_power(spell.scaling) * spell.damage_multiplier
 	for enemy in chain:
 		path.append(enemy.global_position)
 		enemy.take_damage(SkillEffects.damage_against(caster, enemy, damage), spell.interrupts)
@@ -367,7 +367,7 @@ static func _bash(caster: HeroActor, spell: SpellDefinition, target: EnemyActor)
 	var direction := caster.global_position.direction_to(target.global_position)
 	if direction.is_zero_approx():
 		direction = caster.aim_direction
-	target.take_damage(SkillEffects.damage_against(caster, target, caster.attack_damage * spell.damage_multiplier), spell.interrupts)
+	target.take_damage(SkillEffects.damage_against(caster, target, caster.get_power(spell.scaling) * spell.damage_multiplier), spell.interrupts)
 	if not target.is_defeated and not target.is_queued_for_deletion() and spell.knockback > 0.0:
 		target.shove(direction * spell.knockback)
 	SpellVisual.spawn(_scene_for(caster), spell.id, target.global_position, 36.0, 0.35)

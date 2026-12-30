@@ -20,7 +20,7 @@ func _ready() -> void:
 	var party_jobs: Array[StringName] = [&"vanguard", &"mender"]
 	var memorial_jobs: Array[StringName] = [&"arcanist", &"mender"]
 	var party_levels: Array[int] = [6, 6]
-	_main.apply_resolution_scenario(&"mender", 4, party_jobs, party_levels, memorial_jobs, 2, 1, 8)
+	_main.apply_resolution_scenario(&"mender", 6, party_jobs, party_levels, memorial_jobs, 2, 1, 8)
 	# Reopen the screen the way a real death does, for a leveled Arcanist.
 	var screen: ResolutionScreen = _main.resolution_screen
 	screen.hide()

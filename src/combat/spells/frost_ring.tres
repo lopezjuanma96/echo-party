@@ -12,4 +12,6 @@ radius = 150.0
 icon = &"frost_ring"
 color = Color(0.3, 0.89, 0.86, 1)
 effect = &"freeze"
+scaling = &"intellect"
+factor_property = &"duration"
 duration = 1.5

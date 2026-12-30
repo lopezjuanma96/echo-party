@@ -518,7 +518,7 @@ func _fixture(room_id: StringName, run_seed := -1, echoes := 0, jobs: Array[Stri
 			echo_jobs.append(jobs[slot] if slot < jobs.size() else &"vanguard")
 		var levels: Array[int] = []
 		levels.resize(echoes)
-		levels.fill(3)
+		levels.fill(5)
 		var none: Array[int] = []
 		main.apply_scenario(&"", &"", 1, &"", echo_jobs, levels, none, room_id)
 	main.room_runner.bonus = null

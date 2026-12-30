@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = &"orb"
 display_name = "Orb"
 attack_kind = 1
+scaling = &"intellect"
 cooldown = 0.7
 attack_range = 480.0
 projectile_speed = 260.0

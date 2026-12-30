@@ -3,6 +3,7 @@ extends SceneTree
 ## changes targeting, evasion, spacing and firing. Scene cases step actors by hand.
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const EnemyScene := preload("res://src/enemy/enemy.tscn")
 
@@ -62,12 +63,9 @@ func _world(job_id: StringName, echo_position: Vector2, hero_position := Vector2
 	world.scene.add_child(world.hero)
 	world.echo = EchoScene.instantiate() as EchoActor
 	world.scene.add_child(world.echo)
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_VITALITY)
-	progression.apply_job_choice(3, job_id)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, job_id, [&"vitality"])
 	world.echo.configure(HeroRecord.capture("hero-s", "Hero S", progression), world.hero)
-	world.echo.grant_shared_experience(200)
+	world.echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
 	world.echo.position = echo_position
 	world.echo.invulnerability_time_left = 0.0
 	world.echo.set_physics_process(false)

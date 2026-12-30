@@ -8,6 +8,7 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path . --script res://tests/weapon_dps.gd
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const BruteScene := preload("res://src/enemy/brute.tscn")
 const BoltScript := preload("res://src/combat/bolt.gd")
 const SECONDS := 20.0
@@ -40,9 +41,8 @@ func _measure(job: StringName, set_id: StringName) -> void:
 			hero.equipment.set_weapon_set(set_id)
 		var build := HeroProgression.new()
 		if job != &"novice":
-			build.grant_experience(HeroProgression.xp_to_reach(3))
-			build.apply_attribute_choice(2, &"might")
-			build.apply_job_choice(3, job)
+			build.grant_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
+			Builds.choose_all(build, job)
 		hero.apply_progression(build, true)
 		hero.attack_damage = 30.0
 		hero.set_aim_direction(Vector2.RIGHT)

@@ -12,4 +12,6 @@ radius = 200.0
 icon = &"challenge"
 color = Color(0.44, 0.73, 1, 1)
 effect = &"challenge"
+scaling = &"vitality"
+factor_property = &"duration"
 duration = 3.0

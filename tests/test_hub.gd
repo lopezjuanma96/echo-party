@@ -32,6 +32,7 @@ func _run_tests() -> void:
 	await _test_one_button_does_one_thing()
 	await _test_victory_ends_the_run_the_same_way()
 	await _test_title_and_pause()
+	await _test_levelling_notice()
 	paused = false
 	if _failures.is_empty():
 		print("Hub tests passed (%d checks)." % _checks)
@@ -126,12 +127,12 @@ func _test_loop() -> void:
 	hub.run_seconds = 95.0
 	main._run_outcome = RunSummary.OUTCOME_DEATH
 	main._last_hero_damage_source = &"brute"
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	_expect(main.in_hub and main.player.job_id == HeroProgression.JOB_NOVICE and main.progression.level == 1,
 		"after a death the hero wakes in the hub as a new level 1 hero")
 	_expect(main.roster.candidate != null and main.roster.candidate.display_name == "Hero 1", "the fallen hero waits as the candidate")
 	var summary: RunSummary = hub.summary
-	_expect(summary != null and summary.cause == "Brute slam" and summary.level == 4 and summary.job_name == "Vanguard"
+	_expect(summary != null and summary.cause == "Brute slam" and summary.level == 6 and summary.job_name == "Vanguard"
 		and absf(summary.seconds - 95.0) < 0.01 and hub.summary_panel.visible,
 		"the run summary names cause, level and time: %s" % [summary.text() if summary else "none"])
 	_expect(hub.get_spot(&"fallen") != null and hub.get_spot(&"echo_stones") != null, "the pale figure and the Echo Stones appear")
@@ -221,17 +222,18 @@ func _long_summary(main: Node) -> RunSummary:
 
 ## Only one thing is said at a time, in the order: station, summary, next step, tip.
 func _test_one_message() -> void:
-	_expect(HubRules.message(true, true, true, true) == HubRules.MSG_STATION, "a station's prompt comes first")
-	_expect(HubRules.message(false, true, true, true) == HubRules.MSG_SUMMARY, "then the run summary")
-	_expect(HubRules.message(false, false, true, true) == HubRules.MSG_NEXT_STEP, "then the next step")
-	_expect(HubRules.message(false, false, false, true) == HubRules.MSG_TIP, "then a tip")
-	_expect(HubRules.message(false, false, false, false) == HubRules.MSG_NONE, "and otherwise nothing")
+	_expect(HubRules.message(true, true, true, true, true) == HubRules.MSG_STATION, "a station's prompt comes first")
+	_expect(HubRules.message(false, true, true, true, true) == HubRules.MSG_SUMMARY, "then the run summary")
+	_expect(HubRules.message(false, false, true, true, true) == HubRules.MSG_NOTICE, "then what happened to the save")
+	_expect(HubRules.message(false, false, false, true, true) == HubRules.MSG_NEXT_STEP, "then the next step")
+	_expect(HubRules.message(false, false, false, false, true) == HubRules.MSG_TIP, "then a tip")
+	_expect(HubRules.message(false, false, false, false, false) == HubRules.MSG_NONE, "and otherwise nothing")
 	var main := await _hub(_fresh("hub_message.json"))
 	var hub: HubController = main.hub
 	var hints := _hints(main)
 	hints.step(10.0)
 	_expect(hints.current.is_empty() and not hints.visible, "no tip starts over the Gate line")
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	for step in 3:
 		await process_frame
 	var fell := "Hero 1 needs a place. Go to the Echo Stones."
@@ -276,7 +278,7 @@ func _test_first_fall_tip() -> void:
 	var main := await _hub(_fresh("hub_premise.json"))
 	var hub: HubController = main.hub
 	var hints := _hints(main)
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	for step in 3:
 		await process_frame
 	var fell := "Hero 1 needs a place. Go to the Echo Stones."
@@ -320,7 +322,7 @@ func _test_first_fall_tip() -> void:
 	main = await _hub(_fresh("hub_premise_seen.json"))
 	hub = main.hub
 	hints = _hints(main, [&"premise"] as Array[StringName])
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	for step in 3:
 		await process_frame
 	hub.summary_panel._guard = 0.0
@@ -342,7 +344,7 @@ func _test_first_fall_tip() -> void:
 		"the Gate line follows the device: %s / %s" % [keyboard_line, hub._hint.text])
 	main.free()
 	main = await _hub(_fresh("hub_device_summary.json"))
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	hub = main.hub
 	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
 	await process_frame
@@ -361,7 +363,7 @@ func _test_pending_survives_reload() -> void:
 	var path := _fresh("hub_pending.json")
 	var main := await _hub(path)
 	main.run_anchors = 1
-	_die_as(main, &"mender", 4)
+	_die_as(main, &"mender", 6)
 	main.free()
 	main = await _hub(path)
 	var hub: HubController = main.hub
@@ -380,7 +382,7 @@ func _test_pending_survives_reload() -> void:
 	# With no candidate, the Echo Stones still open.
 	path = _fresh("hub_swap.json")
 	main = await _hub(path)
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	_place(main)
 	_stand_at(main, &"echo_stones")
 	_expect(main.hub.interact() and main.resolution_screen.visible and main.roster.candidate == null, "the Echo Stones open with no candidate")
@@ -399,7 +401,7 @@ func _test_armoury_changes() -> void:
 	var path := _fresh("hub_armoury.json")
 	var main := await _hub(path)
 	var hub: HubController = main.hub
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	_place(main)
 	hub = main.hub
 	_expect(hub.wear(0, &"head", &"iron_helm") and main.document.hero_equipment.get_armour(&"head") == &"iron_helm"
@@ -721,6 +723,7 @@ func _test_prompts_follow_the_device() -> void:
 	pedestal.present(false)
 	await process_frame
 	_expect(pedestal._close.text == "Back (B)", "the pedestal says Back (B) with a pad: %s" % pedestal._close.text)
+	_expect(pedestal._level_buttons.has(pedestal.level), "the level picked at the start is one it offers: %d" % pedestal.level)
 	(pedestal._job_buttons[&"arcanist"] as Button).grab_focus()
 	pedestal._pick_job(&"arcanist")
 	(pedestal._level_buttons[9] as Button).grab_focus()
@@ -737,7 +740,7 @@ func _test_dummy_and_lent_job() -> void:
 	var path := _fresh("hub_dummy.json")
 	var main := await _hub(path)
 	var hub: HubController = main.hub
-	_die_as(main, &"arcanist", 4)
+	_die_as(main, &"arcanist", 6)
 	_place(main)
 	hub = main.hub
 	await process_frame
@@ -784,7 +787,7 @@ func _test_dummy_and_lent_job() -> void:
 	_expect(main.player.job_id == HeroProgression.JOB_NOVICE and hub.lent.is_empty(), "giving the job back restores the hero")
 	_expect(main.document.to_dict() == before and main.progression.to_dict() == progression_before and main.roster.to_dict() == roster_before
 		and FileAccess.get_file_as_string(path) == file_before, "the lent job and the dummy leave no trace in the build or the save")
-	hub.lend_job(&"mender", 3)
+	hub.lend_job(&"mender", 5)
 	_stand_at(main, &"gate")
 	hub.interact()
 	_expect(not main.in_hub and main.player.job_id == HeroProgression.JOB_NOVICE, "walking out of the hub ends the lent job")
@@ -795,7 +798,7 @@ func _test_hub_is_calm() -> void:
 	var path := _fresh("hub_calm.json")
 	var main := await _hub(path)
 	var hub: HubController = main.hub
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	_place(main)
 	hub = main.hub
 	var commander_before: int = main.party_commander.address
@@ -852,7 +855,7 @@ func _test_title_and_pause() -> void:
 	title.free()
 	var path := _fresh("hub_title.json")
 	var main := await _hub(path)
-	_die_as(main, &"vanguard", 4)
+	_die_as(main, &"vanguard", 6)
 	main.free()
 	_expect(HubEntry.pending_line(path) == "Hero 1 is waiting to be placed", "the title can say a hero is waiting")
 	_expect(HubEntry.pending_line(TEST_ROOT + "none.json").is_empty(), "no save, no line")
@@ -865,9 +868,41 @@ func _test_title_and_pause() -> void:
 	main.free()
 
 
+## A save from before the level change loads into a hub that says so, once.
+func _test_levelling_notice() -> void:
+	var path := _fresh("hub_levelling.json")
+	DirAccess.make_dir_recursive_absolute(TEST_ROOT)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(FileAccess.get_file_as_string("res://tests/fixtures/save_v3_played.json"))
+	file.close()
+	var main := await _hub(path)
+	var hub: HubController = main.hub
+	_expect(main.roster.party.is_empty() and main.roster.candidate == null and not main.resolution_screen.visible,
+		"the old heroes are released and nothing waits at the Echo Stones")
+	_expect(main.document.owned_equipment.size() == 8 and bool(hub.gate_info()["open"]), "gear is kept and the Gate is open")
+	for frame in 3:
+		await process_frame
+	_expect(hub.current_message() == HubRules.MSG_NOTICE and hub._hint.visible and hub._hint.text == main.LEVELLING_NOTICE,
+		"the hub says what happened: %s" % hub._hint.text)
+	var line_rect := hub._hint.get_global_rect()
+	_expect(_covered(hub, line_rect).is_empty() and line_rect.position.x >= 0.0 and line_rect.end.x <= 1280.0,
+		"the notice fits and covers nothing: %s %s" % [line_rect, _covered(hub, line_rect)])
+	_stand_at(main, &"armoury")
+	_expect(hub.current_message() == HubRules.MSG_STATION and not hub._hint.visible, "a station's card outranks it")
+	main.player.global_position = HubWorld.SPAWN
+	hub._update_near()
+	_expect(hub.current_message() == HubRules.MSG_NOTICE and hub._hint.visible, "and it comes back")
+	_stand_at(main, &"gate")
+	_expect(hub.interact() and main.hub_notice.is_empty(), "leaving the hub puts the notice away")
+	main.free()
+	main = await _hub(path)
+	_expect(main.hub_notice.is_empty() and main.hub.current_message() != HubRules.MSG_NOTICE, "it is not said again")
+	main.free()
+
+
 func _fresh(file: String) -> String:
 	var path := TEST_ROOT + file
-	for suffix: String in ["", ".tmp", ".corrupt"]:
+	for suffix: String in ["", ".tmp", ".corrupt", ".v3"]:
 		if FileAccess.file_exists(path + suffix):
 			DirAccess.remove_absolute(path + suffix)
 	return path

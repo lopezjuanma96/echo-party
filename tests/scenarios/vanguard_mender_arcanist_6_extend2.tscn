@@ -2,13 +2,13 @@
 
 [ext_resource type="Script" path="res://tests/scenarios/scenario_launcher.gd" id="1_launcher"]
 
-[node name="VanguardMenderArcanist4Extend2" type="Node"]
+[node name="VanguardMenderArcanist6Extend2" type="Node"]
 script = ExtResource("1_launcher")
 player_job = &"vanguard"
 echo_jobs = Array[StringName](["mender", "arcanist"])
-echo_levels = Array[int]([4, 6])
-echo_start_levels = Array[int]([4, 4])
+echo_levels = Array[int]([6, 8])
+echo_start_levels = Array[int]([6, 6])
 party_slots = 2
-level = 4
+level = 6
 enemy_population = 0
-bonus_experience = 225
+bonus_experience = 650

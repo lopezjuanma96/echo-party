@@ -1,6 +1,7 @@
 extends SceneTree
 
 
+const Builds := preload("res://tests/support/builds.gd")
 const EchoScene := preload("res://src/echo/echo.tscn")
 const MainScene := preload("res://src/main/main.tscn")
 
@@ -62,7 +63,7 @@ func _test_mender_loadout() -> void:
 		"Mace hits at the full base, Sling at 0.9 of it"
 	)
 	_expect(
-		JobCatalog.get_spell_ids(&"mender", 3)[0] == &"mend"
+		JobCatalog.get_spell_ids(&"mender", 5)[0] == &"mend"
 		and JobCatalog.get_posture(&"mender") == &"support",
 		"the job catalog identifies Mender support and Mend"
 	)
@@ -73,29 +74,29 @@ func _test_heal_target_selection_and_self_heal() -> void:
 	var ally_b := _friendly_actor("AllyB")
 	var ally_a := _friendly_actor("AllyA")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
-	caster.spell_level = 3
+	caster.spell_level = 5
 	caster.health = 50.0
 	ally_a.health = 40.0
 	ally_b.health = 50.0
 	_expect(caster.cast_spell(&"mend"), "Mend casts with a wounded ally in range")
 	_expect(
-		ally_a.health == 100.0
+		ally_a.health == 90.0
 		and caster.health == 50.0
-		and caster.total_healing_done == 60.0
+		and caster.total_healing_done == 50.0
 		and ally_a.total_healing_done == 0.0,
-		"lowest health fraction receives 60 healing and the caster tracks healing done"
+		"lowest health fraction receives 50 healing and the caster tracks healing done"
 	)
 
 	ally_a.health = ally_a.max_health
 	caster.spell_cooldowns[&"mend"] = 0.0
 	caster.cast_spell(&"mend")
-	_expect(caster.health == 80.0, "Mender self-heal is 50 percent")
+	_expect(caster.health == 75.0, "Mender self-heal is 50 percent")
 
 	ally_a.health = 50.0
 	caster.health = 50.0
 	caster.spell_cooldowns[&"mend"] = 0.0
 	caster.cast_spell(&"mend")
-	_expect(caster.health == 80.0 and ally_a.health == 50.0, "equal fractions favor the active hero")
+	_expect(caster.health == 75.0 and ally_a.health == 50.0, "equal fractions favor the active hero")
 
 	caster.health = caster.max_health
 	caster.spell_cooldowns[&"mend"] = 0.0
@@ -109,7 +110,7 @@ func _test_heal_target_selection_and_self_heal() -> void:
 func _test_no_wounded_target_spends_no_cooldown() -> void:
 	var caster := _friendly_actor("HealthyMender")
 	caster.apply_job_loadout(HeroProgression.JOB_MENDER)
-	caster.spell_level = 3
+	caster.spell_level = 5
 	var messages: Array[String] = []
 	caster.spell_feedback.connect(func(message: String) -> void: messages.append(message))
 	_expect(not caster.cast_spell(&"mend"), "Mend does nothing when nobody is wounded")
@@ -123,7 +124,7 @@ func _test_no_wounded_target_spends_no_cooldown() -> void:
 func _test_spell_cooldown_ticks_and_resets() -> void:
 	var actor := HeroActor.new()
 	actor.apply_job_loadout(HeroProgression.JOB_MENDER)
-	actor.spell_level = 3
+	actor.spell_level = 5
 	actor.spell_cooldowns[&"mend"] = 6.0
 	actor.tick_combat(2.5)
 	_expect(is_equal_approx(actor.get_spell_cooldown_left(&"mend"), 3.5), "combat ticks reduce spell cooldown")
@@ -159,7 +160,8 @@ func _test_echo_mender_cast_threshold() -> void:
 	echo.set_physics_process(false)
 	root.add_child(echo)
 	echo.configure(HeroRecord.capture("hero-mender", "Hero Mender", _mender_progression()), active)
-	echo.grant_shared_experience(200)
+	echo.grant_shared_experience(HeroProgression.xp_to_reach(Builds.JOB_LEVEL))
+	Builds.cast_at_face_value(echo)
 	echo.position = Vector2(50.0, 0.0)
 	active.health = 50.0
 	echo._physics_process(0.0)
@@ -194,7 +196,8 @@ func _test_apply_scenario() -> void:
 		main.progression.level == 5
 		and main.progression.get_job_id() == HeroProgression.JOB_MENDER
 		and main.player.get_spell_slots()[0] == &"mend"
-		and main.player.attack_damage == 35.0
+		and main.player.stats.magic_power == 33.0
+		and main.player.attack_damage == 25.0
 		and main.player.max_health == 120.0,
 		"scenario player has deterministic level-5 progression and loadout"
 	)
@@ -222,14 +225,12 @@ func _friendly_actor(actor_name: String) -> HeroActor:
 	actor.name = actor_name
 	root.add_child(actor)
 	actor.add_to_group(&"friendly_actors")
+	Builds.cast_at_face_value(actor)
 	return actor
 
 
 func _mender_progression() -> HeroProgression:
-	var progression := HeroProgression.new()
-	progression.grant_experience(200)
-	progression.apply_attribute_choice(2, HeroProgression.ATTRIBUTE_MIGHT)
-	progression.apply_job_choice(3, HeroProgression.JOB_MENDER)
+	var progression := Builds.at_level(Builds.JOB_LEVEL, HeroProgression.JOB_MENDER)
 	return progression
 
 

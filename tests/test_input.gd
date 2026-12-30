@@ -58,7 +58,7 @@ func _expect(condition: bool, message: String) -> void:
 # --- Setup and events ---
 
 
-## A level-6 Mender (Mend on the friend, Sanctuary on the ground) with a tough dummy
+## A level-7 Mender (Mend on the friend, Sanctuary on the ground) with a tough dummy
 ## beside them and a wounded ally in reach. Nothing else moves.
 func _setup(job := &"mender", click := true) -> Node:
 	InputPrompt.set_device(InputPrompt.Device.KEYBOARD_MOUSE)
@@ -66,7 +66,7 @@ func _setup(job := &"mender", click := true) -> Node:
 	var main := MainScene.instantiate()
 	root.add_child(main)
 	current_scene = main
-	main.apply_scenario(job, &"vanguard", 6, &"")
+	main.apply_scenario(job, &"vanguard", 7, &"")
 	main.player.click_casting = click
 	main.player.rumble_enabled = true
 	for enemy in main.get_node("Enemies").get_children():
@@ -190,6 +190,11 @@ func _attack_spent(player: PlayerScript) -> bool:
 # --- Click casting, keyboard and mouse ---
 
 
+## Where the player's Mend leaves a friend who had `health`.
+func _mended(player: PlayerScript, health: float) -> float:
+	return health + player.get_spell_definition(&"mend").amount
+
+
 func _test_click_cast_and_confirm() -> void:
 	var main := await _setup()
 	var player: PlayerScript = main.player
@@ -202,7 +207,7 @@ func _test_click_cast_and_confirm() -> void:
 	_expect(player.get_spell_cooldown_left(&"mend") == 0.0 and ally.health == 20.0, "arming casts nothing")
 	_mouse(MOUSE_BUTTON_LEFT, true)
 	await _frames(2)
-	_expect(ally.health == 80.0 and player.targeting_slot == -1, "the left click casts Mend on the friend under the cursor and disarms")
+	_expect(ally.health == _mended(player, 20.0) and player.targeting_slot == -1, "the left click casts Mend on the friend under the cursor and disarms")
 	_expect(player.get_spell_cooldown_left(&"mend") > 5.0, "and the cooldown started")
 	await _frames(20)
 	_expect(not _attack_spent(player) and dummy.health == 1000.0, "the confirming click did not attack, even held")
@@ -282,7 +287,7 @@ func _test_held_attack_needs_fresh_press() -> void:
 	_expect(player.targeting_slot == 0, "letting go does not cast either")
 	_mouse(MOUSE_BUTTON_LEFT, true)
 	await _frames(2)
-	_expect(player.targeting_slot == -1 and ally.health == 80.0, "a fresh press casts")
+	_expect(player.targeting_slot == -1 and ally.health == _mended(player, 20.0), "a fresh press casts")
 	_mouse(MOUSE_BUTTON_LEFT, false)
 	_free(main)
 
@@ -395,7 +400,7 @@ func _test_quick_mode() -> void:
 	_expect(player.targeting_slot == 0 and dummy.health == 1000.0 and ally.health == 20.0, "Quick: a click while aiming neither casts nor attacks")
 	_key(KEY_1, false)
 	await _frames(2)
-	_expect(player.targeting_slot == -1 and ally.health == 80.0, "Quick: releasing casts at the cursor")
+	_expect(player.targeting_slot == -1 and ally.health == _mended(player, 20.0), "Quick: releasing casts at the cursor")
 	player.spell_cooldowns.clear()
 	_key(KEY_1, true)
 	await _frames(3)

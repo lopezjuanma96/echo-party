@@ -16,7 +16,7 @@ func configure(new_caster: HeroActor, spell: SpellDefinition) -> void:
 	radius = spell.radius
 	interval = maxf(spell.tick_interval, 0.05)
 	time_left = spell.duration
-	damage = new_caster.attack_damage * spell.damage_multiplier
+	damage = new_caster.get_power(spell.scaling) * spell.damage_multiplier
 
 
 func _physics_process(delta: float) -> void:

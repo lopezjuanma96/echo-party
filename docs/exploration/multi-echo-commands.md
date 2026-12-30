@@ -100,7 +100,7 @@ who receives it: party, one slot, or a role group.
   few groups (2-3) regardless of party size. 4+: scales by role count, not echo
   count, matching the "interdependence" fantasy.
 - **Cost:** medium. Needs a role taxonomy per job (data-driven, stable IDs),
-  and a rule for Novices (no role until level 3).
+  and a rule for Novices (no role until level 5).
 - **Risks:** teaches an extra taxonomy; fails when two echoes of one role want
   different orders; role changes with job tiers later.
 - **References:** *Mount & Blade* formation classes (infantry/archers/cavalry);

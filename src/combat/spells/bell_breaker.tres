@@ -12,5 +12,6 @@ radius = 120.0
 icon = &"bell_breaker"
 color = Color(0.97, 0.78, 0.42, 1)
 effect = &"bell_breaker"
+scaling = &"might"
 damage_multiplier = 1.4
 knockback = 110.0

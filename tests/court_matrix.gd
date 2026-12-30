@@ -17,8 +17,9 @@ extends SceneTree
 ## sets the hero's level (`--echo-level=N` the echoes'), for skilled level-10 parties.
 ## `--spells` lets the hero bot also use its slot-1 spell (Guard, Frost Ring), by the
 ## same rules an echo uses; Mend is always used, with or without it.
-## Level-up and echo-extension choices are answered with a fixed rule (always the
-## first option: Might) so XP from the fight can never stall a row. Pass
+## Level-up and echo-extension choices are answered with a fixed rule (the class's
+## primary attribute; a job choice takes the first job) so XP from the fight can never
+## stall a row. Pass
 ## `--leave-choices` to leave them unanswered, which reproduces the M2 tables.
 ## `--echo-level=N` replaces every echo's recorded level before scenario setup;
 ## echo HP is listed by party slot and losses include the earliest loss time.
@@ -574,14 +575,23 @@ func _format_echo_losses(lost_at: Array[float], had_echo: bool) -> String:
 	return "%d @ %.1fs" % [count, earliest]
 
 
-## Fixed rule for deterministic rows: take option 1 for every pending choice
-## (level-ups queue without a panel, so this answers the queue itself).
+## Fixed rule for deterministic rows: the class's primary attribute for every pending
+## attribute, the first job for a job choice (level-ups queue without a panel, so this
+## answers the queue itself).
 func _resolve_choice_modals(main: Node) -> void:
 	if _leave_choices:
 		return
 	var guard := 0
 	while not main._pending_choice_subjects().is_empty() and guard < 32:
-		main._apply_pending_choice(0)
+		var subject: Dictionary = main._pending_choice_subjects()[0]
+		var is_echo: bool = subject["kind"] == &"echo"
+		var job: StringName = (
+			main.echoes[int(subject["slot"])].progression.get_job_id() if is_echo else main.progression.get_job_id()
+		)
+		var option := 0
+		if is_echo or int(subject["level"]) != HeroProgression.ADVANCEMENT_LEVEL:
+			option = HeroProgression.ATTRIBUTE_IDS.find(JobCatalog.get_primary_attribute(job))
+		main._apply_pending_choice(option)
 		guard += 1
 
 

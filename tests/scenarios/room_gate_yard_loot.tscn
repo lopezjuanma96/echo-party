@@ -5,6 +5,6 @@
 [node name="RoomGateYardLoot" type="Node"]
 script = ExtResource("1_launcher")
 player_job = &"mender"
-level = 3
+level = 5
 room_id = &"gate_yard"
 clear_room = true
