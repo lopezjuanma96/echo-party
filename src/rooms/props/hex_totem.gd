@@ -19,6 +19,7 @@ var warning_left := 0.0
 
 func _ready() -> void:
 	super()
+	add_to_group(CameraDistance.REDRAW_GROUP)
 	telegraph = Telegraph.new()
 	add_child(telegraph)
 	move_child(telegraph, 0)
@@ -78,9 +79,12 @@ func _on_damaged(amount: float, interrupts: bool) -> void:
 ## A bar, because the party needs to see how close it is to done.
 func _draw() -> void:
 	var fraction := clampf(health / max_health, 0.0, 1.0)
-	draw_rect(Rect2(BAR_OFFSET, BAR_SIZE), Color("17172d"))
-	draw_rect(Rect2(BAR_OFFSET + Vector2.ONE, (BAR_SIZE - Vector2(2, 2)) * Vector2(fraction, 1.0)), Color("e64345"))
-	draw_rect(Rect2(BAR_OFFSET, BAR_SIZE), Color("17172d"), false, 1.0)
+	CameraDistance.draw_at(self, Vector2(0.0, BAR_OFFSET.y + BAR_SIZE.y))
+	var corner := Vector2(BAR_OFFSET.x, -BAR_SIZE.y)
+	draw_rect(Rect2(corner, BAR_SIZE), Color("17172d"))
+	draw_rect(Rect2(corner + Vector2.ONE, (BAR_SIZE - Vector2(2, 2)) * Vector2(fraction, 1.0)), Color("e64345"))
+	draw_rect(Rect2(corner, BAR_SIZE), Color("17172d"), false, 1.0)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _mcp_state() -> Dictionary:

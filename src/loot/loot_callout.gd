@@ -28,6 +28,10 @@ func _init(text: String = "") -> void:
 	add_child(_label)
 
 
+func _ready() -> void:
+	scale = Vector2.ONE * CameraDistance.readable(self)
+
+
 func _process(delta: float) -> void:
 	_age += delta
 	_label.position.y = -snappedf(RISE * _age / DURATION, 2.0)

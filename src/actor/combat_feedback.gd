@@ -46,7 +46,8 @@ func _process(delta: float) -> void:
 	_left = maxf(_left - delta, 0.0)
 	var fade := _left / DURATION
 	var phase := _left * FREQUENCY
-	camera.offset = (Vector2(sin(phase * 1.7), cos(phase * 2.3)) * _strength * fade).round()
+	# The offset is in world pixels: a farther camera needs more of them for the same jolt.
+	camera.offset = (Vector2(sin(phase * 1.7), cos(phase * 2.3)) * _strength * fade / camera.zoom.x).round()
 
 
 func _on_hero_health_changed(current: float, maximum: float) -> void:

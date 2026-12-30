@@ -37,7 +37,7 @@ func _refresh_prompts() -> void:
 	$Menu/Prompt.text = InputPrompt.for_action(&"ui_accept") + "  Select"
 	back.text = "Back  " + InputPrompt.for_action(&"ui_cancel")
 	var detail := InputPrompt.for_action(&"hud_detail") + "  Compact / Full HUD     ·     "
-	_hud_note.text = InputPrompt.by_device(detail, "") + "Options for HUD size, detail, screen shake, casting and rumble"
+	_hud_note.text = InputPrompt.by_device(detail, "") + "Options for HUD size, detail, camera, screen shake, casting and rumble"
 	options.refresh_prompts()
 
 

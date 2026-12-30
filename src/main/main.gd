@@ -1377,6 +1377,9 @@ func place_level_indicator(layout: HudLayout) -> void:
 		var origin := _loot_callout.get_global_transform_with_canvas().origin
 		callout = Rect2(origin - Vector2(LootCallout.WIDTH * 0.5, LootCallout.RISE),
 			Vector2(LootCallout.WIDTH, 24 + LootCallout.RISE)).grow(6)
+	# A far camera shows the doors of the room, and the card must not sit on one.
+	for door: Dictionary in room_runner.doors:
+		layout.actors.append(get_canvas_transform() * (door["rect"] as Rect2))
 	level_up_indicator.place(run_notice.position.y if run_notice.visible else INF,
 		player.get_global_transform_with_canvas().origin, callout, layout)
 

@@ -275,7 +275,15 @@ The hub saves nothing of its own beyond equipment.
 ### Presentation
 
 `CombatFeedback` (shake), `EnemyHealthBar`, `AimCursor`, `FirstHints`, `CourtProps`
-and `ZoneArt` only read state. `CombatSprite.hold()` freezes a sprite for a hit, never
+and `ZoneArt` only read state.
+
+`CameraDistance`, a child of the player's `Camera2D`, is the only writer of its zoom and
+limits. `RoomRunner` gives it the room (`frame_room`), `HubController` holds it to the
+hub's picture at 1.0 (`hold`, `release`) under its fade, and `RunHud` passes it the
+"Camera" preference. It follows the window size. `zoom_for` and `limits_for` are pure.
+World labels ask it for their scale from the canvas transform, so none of them holds a
+copy of the zoom. No rule reads the camera: enemy view limits stay in simulation space
+(`EnemyTargeting.VIEW_HALF_EXTENT`). `CombatSprite.hold()` freezes a sprite for a hit, never
 the simulation. Every push goes through `EnemyActor.shove()`; an `immovable` enemy rocks
 on its feet instead of moving.
 

@@ -178,7 +178,12 @@ func _interrupt() -> void:
 	interrupt_label.text = "INTERRUPTED"
 	interrupt_label.visible = true
 	interrupt_label.modulate.a = 1.0
+	_place_interrupt_label(0.0)
 	cast_interrupted.emit()
+
+
+func _place_interrupt_label(lift: float) -> void:
+	CameraDistance.pin(interrupt_label, Vector2(0.0, -63.0), Vector2(-60.0, -23.0 - lift))
 
 
 func _tick_interrupt_label(delta: float) -> void:
@@ -187,7 +192,7 @@ func _tick_interrupt_label(delta: float) -> void:
 	_interrupt_label_time_left = maxf(_interrupt_label_time_left - delta, 0.0)
 	var remaining := _interrupt_label_time_left / INTERRUPT_LABEL_DURATION
 	interrupt_label.modulate.a = remaining
-	interrupt_label.position.y = -86.0 - snappedf((1.0 - remaining) * 14.0, 2.0)
+	_place_interrupt_label(snappedf((1.0 - remaining) * 14.0, 2.0))
 	if _interrupt_label_time_left <= 0.0:
 		interrupt_label.visible = false
 

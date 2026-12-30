@@ -28,7 +28,7 @@ theme_override_constants/margin_right = 34
 
 [node name="Content" type="VBoxContainer" parent="Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 9
 alignment = 1
 
 [node name="Heading" type="Label" parent="Panel/Margin/Content"]
@@ -46,6 +46,9 @@ text = "Display"
 layout_mode = 2
 
 [node name="Detail" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+
+[node name="Camera" type="HBoxContainer" parent="Panel/Margin/Content"]
 layout_mode = 2
 
 [node name="Shake" type="HBoxContainer" parent="Panel/Margin/Content"]

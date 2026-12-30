@@ -12,6 +12,10 @@ var target: Node2D
 var slot_index := 0
 
 
+func _ready() -> void:
+	add_to_group(CameraDistance.REDRAW_GROUP)
+
+
 func _process(_delta: float) -> void:
 	if not is_instance_valid(target) or target.is_queued_for_deletion():
 		visible = false
@@ -28,10 +32,11 @@ func _draw() -> void:
 			var color := PixelFX.INK if width == 8 else MARKER_COLOR
 			draw_line(edge, edge - Vector2(corner.x * 12, 0), color, width)
 			draw_line(edge, edge - Vector2(0, corner.y * 12), color, width)
-	var digit_position := Vector2(MARKER_RADIUS + DIGIT_SLOT_SPACING * slot_index, -24)
+	var spacing := DIGIT_SLOT_SPACING * slot_index * CameraDistance.readable(self)
+	CameraDistance.draw_at(self, Vector2(MARKER_RADIUS + spacing, -24))
 	draw_string_outline(
 		ThemeDB.fallback_font,
-		digit_position,
+		Vector2.ZERO,
 		str(slot_index + 1),
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1.0,
@@ -41,10 +46,11 @@ func _draw() -> void:
 	)
 	draw_string(
 		ThemeDB.fallback_font,
-		digit_position,
+		Vector2.ZERO,
 		str(slot_index + 1),
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1.0,
 		DIGIT_FONT_SIZE,
 		MARKER_COLOR
 	)
+	draw_set_transform(Vector2.ZERO)

@@ -131,23 +131,26 @@ func _draw() -> void:
 
 
 func _draw_reticle() -> void:
-	var point := to_local(_reticle).snapped(GRID)
+	CameraDistance.draw_at(self, to_local(_reticle).snapped(GRID))
 	var tint := GOLD if _reticle_valid else INVALID
 	var arms := [
-		Rect2(point + Vector2(-16, -2), Vector2(10, 4)), Rect2(point + Vector2(6, -2), Vector2(10, 4)),
-		Rect2(point + Vector2(-2, -16), Vector2(4, 10)), Rect2(point + Vector2(-2, 6), Vector2(4, 10)),
-		Rect2(point + Vector2(-2, -2), Vector2(4, 4)),
+		Rect2(-16, -2, 10, 4), Rect2(6, -2, 10, 4), Rect2(-2, -16, 4, 10), Rect2(-2, 6, 4, 10),
+		Rect2(-2, -2, 4, 4),
 	]
 	for border in [2, 0]:
 		for arm: Rect2 in arms:
 			draw_rect(arm.grow(border), PixelFX.INK if border else tint)
+	draw_set_transform(Vector2.ZERO)
 
 
+## Under the caster's feet, 76 px below its middle at zoom 1.0.
 func _draw_hint() -> void:
 	var font := ThemeDB.fallback_font
-	var at := to_local(_hint_at).snapped(GRID) + Vector2(-110, 76)
+	CameraDistance.draw_at(self, to_local(_hint_at).snapped(GRID) + Vector2(0, 24))
+	var at := Vector2(-110, 52)
 	draw_string_outline(font, at, _hint, HORIZONTAL_ALIGNMENT_CENTER, 220, 14, 4, PixelFX.INK)
 	draw_string(font, at, _hint, HORIZONTAL_ALIGNMENT_CENTER, 220, 14, GOLD)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _dots(center: Vector2, radius: float, tint: Color) -> void:

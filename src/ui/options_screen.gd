@@ -15,6 +15,7 @@ var rows: Dictionary[StringName, HBoxContainer] = {}
 func _ready() -> void:
 	_add_row($Panel/Margin/Content/Size, &"size_index", "HUD size", sizes)
 	_add_row($Panel/Margin/Content/Detail, &"full", "HUD detail", ["Compact", "Full"])
+	_add_row($Panel/Margin/Content/Camera, &"camera_near", "Camera", ["Far", "Near"])
 	_add_row($Panel/Margin/Content/Shake, &"shake", "Screen shake", ["Off", "On"])
 	_add_row($Panel/Margin/Content/Casting, &"click_casting", "Casting", ["Click", "Quick"])
 	_add_row($Panel/Margin/Content/Rumble, &"rumble", "Rumble", ["Off", "On"])
@@ -43,7 +44,7 @@ func _add_row(row: HBoxContainer, property: StringName, title: String, values: A
 	for value: String in values:
 		var button := Button.new()
 		button.text = value
-		button.custom_minimum_size.y = 52
+		button.custom_minimum_size.y = 46
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.focus_mode = FOCUS_NONE
 		button.toggle_mode = true
@@ -139,6 +140,14 @@ func _explain(property: StringName) -> void:
 				else "Resize the HUD and pickup cards without changing the court.")
 		&"full":
 			help.text = "Full adds exact XP, echo targets and Trial reports."
+		&"camera_near":
+			var window := Vector2(get_window().size)
+			if is_equal_approx(CameraDistance.zoom_for(window, false), CameraDistance.zoom_for(window, true)):
+				help.text = "Far and Near look the same at this window size."
+			elif settings.camera_near:
+				help.text = "Near keeps the fight large on screen."
+			else:
+				help.text = "Far shows more of the room around your party."
 		&"shake":
 			help.text = "Shake the camera when you take damage or land a heavy hit."
 		&"click_casting":

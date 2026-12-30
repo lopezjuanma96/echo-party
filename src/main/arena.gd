@@ -25,6 +25,13 @@ const ThresholdLight := preload("res://src/main/threshold_light.gd")
 const ZoneArt := preload("res://src/main/zone_art.gd")
 const LIFT_TIME := 0.24
 const JAMB := 8.0
+const BACKDROP_INK := Color("0c0d20")
+const BACKDROP_STONE := Color("23244a")
+## How far past the walls the backdrop goes: more than a view can ever show.
+const BACKDROP_REACH := 1536.0
+const BACKDROP_BAND := 40.0
+const BACKDROP_RIM := 8.0
+const BACKDROP_LIGHT := 0.16
 const MASS_ROOF := 0.42
 const MASS_RIM := 7.0
 const COURT_PATH := "res://assets/art/court.png"
@@ -73,6 +80,7 @@ var _lift_left := 0.0
 
 
 func _ready() -> void:
+	add_to_group(CameraDistance.REDRAW_GROUP)
 	set_process(false)
 	add_child(_arrival)
 	_arrival.stop()
@@ -105,8 +113,10 @@ func _process(delta: float) -> void:
 	var right := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect().end
 	var doors_center := _doors_center()
 	_pointer.visible = _exit_side == &"east" and right.x < doors_center.x
+	var grow := CameraDistance.readable(self)
 	var slide := snappedf(20.0 * _lift_left / LIFT_TIME, 2.0)
-	_pointer.position = Vector2(roundf(right.x) - 40.0 - slide, doors_center.y)
+	_pointer.scale = ART_SCALE * grow
+	_pointer.position = Vector2(roundf(right.x) - (40.0 + slide) * grow, doors_center.y)
 
 
 func _lift_gate() -> void:
@@ -231,6 +241,7 @@ func set_exit_open(open: bool) -> void:
 
 func _draw() -> void:
 	var arena_rect := room_rect
+	_draw_backdrop(arena_rect)
 	if _court == null:
 		_draw_grid(arena_rect)
 		return
@@ -324,6 +335,24 @@ func _draw_grid(arena_rect: Rect2) -> void:
 	_draw_door_labels()
 
 
+## What a far camera sees past the walls: the castle's paving lost in shadow, behind
+## a band of pure ink so it never reads as floor to walk on.
+func _draw_backdrop(bounds: Rect2) -> void:
+	var around := bounds.grow(BACKDROP_REACH)
+	draw_rect(around, BACKDROP_INK)
+	if _court != null:
+		var shade := Color(_floor_tint * BACKDROP_LIGHT, 1.0)
+		var near := bounds.grow(BACKDROP_BAND)
+		for side: Rect2 in [
+			Rect2(around.position, Vector2(around.size.x, near.position.y - around.position.y)),
+			Rect2(around.position.x, near.end.y, around.size.x, around.end.y - near.end.y),
+			Rect2(around.position.x, near.position.y, near.position.x - around.position.x, near.size.y),
+			Rect2(near.end.x, near.position.y, around.end.x - near.end.x, near.size.y),
+		]:
+			_tile(side, PAVING, shade)
+	draw_rect(bounds.grow(BACKDROP_RIM / 2.0), BACKDROP_STONE, false, BACKDROP_RIM)
+
+
 ## The door art stands upright on the east wall; on the others it is turned.
 func _draw_door(rect: Rect2) -> void:
 	var region := PORTAL if exit_open else GATE
@@ -389,6 +418,10 @@ func _draw_door_labels() -> void:
 			_:
 				at = Vector2(rect.position.x - 16.0 - panel.x, rect.get_center().y - panel.y / 2.0)
 		var fade := 1.0 if exit_open else 0.6
+		# The panel keeps its screen size and grows away from the door it names.
+		var anchor := at + panel * ({&"north": Vector2(0.5, 0.0), &"south": Vector2(0.5, 1.0)}.get(_exit_side, Vector2(1.0, 0.5)) as Vector2)
+		CameraDistance.draw_at(self, anchor)
+		at -= anchor
 		draw_rect(Rect2(at, panel), Color(LABEL_INK, 0.85 * fade))
 		draw_rect(Rect2(at, panel), Color(DOOR_OPEN_COLOR if exit_open else DOOR_CLOSED_COLOR, fade), false, 3.0)
 		for line_index in lines.size():
@@ -396,6 +429,7 @@ func _draw_door_labels() -> void:
 				font, at + Vector2(10.0, 4.0 + (line_index + 1) * (LABEL_FONT_SIZE + 6.0) - 8.0),
 				lines[line_index], HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE, Color(LABEL_PAPER, fade)
 			)
+		draw_set_transform(Vector2.ZERO)
 
 
 ## The zone's own mark on the floor: ripples in the Cloister, a grate in the Foundry.

@@ -30,13 +30,18 @@ func _ready() -> void:
 	_label.add_theme_color_override("font_color", GOLD)
 	_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_label.add_theme_constant_override("outline_size", 4)
-	var radius := enemy.get_body_radius()
-	_label.position = Vector2(-70.0, -radius - 42.0)
 	_label.size = Vector2(140.0, 16.0)
 	add_child(_label)
+	_place_label()
+
+
+## The name keeps its screen size and sits on top of the mark.
+func _place_label() -> void:
+	CameraDistance.pin(_label, Vector2(0.0, -enemy.get_body_radius() - 26.0), Vector2(-70.0, -16.0))
 
 
 func _process(_delta: float) -> void:
+	_place_label()
 	if enemy.elite_id == &"warding":
 		queue_redraw()
 

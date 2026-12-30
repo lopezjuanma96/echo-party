@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://src/ui/party_strip.gd" id="12_party"]
 [ext_resource type="Script" path="res://src/ui/action_bar.gd" id="13_actions"]
 [ext_resource type="Script" path="res://src/ui/run_hud.gd" id="14_hud"]
+[ext_resource type="Script" path="res://src/main/camera_distance.gd" id="90_distance"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_top"]
 size = Vector2(1824, 24)
@@ -89,6 +90,9 @@ limit_right = 900
 limit_bottom = 550
 position_smoothing_enabled = true
 position_smoothing_speed = 10.0
+
+[node name="Distance" type="Node" parent="Player/Camera2D"]
+script = ExtResource("90_distance")
 
 [node name="Enemies" type="Node2D" parent="."]
 script = ExtResource("4_spawner")

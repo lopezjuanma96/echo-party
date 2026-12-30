@@ -23,6 +23,7 @@ var tolling := false
 
 func _ready() -> void:
 	name = "OldBell"
+	add_to_group(CameraDistance.REDRAW_GROUP)
 	z_index = 1
 
 
@@ -67,8 +68,11 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, ring, -0.9, 0.9, 12, Color("5bd98a"), 3.0)
 			draw_arc(Vector2.ZERO, ring, PI - 0.9, PI + 0.9, 12, Color("5bd98a"), 3.0)
 	var fraction := clampf(health / max_health, 0.0, 1.0)
-	draw_rect(Rect2(BAR_OFFSET, BAR_SIZE), BRONZE_EDGE)
-	draw_rect(Rect2(BAR_OFFSET + Vector2.ONE, (BAR_SIZE - Vector2(2, 2)) * Vector2(fraction, 1.0)), Color("4ce2dc"))
+	CameraDistance.draw_at(self, Vector2(0.0, BAR_OFFSET.y + BAR_SIZE.y))
+	var corner := Vector2(BAR_OFFSET.x, -BAR_SIZE.y)
+	draw_rect(Rect2(corner, BAR_SIZE), BRONZE_EDGE)
+	draw_rect(Rect2(corner + Vector2.ONE, (BAR_SIZE - Vector2(2, 2)) * Vector2(fraction, 1.0)), Color("4ce2dc"))
+	draw_set_transform(Vector2.ZERO)
 
 
 ## A bell without the art: a dome on a rim, with a clapper.

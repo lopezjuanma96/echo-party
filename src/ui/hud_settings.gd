@@ -13,6 +13,8 @@ var size_index := 0
 var click_casting := true
 var rumble := true
 var shake := true
+## "Camera: Near" keeps runs at the old distance (see `CameraDistance`).
+var camera_near := false
 ## First-time tips already shown on this computer (see `FirstHints`).
 var hints_seen: Array[StringName] = []
 var _path: String
@@ -31,8 +33,9 @@ func _init(path := PATH) -> void:
 	click_casting = _config.get_value("input", "casting", "click") != "quick"
 	var pad: Variant = _config.get_value("input", "rumble", true)
 	rumble = not (pad is bool and not pad)
-	var camera: Variant = _config.get_value("hud", "shake", true)
-	shake = not (camera is bool and not camera)
+	var shaking: Variant = _config.get_value("hud", "shake", true)
+	shake = not (shaking is bool and not shaking)
+	camera_near = str(_config.get_value("hud", "camera", "far")) == "near"
 	var seen: Variant = _config.get_value("hud", "hints", PackedStringArray())
 	if seen is PackedStringArray or seen is Array:
 		for id: Variant in seen:
@@ -47,6 +50,7 @@ func save() -> void:
 	_config.set_value("input", "casting", "click" if click_casting else "quick")
 	_config.set_value("input", "rumble", rumble)
 	_config.set_value("hud", "shake", shake)
+	_config.set_value("hud", "camera", "near" if camera_near else "far")
 	_config.set_value("hud", "hints", PackedStringArray(hints_seen))
 	if _config.save(_path) != OK:
 		push_warning("Could not save HUD preferences")
